@@ -20,7 +20,7 @@ Chapter: new home/career opportunity, measurable tasks, ending gate. No required
 | Q_006 First Trade | V1 | PC after Q_004 | Deposit $20, view risk, open/close tutorial trade, inspect history | Journal; demo mode if insufficient funds |
 | Q_007 CEO of Cleaning | V1 | CHR_BIG_AL | Accept and complete JOB_CLEAN, receive pay; visit cheap restaurant | Wage, shift access |
 | Q_008 Last Noodle | V1 | CHR_MINA phone notice | Attend discount rush, buy OR leave safely | Meal or consolation coupon |
-| Q_009 First Weekend | V1 | Day 3 or earlier objectives | Pay due rent or arrange extension; upgrade/repair item; sleep | V1 report; test exit |
+| Q_009 First Weekend | V1 | Day 3 or earlier objectives | Pay Day-3 utility bill or arrange extension; upgrade/repair item; sleep | V1 report; test exit |
 | Q_010 More Screens | V2 | CHR_TECH | Purchase/install another screen or repair old PC | Multi-chart terminal |
 | Q_011 The Other Shift | V2 | CHR_CHEF / BIG_AL | Complete any 2 distinct jobs beyond tutorial | Unlock all five jobs |
 | Q_012 Margin Madness | V2 | CHR_HYPE | Compare rumor to news; trade OR skip; review consequences | Risk journal, no win required |

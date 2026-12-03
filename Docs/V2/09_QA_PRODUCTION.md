@@ -38,6 +38,7 @@
 | QA_V1_10 | V1 | 8 shoppers contest last noodles | unique ownership, guard warning/eject, no blocked doors |
 | QA_V1_11 | V1 | Save mid-position, mid-event, mid-placement | exact restored clock/seed/state or safe placement cancel |
 | QA_V1_12 | V1 | Finish Day 3 on win, loss, no trade | complete report, no forced loss/win |
+| QA_V1_13 | V1 | Use debug clock to reach Day 8 rent deadline | reminder, grace, ledger, recovery; no double charge |
 | QA_V2_01 | V2 | Four market categories and five jobs | each full loop accessible |
 | QA_V2_02 | V2 | Sell monitor and move to studio | no duplicate assets; ledger correct |
 | QA_V2_03 | V2 | Miss rent repeatedly | grace, temporary housing and recovery |

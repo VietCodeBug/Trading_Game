@@ -10,15 +10,18 @@ V1 = internal vertical slice, not public. V2 = itch.io downloadable Windows mini
 | Homes | Empty poor rental | Poor + studio | 5 housing tiers |
 | Jobs | Cleaner, dishwasher | + warehouse, delivery, construction | + 3 jobs |
 | Markets | Forex, Gold | + Oil, Crypto | All; richer events |
-| NPC | IAN + four named NPCs + guard/shopper variants | + chef, technician, neighbor, mentor, etc. | 20 named NPC target |
+| NPC | IAN + four reference NPCs + Gus, Rita and shopper variants | + chef, technician, neighbor, mentor, etc. | 20 named NPC target |
 | Content | Q_001–Q_009 | Q_001–Q_016 | Q_001–Q_024 |
 | Events | 12 authored scenarios | 32 cumulative | 80 target, expand after QA |
 | End | Day-3 report/test completion | Studio & emergency reserve victory, or recoverable ending | 3 final endings + sandbox |
 | Save | One local slot + auto | 3 slots, backups | Versioned profiles |
 | Build | Debug tools, scenario picker | Release build, no exposed debug | Full release |
 
+## Item production count
+V1: 49 SKUs; V2: 87 cumulative SKUs; V3: 110 cumulative SKUs in the current baseline. SKU count is not unique mesh count. See 06_ITEM_CATALOG.md.
+
 ## V1 mandatory test flow
-0–5 min: IAN arrives with suitcase, $350 cash, no account, phone, meet Ledger, sign lease. 5–15 min: clean 6 trash piles, buy essentials and used PC kit, physically place bed/desk/chair/monitor, install parts. 15–25 min: eat, trade tutorial, choose manual close or SL/TP. 25–40 min: independent seeded market reversal; player may lose or preserve profit, then clean streets and shop at discount rush. 40–60 min: pay bills, buy an upgrade, sleep and review Day 3 summary. QA scenario picker can force account liquidation independently of normal campaign.
+0–5 min: IAN arrives with suitcase, $350 cash, no account, phone, meet Ledger, sign lease. 5–15 min: clean 6 trash piles, buy essentials and used PC kit, physically place bed/desk/chair/monitor, install parts. 15–25 min: eat, trade tutorial, choose manual close or SL/TP. 25–40 min: independent seeded market reversal; player may lose or preserve profit, then clean streets and shop at discount rush. 40–60 min: pay the first utility bill (due Day 3) or arrange extension, buy/repair an upgrade, sleep and review Day 3 summary. QA scenario picker can force account liquidation independently of normal campaign.
 
 V1 success gate: start with nothing and see a finished personal setup; earn money through active work; demonstrate a trade win/loss and zero-account recovery; use a store, food, sleep and rent; survive the crowd event. At least two visually distinct PC/furniture variants. No unfinished visible buttons.
 
