@@ -45,3 +45,6 @@ Each line: dialogue_id, speaker_id, localization_key, event_or_quest_id, require
 
 ## Character acceptance
 Produce front/back/side orthographic T-pose with empty hands, clean rig, independent outfit meshes, face controls, consistent scale; check idle, walk, sit, carry and stumble in engine. Reference images shown earlier have relaxed poses and are not actual T-pose construction drawings. Do not trace the third-party screenshot; use original character designs and share visual grammar only.
+
+## Detailed behavior extension (v2.1)
+Read [10 NPC Behavior & Memory](10_NPC_BEHAVIOR_MEMORY.md), [11 NPC Reaction Catalogue](11_NPC_CHARACTER_REACTIONS.md) and [12 Encounter Scripts & QA](12_NPC_ENCOUNTERS_QA.md) before implementing any NPC. These extend the visual character briefs without replacing CHR or existing DLG IDs. The original English lines remain available as dialogue variants. IAN remains player-controlled.

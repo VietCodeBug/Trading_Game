@@ -1,6 +1,6 @@
 # Trader Life Simulator — Source of Truth
 
-Revision 2.0 | Design baseline | English content and technical identifiers
+Revision 2.1 | Design baseline | English content and technical identifiers
 
 ## Document map
 | Document | Owner | Scope |
@@ -14,6 +14,9 @@ Revision 2.0 | Design baseline | English content and technical identifiers
 | [07 World and asset production](07_WORLD_ASSET_BIBLE.md) | Environment artist, technical artist | Scale, map, prop models, rig, export |
 | [08 UI audio animation](08_UI_AUDIO_ANIMATION.md) | UI, animator, sound | IDs and required states |
 | [09 QA and production](09_QA_PRODUCTION.md) | QA, lead | Tasks, checkpoints, acceptance |
+| [10 NPC behavior and memory](10_NPC_BEHAVIOR_MEMORY.md) | Gameplay engineer, narrative | State machine, traits, schedules, factual memory, relationships |
+| [11 NPC character reactions](11_NPC_CHARACTER_REACTIONS.md) | Narrative, animator | Reaction rules, personalities, English dialogue |
+| [12 NPC encounters and QA](12_NPC_ENCOUNTERS_QA.md) | Gameplay, QA | Scene scripts, integration tests, tickets |
 | [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
 
 ## Authority and changes
@@ -28,7 +31,7 @@ This V2 folder supersedes Docs/00–08. Keep old documents as historical referen
 6. Visual direction: adult indie simulator cartoon 3D, slightly awkward elongated faces, sleepy expressive eyes, simple shapes, muted colors, matte surfaces, not cute chibi or photorealism.
 
 ## Shared IDs
-CHR_ = character; Q_ = mission; EVT_ = event; LOC_ = location; IT_ = item SKU; AST_ = model or other art asset; AN_ = animation; SFX_ = sound; UI_ = interface; JOB_ = job; QA_ = test. Item SKU may map to shared mesh with material variants. No ID reuse after retirement.
+CHR_ = character; Q_ = mission; EVT_ = event; LOC_ = location; IT_ = item SKU; AST_ = model or other art asset; AN_ = animation; SFX_ = sound; UI_ = interface; JOB_ = job; QA_ = test; RX_ = reaction; MEM_ = NPC memory fact; ENC_ = encounter script. Item SKU may map to shared mesh with material variants. No ID reuse after retirement. Documents 10–12 extend and clarify 05; keep release scope in 01. Do not invent new characters or expand maps to implement NPC routines.
 
 ## Current implementation status
 Documentation only. No playable build, imported models, rigged assets, or performance test has been verified. Image concepts are references, not final assets. Engine and target hardware remain to be confirmed.

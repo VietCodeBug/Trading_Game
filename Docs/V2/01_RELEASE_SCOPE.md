@@ -10,7 +10,7 @@ V1 = internal vertical slice, not public. V2 = itch.io downloadable Windows mini
 | Homes | Empty poor rental | Poor + studio | 5 housing tiers |
 | Jobs | Cleaner, dishwasher | + warehouse, delivery, construction | + 3 jobs |
 | Markets | Forex, Gold | + Oil, Crypto | All; richer events |
-| NPC | IAN + four reference NPCs + Gus, Rita and shopper variants | + chef, technician, neighbor, mentor, etc. | 20 named NPC target |
+| NPC | IAN + four reference NPCs + Gus, Rita and shopper variants | + technician, pawn clerk, neighbor, mentor | 20 named NPC target |
 | Content | Q_001–Q_009 | Q_001–Q_016 | Q_001–Q_024 |
 | Events | 12 authored scenarios | 32 cumulative | 80 target, expand after QA |
 | End | Day-3 report/test completion | Studio & emergency reserve victory, or recoverable ending | 3 final endings + sandbox |
@@ -32,6 +32,9 @@ Windows x64 desktop target; offline play; keyboard/mouse first; English UI, loca
 
 ## V3 full
 Five tiers of housing (poor rental, studio, modern apartment, penthouse, mansion); office as separate career location. Eight jobs, 15 locations, larger PC/furniture/clothing catalog, wealth losses and resale, social media satire, independent trading workspace, 3 endings. Target 80 events; catalogue V2 rows are implementation-ready baseline, remaining expansion must be authored and approved before production. Not a giant city or MMO.
+
+## NPC gate (v2.1)
+V1 must pass QA_NPC_01–15 in 12_NPC_ENCOUNTERS_QA.md: meaningful schedules, limited factual memory, responsive service dialogue, safe crowd behavior, no duplicate payments, no hidden knowledge of private trading results. V2 adds QA_NPC_16–19; V3 adds QA_NPC_20. These deepen existing content, not extra locations or mandatory missions.
 
 ## Release gate
 V1: all P0 QA cases pass, owner reviews playable sequence. V2: all V1 and V2 tests, no critical/high defects, clean installation, offline operation, tested saves, real gameplay capture, asset license manifest. V3: full chapter and all ending routes verified. Never infer quality from number of assets or lines of code.
