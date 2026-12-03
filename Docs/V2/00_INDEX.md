@@ -1,0 +1,34 @@
+# Trader Life Simulator — Source of Truth
+
+Revision 2.0 | Design baseline | English content and technical identifiers
+
+## Document map
+| Document | Owner | Scope |
+|---|---|---|
+| [01 Release scope](01_RELEASE_SCOPE.md) | Producer, QA | V1 internal, V2 itch.io, V3 full |
+| [02 Campaign and gameplay](02_CAMPAIGN_GAMEPLAY.md) | Game designer, programmer | Narrative, missions, chapter gates, endings |
+| [03 Systems and balancing](03_SYSTEMS_BALANCE.md) | Gameplay engineer | Interaction, needs, jobs, trading, economy, PC |
+| [04 Event catalogue](04_EVENT_CATALOG.md) | Narrative, gameplay | Triggers, choices, comedy, effects |
+| [05 Character bible](05_CHARACTER_BIBLE.md) | Character artist, animator | IAN, NPC identities, scripts, outfits |
+| [06 Item catalogue](06_ITEM_CATALOG.md) | Prop artist, systems designer | SKU IDs, prices, effects, asset references |
+| [07 World and asset production](07_WORLD_ASSET_BIBLE.md) | Environment artist, technical artist | Scale, map, prop models, rig, export |
+| [08 UI audio animation](08_UI_AUDIO_ANIMATION.md) | UI, animator, sound | IDs and required states |
+| [09 QA and production](09_QA_PRODUCTION.md) | QA, lead | Tasks, checkpoints, acceptance |
+| [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
+
+## Authority and changes
+This V2 folder supersedes Docs/00–08. Keep old documents as historical references. Numeric prices, percentages, time, polycounts and counts are proposals to tune; core identity, style, release boundaries, and player actions are design requirements. Do not silently add scope or substitute a different style. A change to a stable ID requires an explicit migration and changelog entry. Every asset and task has one minimum release: V1, V2 or V3. Each later release includes earlier content.
+
+## Design pillars
+1. Rags to riches to rags: assets, clothing and homes reflect actual player choices.
+2. Life is the gameplay: clean, shop, cook, work, trade, move, talk, furnish.
+3. Consequences without rigging: market moves independently of the player; no forced bankruptcy or hidden punishment.
+4. Comedy through timing, physical reactions, awkward social situations and financial satire.
+5. Finite campaign with credits and optional sandbox; never an endless mandatory grind.
+6. Visual direction: adult indie simulator cartoon 3D, slightly awkward elongated faces, sleepy expressive eyes, simple shapes, muted colors, matte surfaces, not cute chibi or photorealism.
+
+## Shared IDs
+CHR_ = character; Q_ = mission; EVT_ = event; LOC_ = location; IT_ = item SKU; AST_ = model or other art asset; AN_ = animation; SFX_ = sound; UI_ = interface; JOB_ = job; QA_ = test. Item SKU may map to shared mesh with material variants. No ID reuse after retirement.
+
+## Current implementation status
+Documentation only. No playable build, imported models, rigged assets, or performance test has been verified. Image concepts are references, not final assets. Engine and target hardware remain to be confirmed.
