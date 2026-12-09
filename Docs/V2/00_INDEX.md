@@ -20,6 +20,7 @@ Revision 2.1 | Design baseline | English content and technical identifiers
 | [13 Forex newsroom (VI)](13_FOREX_NEWS_GAMEPLAY_VI.md) | Narrative | Optional broadcast scripts and examples |
 | [14 Sống ở Margin Bay (VI)](14_MARGIN_BAY_LIFE_GAMEPLAY_VI.md) | World, gameplay, production | Branch proposal for neighborhood life, work, trading, housing and campaign playtests |
 | [15 Ca chơi Margin Bay (VI)](15_CA_CHOI_MARGIN_BAY_VI.md) | Gameplay, narrative | Three connected chapters; [playable offline prototype](../../Prototype/MarginBay-CaiNapHop.html) |
+| [16 Margin Bay districts (VI)](16_MARGIN_BAY_DISTRICTS_VI.md) | Level design | Approved concept, compact street plan, buildings and release scope A–D |
 | [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
 
 ## Authority and changes
