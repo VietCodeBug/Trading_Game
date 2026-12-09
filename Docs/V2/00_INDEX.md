@@ -19,6 +19,7 @@ Revision 2.1 | Design baseline | English content and technical identifiers
 | [12 NPC encounters and QA](12_NPC_ENCOUNTERS_QA.md) | Gameplay, QA | Scene scripts, integration tests, tickets |
 | [13 Forex newsroom (VI)](13_FOREX_NEWS_GAMEPLAY_VI.md) | Narrative | Optional broadcast scripts and examples |
 | [14 Sống ở Margin Bay (VI)](14_MARGIN_BAY_LIFE_GAMEPLAY_VI.md) | World, gameplay, production | Branch proposal for neighborhood life, work, trading, housing and campaign playtests |
+| [15 Ca chơi Margin Bay (VI)](15_CA_CHOI_MARGIN_BAY_VI.md) | Gameplay, narrative | Three connected chapters; [playable offline prototype](../../Prototype/MarginBay-CaiNapHop.html) |
 | [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
 
 ## Authority and changes
