@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Margin Bay · Cái nắp hộp</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3eddf;color:#252e2c;font:16px/1.55 system-ui,sans-serif}header,main,footer{max-width:950px;margin:auto;padding:18px 24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #52685e;color:#305347}header strong{letter-spacing:.12em}h1,h2{font-family:Georgia,serif;line-height:1.1}h1{font-size:clamp(2.5rem,7vw,5.4rem);margin:12px 0}h2{font-size:1.4rem}section,aside{padding:20px;background:#fffaf0;border:1px solid #c8c1ad;border-radius:8px}main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr);gap:16px}.wide{grid-column:1/-1}.stats{display:flex;gap:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.stats span{background:#dde5d9;padding:3px 9px;border-radius:4px}button{font:inherit;cursor:pointer;border:1px solid #6d8075;border-radius:5px;padding:9px 12px;margin:3px 4px 3px 0;background:#edf1e8;color:#193f34}button:hover,button:focus-visible{background:#cfe2c7}small{color:#495950}#feedback{min-height:2.2em;background:#e3eadb;border-left:4px solid #627b5a;padding:9px 12px}ol{padding-left:22px}hr{border:0;border-top:1px solid #d5cebf} @media(max-width:680px){main{display:block}aside,section{margin-bottom:12px}header,main,footer{padding:12px}}
+</style>
+<header><strong>MARGIN BAY</strong><span id="clock"></span></header>
+<main><div class="wide"><small>Ca chơi thử · Tuần đầu của IAN</small><h1>Cái nắp hộp</h1><div class="stats" id="stats"></div></div>
+<section><h2 id="place"></h2><p id="scene"></p><p id="feedback" aria-live="polite"></p><div id="actions"></div><hr><div id="travel"></div></section>
+<aside><h2>Sổ tay của IAN</h2><p id="pocket"></p><h2>Biên lai &amp; lời hẹn</h2><ol id="log"></ol></aside></main>
+<footer><details><summary>Cách chơi</summary><p>Bấm địa điểm để đi bộ. Mỗi nút ghi số phút sẽ trôi. Thị trường chạy theo thời gian trong game. Ngủ ở phòng trọ để sang ngày 8. Sau khi gặp Ledger, bạn còn một buổi sáng để làm tiếp việc dang dở. Tiến độ được lưu trên trình duyệt khi được hỗ trợ.</p></details></footer>
+<script>
+const locations={room:'Phòng trọ',kitchen:'Bếp Rita',shop:'Tiệm Mina',pawn:'Quầy Barry',porch:'Sảnh nhà'};
+const prices=[[0,10800],[960,10804],[990,10814],[1020,10794],[1050,10786],[1080,10798],[1140,10809],[1200,10803],[1920,10801]];
+const dishSizes=[2,1,1,2,2,1,2,1];
+const money=c=>(c/100).toLocaleString('vi-VN',{style:'currency',currency:'USD'});
+const clock=t=>String(Math.floor(t%1440/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+const day=t=>t<1440?7:8;
+const key='marginbay-lid-playtest-v1';
+function fresh(){return {t:930,at:'room',cash:1800,bank:1400,open:true,side:1,entry:10801,stop:0,monitor:'desk',rice:1,dinner:false,shift:'new',washed:0,rack:[],bonus:true,box:'none',rent:'due',early:false,ended:false,msg:'Dưới đế màn phụ có tờ giấy: “Ngày 8 · $40”. Rita nhắn: “Em đi qua sảnh trọ thì ghé bếp chị một lát.”',log:[]}}
+let s=fresh();try{const saved=localStorage.getItem(key);if(saved)s=JSON.parse(saved)}catch{}
+function note(v){s.log.push('N'+day(s.t)+' '+clock(s.t)+' · '+v)}
+function bid(t){let mid=10800;for(const [time,p] of prices)if(t>=time)mid=p;return mid-1}
+function close(t,why){const exit=s.side===1?bid(t):bid(t)+2;const pnl=s.side*(exit-s.entry)-5;s.bank+=pnl;s.open=false;s.stop=0;note(why+' · '+money(pnl)+' kể cả phí thoát $0,05.')}
+function advance(n){
+const end=Math.min(s.t+n,2160),start=s.t;
+for(const [at] of prices){
+if(at<=start||at>end)continue;
+s.t=at;
+if(at===990)note('Rumb đề nghị thuế mới. Đài đang chờ văn bản.');
+if(at===1020)note('Phạm vi áp dụng: một quầy bán nước. EUR/USD đổi chiều.');
+const exit=s.side===1?bid(at):bid(at)+2;
+if(s.open&&s.stop&&(s.side===1?exit<=s.stop:exit>=s.stop))close(at,'Stop khớp ở '+(exit/10000).toFixed(4));
+} s.t=end
+}
+function act(minutes,fn){fn();advance(minutes);render()}
+function add(root,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;root.append(b)}
+function render(){const el=id=>document.getElementById(id),a=el('actions'),nav=el('travel');a.replaceChildren();nav.replaceChildren();
+const offer=(label,n,fn)=>add(a,label+(n?' · '+n+'′':''),()=>act(n,fn));
+const tell=v=>{s.msg=v};const h=s.t%1440;const evening=day(s.t)===7;
+el('clock').textContent='Ngày '+day(s.t)+' · '+clock(s.t);
+el('stats').replaceChildren(...['Ví '+money(s.cash),'Broker '+money(s.bank),'Thuê '+(s.rent==='paid'?'đã trả':s.rent==='extended'?'hẹn ngày 10':'$40 ngày 8')].map(v=>{const x=document.createElement('span');x.textContent=v;return x}));
+el('place').textContent=s.ended?'Trước giờ cơm trưa':locations[s.at];
+const scenes={room:s.monitor==='desk'?'Hai màn hình hắt hai ô sáng lên tường. Cạnh bàn là nồi cơm và chìa khóa phòng.':'Bên phải màn chính còn một hình chữ nhật sạch bụi.',kitchen:s.shift==='active'?'Chồng đĩa đợi bên trái, khay úp bên phải. Rita đang cần đĩa sạch mang ra bàn.':'Rita dùng khuỷu tay giữ cửa bếp. Trên kệ có một hộp cơm cài nắp màu xanh.',shop:h>=1260?'Mina đã tắt đèn. Trên cửa ghi mở lại lúc 08:00.':'Mina chừa một lối giữa kệ gạo và cửa. Bảng giá viết phấn: $5 một túi, nấu ba phần.',pawn:h<600||h>=1140?'Cửa cuốn đóng. Giờ nhận đồ: 10:00–19:00.':'Barry trải khăn lên quầy để thử màn hình của khách.',porch:evening?'Nora đang tìm chìa khóa. Từ chiếu nghỉ có thể nghe tiếng máy quét của Mina.':'Ledger mở sổ thu. Một dòng $40 nằm ngay dưới tên IAN.'};
+el('scene').textContent=s.ended?'IAN khép sổ. '+(s.rent==='paid'?'Biên lai thuê đã nằm trong túi.':'Trang kế đã khoanh ngày 10, còn nợ $40.')+' '+(s.monitor==='sold'?'Về phòng sẽ phải kê lại cái bàn.':'Màn phụ vẫn còn thuộc về IAN.')+' '+(s.box==='returned'?'Rita đã cất cả hộp lẫn nắp.':s.box==='empty'||s.box==='lid'?'Hộp của Rita vẫn chưa về bếp.':'Ở bếp Rita vẫn còn việc.'):scenes[s.at];
+el('feedback').textContent=s.msg;el('pocket').textContent='Cơm trong phòng: '+s.rice+' phần. Màn phụ: '+({desk:'trên bàn',bag:'đang mang',sold:'đã bán'}[s.monitor])+'. '+({none:'',full:'Mang hộp cơm cho Nora.',empty:'Hộp rỗng, nắp còn ở sảnh.',lid:'Có cả hộp và nắp.',returned:'Đã trả hộp cho Rita.'}[s.box]);
+el('log').replaceChildren(...s.log.slice(-9).reverse().map(v=>{let li=document.createElement('li');li.textContent=v;return li}));
+if(s.ended){add(a,'Chơi lại cùng phiên giá',()=>{s=fresh();render()})}
+else if(evening&&h>=1320&&s.at!=='room'&&s.shift!=='active'){offer('Về phòng ngủ',5,()=>{s.at='room';tell('Phố đã lên đèn.')})}
+else{
+if(s.at==='room'){
+const b=bid(s.t),ask=b+2;
+if(s.open){
+const exit=s.side===1?b:ask;
+offer('Đóng '+(s.side===1?'long':'short')+' 100 EUR · '+(exit/10000).toFixed(4),0,()=>{close(s.t,'IAN đóng lệnh');tell('Đã khớp. Tiền hiện ở broker.')});
+if(!s.stop)offer('Đặt stop cách giá thoát 4 pip',0,()=>{s.stop=exit-4*s.side;tell('Stop đặt ở '+(s.stop/10000).toFixed(4)+'. Khớp ở báo giá đầu tiên chạm hoặc vượt ngưỡng.')});
+}else if(evening&&s.bank>=Math.ceil(ask/10)+5){
+for(const side of [1,-1]){const entry=side===1?ask:b;offer((side===1?'Mua':'Bán')+' 100 EUR · '+(entry/10000).toFixed(4)+' · phí $0,05',0,()=>{s.bank-=5;s.open=true;s.side=side;s.entry=entry;s.stop=0;note('Mở '+(side===1?'long':'short')+' · phí $0,05');tell('Lệnh đã mở tại bàn máy.')})}
+}
+const floating=s.open?s.side*((s.side===1?b:ask)-s.entry):0;
+const free=s.open?Math.max(0,Math.min(s.bank,s.bank+floating-Math.ceil(s.entry/10))):s.bank;
+if(free>0)offer('Rút tiền khả dụng '+money(free),0,()=>{s.cash+=free;s.bank-=free;note('Rút '+money(free)+' từ broker');tell('Có thể dùng tiền này ở ngoài phố.')});
+if(evening&&s.cash>=1200)offer('Nạp $12 từ ví sang broker',0,()=>{s.cash-=1200;s.bank+=1200;note('Nạp $12 vào broker');tell('Ví sinh hoạt đã giảm $12.')});
+if(s.monitor==='desk')offer('Tháo màn phụ đem hỏi giá',10,()=>{s.monitor='bag';tell('Rút dây, quấn quanh chân đế. Màn chính vẫn chạy.')});
+if(s.monitor==='bag')offer('Lắp màn phụ trở lại',10,()=>{s.monitor='desk';tell('Hai ô sáng lại nằm cạnh nhau.')});
+if(s.rice&&!s.dinner)offer('Hâm một phần cơm',10,()=>{s.rice--;s.dinner=true;tell('IAN đã ăn. Sáng mai đủ sức nhận ca sớm.')});
+if(evening)offer('Ngủ đến 08:00 ngày 8',1920-s.t,()=>{note('Đi ngủ');tell('Tiếng bìa kẹp bật ngoài sảnh. Ledger đang thu $40.')})
+}
+if(s.at==='shop'&&h>=480&&h<1260&&s.cash>=500)offer('Mua gạo · $5 cho ba phần',10,()=>{s.cash-=500;s.rice+=3;note('Mua gạo −$5');tell('Mina ghi tên IAN lên túi gạo và gửi về phòng cùng đơn trong khu.')});
+if(s.at==='pawn'&&h>=600&&h<1140&&s.monitor==='bag')offer('Bán màn · nhận $19,80',5,()=>{s.cash+=1980;s.monitor='sold';note('Bán màn phụ +$19,80');tell('Barry tháo mẩu giấy nhắc tiền nhà dính ở chân đế rồi đưa lại.')});
+if(s.at==='porch'){
+if(s.box==='full')offer('Đưa Nora hộp cơm',5,()=>{s.box='empty';note('Nora nhận cơm');tell('Nora trút cơm ra đĩa rồi trả hộp. Khi cửa khép lại, dưới chân IAN ló ra một vòng nhựa xanh.')});
+if(s.box==='empty')offer('Nhặt nắp xanh ở chiếu nghỉ',2,()=>{s.box='lid';tell('Nắp vừa khít miệng hộp.')});
+if(!evening&&s.rent==='due'){if(s.cash>=4000)offer('Trả $40 tiền thuê',2,()=>{s.cash-=4000;s.rent='paid';note('Trả tiền thuê −$40');tell('Ledger đóng dấu lên biên lai, đợi mực khô rồi mới xé.')});
+offer('Xin hẹn đến ngày 10 · còn nợ $40',2,()=>{s.rent='extended';note('Hẹn ngày 10');tell('Ledger khoanh ngày 10. “Lần này mang tiền. Cái nắp xanh tôi cũng có ba cái.”')})}}
+if(s.at==='kitchen'&&((h>=480&&h<1200)||s.shift==='active')){
+if(s.box==='none')offer('Nhận mang cơm tới Nora',2,()=>{s.box='full';tell('Rita: “Cơm của Nora. Chị xin lại cái nắp. Hộp chị còn mười bảy cái, nắp còn hai.”')});
+if(s.box==='empty')offer('Đưa Rita chiếc hộp rỗng',0,()=>tell('Rita xếp nó lên một chồng hộp giống hệt. “Em thấy vấn đề của chị chưa?” Nắp còn ở sảnh.'));
+if(s.box==='lid')offer('Trả Rita cả hộp và nắp',2,()=>{s.box='returned';note('Trả trọn hộp cơm');tell('Rita dùng nắp gạt tấm phiếu công sáng mai về phía IAN. “Có sức thì ghé trước mười giờ rưỡi.”')});
+if(evening&&s.shift==='new'&&h<=1050)offer('Nhận ca tám đĩa · $12 + thưởng $4',0,()=>{s.shift='active';tell('Khay có 3 chỗ. Đĩa lớn chiếm 2, cần nằm dưới đĩa nhỏ. Có thể đưa khay ra trước khi đầy.')});
+if(s.shift==='active'){const size=dishSizes[s.washed],used=s.rack.reduce((a,b)=>a+b,0);
+if(s.washed<8&&used+size<=3)offer('Tráng và xếp đĩa '+(size===2?'lớn':'nhỏ')+' ('+used+'/3 chỗ đã dùng)',10,()=>{if(size===2&&s.rack.includes(1)){s.bonus=false;tell('Đĩa bé bên dưới sứt mép. Rita lấy chiếc dự phòng, ca vẫn tiếp tục.')}else tell('Nước sốt trôi khỏi viền đĩa.');s.rack.push(size);s.washed++});
+if(used)offer('Bưng khay ra bàn · '+used+'/3 chỗ',5,()=>{s.rack=[];tell('Khay trống. Rita đã có đĩa sạch phục vụ.')});
+if(s.washed===8&&!used)offer('Ký phiếu nhận công',0,()=>{let wage=s.bonus?1600:1200;s.cash+=wage;s.shift='done';note('Ca bếp +'+money(wage));tell('Rita ký phiếu và đếm tiền trước mặt IAN.')});
+offer('Trả tạp dề · kết ca sớm',0,()=>{let wage=s.washed*150;s.cash+=wage;s.shift='done';note('Công theo '+s.washed+'/8 đĩa: '+money(wage));tell('Rita tiếp quản khay. IAN có thể rời bếp.')})}
+if(!evening&&s.box==='returned'&&s.dinner&&!s.early&&h<=630)offer('Phụ bưng khay buổi sáng · $6',45,()=>{s.cash+=600;s.early=true;note('Ca ngắn +$6');tell('Rita gửi công. Các bàn đã sẵn sàng cho bữa trưa.')})
+}
+if(!evening&&s.rent!=='due')offer('Khép sổ buổi sáng',0,()=>{s.ended=true;tell('Ví cuối buổi: '+money(s.cash)+'. Broker: '+money(s.bank)+(s.open?' (còn lệnh mở).':'.'))});
+if(s.shift!=='active'&&!(evening&&h>=1320))for(const [id,name] of Object.entries(locations))if(id!==s.at)add(nav,'Đi '+name+' · 5′',()=>act(5,()=>{s.at=id;tell('IAN tới '+name+'.')}));
+if(s.shift!=='active'&&h<1260&&evening)offer('Đợi 15 phút',15,()=>tell('IAN ngồi lại một lát.'));
+}
+try{localStorage.setItem(key,JSON.stringify(s))}catch{}
+}
+render();
+</script></html>
