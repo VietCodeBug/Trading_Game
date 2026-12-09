@@ -4,9 +4,9 @@ extends Node3D
 # District A ("KHU VỰC A — MARGIN BAY") Commercial-Grade 3D Urban World
 # Systems:
 # 1. Physical Pickupable & Throwable World Items (RigidBody3D: broom, bucket, scanner, mug, parcel, food_bag)
-# 2. Online Order -> Bưu Cục Pickup -> Carry Home -> Throw into Room 101 to Unbox Furniture + VFX
+# 2. Online orders, post pickup and furniture placement in Room 101
 # 3. Full Room 101 Customization (Move/Rotate/Sit Furniture + Wall/Floor Paint Themes + JSON persistence)
-# 4. Continuously Moving Urban Traffic (7.5 m/s, zero deadlock, tight yield cone, glowing night headlights)
+# 4. Town avenues with signal-controlled through traffic and night headlights
 # 5. 4 Enterable Dedicated Shop Interiors at Y = -42m (hidden until entered, smooth screen fade)
 # 6. Living Animated NPCs with Subtitle + Interactive Choice Dialogue (warm indie blips, NO robotic TTS)
 # 7. Drivable Rental Motorbike + Dynamic Weather & Day/Night Cycle
@@ -17,6 +17,8 @@ const ASSET_DIR := "res://game/assets/district_a/"
 const TEX_DIR := "res://game/assets/district_a/textures/"
 const SKY_SHADER_PATH := "res://game/assets/district_a/sky_district_a.gdshader"
 const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
+const Traffic := preload("res://game/city/district_a_traffic.gd")
+const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
 const GLB_APT := "res://game/assets/district_a/apt_a_building.glb"
 const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
@@ -31,7 +33,17 @@ const ROOM101_SAVE_PATH := "user://room101_layout.json"
 const SIDEWALK_Y := 0.14
 const APT_POS := Vector3(-14.0, SIDEWALK_Y, -14.0)
 const BUU_CUC_PALLET_POS := Vector3(-7.6, 0.75, -8.5)
+const TRASH_BIN_POS := Vector3(-21.2, SIDEWALK_Y, -9.5)
+const ROOM_LITTER_INTERVAL := 45.0
+const MAX_ROOM_LITTER := 3
+const ROOM_LITTER_SPOTS := [Vector2(-1.9, -2.6), Vector2(2.8, 1.7), Vector2(-3.6, -0.6), Vector2(2.9, -1.8), Vector2(0.6, -2.7)]
+const ROOM_DOOR_AREA := Rect2(-0.86, 3.0, 1.72, 1.4)
+const ROOM_WC_AREA := Rect2(-5.0, 0.72, 2.80, 3.68)
 const INTERIOR_Y := -42.0
+const HOUSING_COURT := Vector3(-24.0, SIDEWALK_Y, -20.0)
+const CLOCK_PLAZA := Vector3(25.6, SIDEWALK_Y, 21.8)
+const PORT_APPROACH := Vector3(35.0, SIDEWALK_Y, 2.6)
+const HILL_APPROACH := Vector3(1.6, SIDEWALK_Y, -28.5)
 
 const FURN_CATALOG := {
 	"FurnBed": {
@@ -106,6 +118,34 @@ const FURN_CATALOG := {
 		"radius": 0.0,
 		"is_rug": true,
 	},
+	"FurnOfficeChair": {
+		"name": "Ghế xoay văn phòng",
+		"col": Vector3(0.74, 1.13, 0.74),
+		"interact_id": "office_chair",
+		"prompt": "[E] Ngồi ghế xoay   |   [F] Di chuyển",
+		"interact_off": Vector3(0.0, 0.0, 0.87),
+		"radius": 2.0,
+		"is_rug": false,
+	},
+	"FurnWorkTable": {
+		"name": "Bàn làm việc",
+		"col": Vector3(1.65, 0.81, 0.74),
+		"interact_id": "",
+		"is_rug": false,
+	},
+	"FurnFileCabinet": {
+		"name": "Tủ hồ sơ",
+		"col": Vector3(0.52, 1.08, 0.55),
+		"interact_id": "",
+		"is_rug": false,
+	},
+}
+
+const FOOD_EFFECTS := {
+	"pho_bo": Vector3(55.0, 15.0, 14.0),
+	"banh_mi": Vector3(32.0, 0.0, 6.0),
+	"tra_sua": Vector3(0.0, 42.0, 12.0),
+	"ga_ran": Vector3(65.0, 15.0, 18.0),
 }
 
 const ROOM101_WALL_THEMES := {
@@ -128,6 +168,7 @@ const WORLD_ITEM_DEFAULTS := {
 	"mug": "Cốc cà phê",
 	"parcel": "Kiện hàng giao tận nơi",
 	"food_bag": "Túi đồ ăn nóng",
+	"trash": "Túi rác Phòng 101",
 }
 
 var vehicle_yaw_offset_deg: float = 0.0
@@ -166,9 +207,10 @@ var _interior_lights: Array[OmniLight3D] = []
 var weather_mode: String = "clear" # "clear", "cloudy", "rain"
 var _rain_particles: GPUParticles3D
 
-# Live Urban Traffic
-var _traffic_cars: Array[Dictionary] = []
-var _traffic_headlights: Array[Light3D] = []
+# World ambience
+var _traffic: Traffic
+var _animals: AmbientAnimals
+var _clock_hands: Array[Node3D] = []
 
 # Rental Motorbike
 var rental_bike_node: Node3D
@@ -194,6 +236,8 @@ var _world_items: Array[Dictionary] = []
 var _world_item_uid_seq: int = 1
 var _unbox_vfx_list: Array[Dictionary] = []
 var _order_stagger_idx: int = 0
+var _next_room_litter_at := -1.0
+var _room_litter_spot := 0
 
 # 4 Enterable Dedicated Shop Interiors at Y = -42m (hidden until entered)
 var _shop_interiors: Dictionary = {} # shop_id -> Dictionary
@@ -215,6 +259,8 @@ func _ready() -> void:
 	_build_rental_motorbike()
 	_build_rain_system()
 	_build_district_archways_and_skyline()
+	_build_atlas_landmarks()
+	_build_ambient_animals()
 	_build_shop_interiors()
 	_spawn_startup_world_items()
 	_build_waypoint_beacon()
@@ -247,6 +293,7 @@ func _get_hud() -> CanvasLayer:
 
 func _physics_process(delta: float) -> void:
 	_update_traffic(delta)
+	_tick_room_litter()
 	_update_world_items(delta)
 
 func _process(delta: float) -> void:
@@ -255,6 +302,7 @@ func _process(delta: float) -> void:
 		_action_cooldowns[k] = maxf(0.0, float(_action_cooldowns[k]) - delta)
 
 	_update_day_night_and_weather(delta)
+	_update_plaza_clock()
 	_update_unbox_vfx(delta)
 
 	# Clear active NPC talking pose automatically when HUD dialogue closes
@@ -309,6 +357,8 @@ func _play_npc_blip(blip_key: String) -> void:
 # ==============================================================================
 func spawn_npcs(target_player: Node3D) -> void:
 	_tracked_player = target_player
+	if _animals:
+		_animals.set_player(target_player)
 	for old_npc in npcs:
 		if is_instance_valid(old_npc):
 			old_npc.queue_free()
@@ -398,12 +448,15 @@ func get_npc_positions() -> Array[Dictionary]:
 	return out
 
 func get_traffic_positions() -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	for car in _traffic_cars:
-		var node: Node3D = car.node
-		if is_instance_valid(node):
-			out.append(node.global_position)
-	return out
+	return _traffic.get_vehicle_positions() if _traffic else []
+
+func get_district_route_links() -> Array[Dictionary]:
+	return [
+		{"key": "A", "name": "Phố Trọ", "pos": HOUSING_COURT, "active": true, "access": "Sân tròn", "detail": "Nhà IAN, Bưu Cục, bếp Rita và sân việc Big Al."},
+		{"key": "B", "name": "Quảng trường Đồng Hồ", "pos": CLOCK_PLAZA, "active": true, "access": "Đường Cây", "detail": "Đi theo lối sau Bếp Rita qua sân việc tới quảng trường ở bờ nam."},
+		{"key": "C", "name": "Bán đảo Cảng", "pos": PORT_APPROACH, "active": false, "access": "Cầu Sắt", "detail": "Cầu từ A là đường ngắn tới cổng kho. Đường kè từ B là lối đi bộ ven vịnh."},
+		{"key": "D", "name": "Đồi Vịnh", "pos": HILL_APPROACH, "active": false, "access": "Bậc thang lên đồi", "detail": "Hai tuyến tương lai là bậc thang từ A và đường vòng lên studio."},
+	]
 
 func get_rental_bike_pos() -> Vector3:
 	if rental_bike_node and is_instance_valid(rental_bike_node):
@@ -473,11 +526,12 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 		else:
 			best_id = "stand_up"
 			best_prompt = "[E] Đứng dậy   |   [V] Đổi góc nhìn"
+	elif _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "parcel" and is_inside_room101(player_pos):
+		best_id = "open_carried_parcel"
+		best_prompt = "[E] Mở kiện và chọn chỗ kê   |   [G] Mở kiện tại chỗ"
 	else:
 		# 1. Physical Pickupable World Items (broom, bucket, scanner, mug, parcel, food_bag)
 		for entry in _world_items:
-			if bool(entry.get("unboxed", false)):
-				continue
 			var body: RigidBody3D = entry.body
 			if not is_instance_valid(body) or not body.is_visible_in_tree():
 				continue
@@ -507,6 +561,8 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 				best_score = d
 				best_id = String(item.id)
 				best_prompt = String(item.prompt)
+				if best_id == "trash_zone" and _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "trash":
+					best_prompt = "[E] Bỏ túi rác vào thùng   |   [G] Ném túi rác"
 
 		# 3. Rental Motorbike (when outside and not currently riding)
 		if active_interior_id == "":
@@ -564,6 +620,12 @@ func show_all_table_props() -> void:
 			node.visible = true
 
 func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
+	if target_id == "open_carried_parcel":
+		return start_parcel_placement(player)
+	if target_id == "post_pickup":
+		_receive_post_item(player)
+		return true
+
 	# 1. Pick up Physical World Item
 	if target_id.begins_with("world_item:"):
 		var uid := int(target_id.substr(11))
@@ -669,12 +731,10 @@ func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
 			return true
 
 		"trash_zone":
-			if float(_action_cooldowns.get("trash", 0.0)) > 0.0:
-				player.toast_requested.emit("🗑️ Khu thùng rác đang sạch bong rồi!", Color("#94a3b8"))
+			if player.release_carried_item("trash"):
+				_reward_trash_disposal(player)
 			else:
-				_action_cooldowns["trash"] = 5.0
-				_play_sfx("cash_register", -4.0, 1.05)
-				player.modify_stats(-3.0, -4.0, 0.0, 6.0, 8, "🗑️ Dọn & vứt rác gọn gàng! +$8, Cảm xúc +6%")
+				player.toast_requested.emit("🗑️ THÙNG RÁC KHU A · Mang túi rác ở phòng 101 tới đây để bỏ.", Color("#94a3b8"))
 			return true
 
 		"mina_mart":
@@ -754,6 +814,11 @@ func _handle_furniture_interact(entry: Dictionary, player: RigTestPlayer) -> boo
 				seat_anchor.global_transform = Transform3D(desk_basis, desk_origin)
 			_sit_player_at(player, Transform3D(desk_basis, desk_origin), "Bàn Trading PC", true)
 			return true
+		"FurnOfficeChair":
+			var chair_origin := node.global_transform * Vector3(0.0, 0.0, 0.12)
+			var chair_basis := Basis(Vector3.UP, node.global_rotation.y + PI)
+			_sit_player_at(player, Transform3D(chair_basis, chair_origin), "Ghế xoay văn phòng", false)
+			return true
 		"FurnBed":
 			_play_sfx("ui_open", -5.0, 0.9)
 			player.modify_stats(-5.0, -6.0, 6.0, 25.0, 0, "🛏️ Nghỉ ngơi trên Giường Phòng 101 — Cảm xúc +25% (+45 phút)")
@@ -803,7 +868,7 @@ func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 					"label": "📦 Hỏi thăm Khu vực A & cách mua đồ trang trí Trọ",
 					"callback": _dlg_show_followup.bind(
 						npc, hud, title, col,
-						"Bạn mở Điện thoại Android [P] vào ShopZone đặt Sofa, TV hay PC nha! Hàng sẽ về Bưu Cục cạnh Trọ, bạn nhặt [E] mang về rồi ném [G] vào Phòng 101 là tự bung đồ luôn đó!",
+						"Vào ShopZone trên điện thoại [P], rồi [E] nhận kiện ở Bưu Cục. Trong phòng 101, [E] chọn chỗ kê hoặc [G] mở kiện tại chỗ.",
 						"👍 Cảm ơn Mina! Mình hiểu rồi"
 					),
 				},
@@ -930,6 +995,9 @@ func _close_npc_dialogue(npc: NpcResident) -> void:
 	if hud and hud.has_method("close_dialogue"):
 		hud.call("close_dialogue")
 
+func close_active_dialogue() -> void:
+	_close_npc_dialogue(_active_dialogue_npc)
+
 # ==============================================================================
 # Physical Pickupable & Throwable World Items + Parcel Unbox Magic
 # ==============================================================================
@@ -1001,6 +1069,10 @@ func spawn_world_item(
 			var bx := BoxShape3D.new()
 			bx.size = Vector3(0.28, 0.32, 0.18)
 			col.shape = bx
+		"trash":
+			var ball := SphereShape3D.new()
+			ball.radius = 0.18
+			col.shape = ball
 		_:
 			var bx := BoxShape3D.new()
 			bx.size = Vector3(0.46, 0.34, 0.40)
@@ -1034,7 +1106,6 @@ func spawn_world_item(
 		"landed_sfx_played": freeze_initial,
 		"room101_timer": 0.0,
 		"age": 0.0,
-		"unboxed": false,
 	}
 	_world_items.append(entry)
 	return body
@@ -1108,6 +1179,8 @@ func _create_world_item_mesh(item_id: String, _meta: Dictionary) -> Node3D:
 			_box(root, "BagFold", Vector3(0.0, 0.125, 0.0), Vector3(0.265, 0.045, 0.11), fold, false)
 			_box(root, "BagBrandA", Vector3(0.0, 0.0, 0.083), Vector3(0.18, 0.09, 0.006), stripe, false)
 			_box(root, "BagBrandB", Vector3(0.0, 0.0, -0.083), Vector3(0.18, 0.09, 0.006), stripe, false)
+		"trash":
+			root.add_child(GreenboundViewmodel.create_trash_mesh())
 		_:
 			# Crisp shipping parcel cardboard box with cross tape & white barcode sticker
 			var card := _mat(Color("#c4935f"), 0.84, 0.0)
@@ -1131,7 +1204,8 @@ func _pickup_world_item_by_uid(uid: int, player: RigTestPlayer) -> bool:
 			continue
 		var item_id: String = String(entry.item_id)
 		var label: String = String(entry.label)
-		var meta: Dictionary = entry.meta
+		var meta: Dictionary = entry.meta.duplicate(true)
+		meta.erase("post_pickup")
 		var picked_ok := true
 		if player.has_method("pickup_world_item"):
 			picked_ok = bool(player.call("pickup_world_item", item_id, label, meta))
@@ -1141,29 +1215,82 @@ func _pickup_world_item_by_uid(uid: int, player: RigTestPlayer) -> bool:
 			return false
 
 		_play_sfx("ui_click", -4.5, 1.12)
-		var body: RigidBody3D = entry.body
-		var tag: Label3D = entry.tag
-		if is_instance_valid(body):
-			body.queue_free()
-		if is_instance_valid(tag):
-			tag.queue_free()
-		_world_items.remove_at(i)
+		_remove_world_item(entry)
 
 		if item_id == "parcel":
-			var wp := Vector3(-14.0, SIDEWALK_Y, -9.4)
+			var wp := APT_POS + Vector3(0.0, 0.0, 4.6)
 			if player.has_method("set_waypoint"):
-				player.call("set_waypoint", wp, "Trọ Khu A — Ném [G] vào Phòng 101")
-			set_waypoint_beacon(wp, "Phòng 101 — Ném [G] mở hộp!")
-			player.toast_requested.emit("📦 Đang ôm %s! Mang về Phòng 101 rồi bấm [G] để ném mở hộp!" % label, Color("#38bdf8"))
+				player.call("set_waypoint", wp, "Phòng 101 · Mở kiện nội thất")
+			set_waypoint_beacon(wp, "Phòng 101 · Mở kiện nội thất")
+			player.toast_requested.emit("📦 BƯU CỤC KHU A · Đã nhận %s. Về phòng 101, [E] chọn chỗ kê hoặc [G] mở tại chỗ." % label, Color("#38bdf8"))
 		elif item_id == "food_bag":
 			player.toast_requested.emit("🍔 Đang cầm %s! Bấm Chuột trái để ăn hoặc [G] để ném." % label, Color("#fb923c"))
+		elif item_id == "trash":
+			player.toast_requested.emit("🗑️ PHÒNG 101 · Mang túi ra thùng cạnh Bưu Cục. [E] bỏ túi hoặc [G] ném vào thùng.", Color("#86efac"))
 		else:
 			player.toast_requested.emit("✋ Đã nhặt: %s (Chuột trái: Dùng | [G] Ném)" % label, Color("#4ade80"))
 		return true
 	return false
 
+func _remove_world_item(entry: Dictionary) -> void:
+	var body: RigidBody3D = entry.body
+	var tag: Label3D = entry.tag
+	if is_instance_valid(body):
+		body.queue_free()
+	if is_instance_valid(tag):
+		tag.queue_free()
+	_world_items.erase(entry)
+
+func _receive_post_item(player: RigTestPlayer) -> void:
+	for entry in _world_items:
+		if bool(entry.meta.get("post_pickup", false)):
+			_pickup_world_item_by_uid(int(entry.uid), player)
+			return
+	player.toast_requested.emit("📭 BƯU CỤC KHU A · Bạn không có hàng chờ nhận. Khay trống, khỏi ký sổ!", Color("#fbbf24"))
+
+func _tick_room_litter() -> void:
+	var player := _tracked_player as RigTestPlayer
+	if not is_instance_valid(player):
+		return
+	var now := player.day_number * 1440.0 + player.game_minutes
+	if _next_room_litter_at < 0.0:
+		_next_room_litter_at = now + ROOM_LITTER_INTERVAL
+		return
+	if now < _next_room_litter_at:
+		return
+	_next_room_litter_at = now + ROOM_LITTER_INTERVAL
+	var litter_count := int(player.carried_item_id == "trash")
+	for entry in _world_items:
+		if entry.item_id == "trash":
+			litter_count += 1
+	if litter_count >= MAX_ROOM_LITTER:
+		return
+
+	for i in ROOM_LITTER_SPOTS.size():
+		var spot: Vector2 = ROOM_LITTER_SPOTS[(_room_litter_spot + i) % ROOM_LITTER_SPOTS.size()]
+		var spawn_pos := APT_POS + Vector3(spot.x, 0.23, spot.y)
+		if _is_clear_litter_spot(spawn_pos, player):
+			spawn_world_item("trash", spawn_pos, "Túi rác Phòng 101", {}, true)
+			_room_litter_spot = (_room_litter_spot + i + 1) % ROOM_LITTER_SPOTS.size()
+			return
+
+func _is_clear_litter_spot(spawn_pos: Vector3, player: RigTestPlayer) -> bool:
+	if spawn_pos.distance_to(player.global_position) < 1.15:
+		return false
+	for entry in _world_items:
+		var body: RigidBody3D = entry.body
+		if is_instance_valid(body) and body.global_position.distance_to(spawn_pos) < 0.48:
+			return false
+	var local := spawn_pos - APT_POS
+	return _is_furniture_footprint_clear(local, "FurnPlantPot", 0.0, false)
+
+func _reward_trash_disposal(player: RigTestPlayer) -> void:
+	_play_sfx("box_drop", -5.0)
+	player.modify_stats(0.0, 0.0, 0.0, 6.0, 0, "🗑️ THÙNG RÁC KHU A · Thêm một túi vào sổ thùng. Phòng bớt bừa, tâm trạng +6.")
+
 func _update_world_items(delta: float) -> void:
 	var to_unbox: Array[Dictionary] = []
+	var discarded: Array[Dictionary] = []
 	for i in range(_world_items.size() - 1, -1, -1):
 		var entry: Dictionary = _world_items[i]
 		var body: RigidBody3D = entry.body
@@ -1178,7 +1305,11 @@ func _update_world_items(delta: float) -> void:
 
 		# Safety clamp so thrown items never fall into void
 		if body.global_position.y < -60.0:
-			body.global_position = Vector3(body.global_position.x, SIDEWALK_Y + 0.6, body.global_position.z)
+			if entry.item_id == "parcel" or entry.item_id == "food_bag":
+				body.global_position = BUU_CUC_PALLET_POS
+				entry.meta["post_pickup"] = true
+			else:
+				body.global_position = Vector3(clampf(body.global_position.x, -30.0, 30.0), SIDEWALK_Y + 0.6, clampf(body.global_position.z, -25.0, 25.0))
 			body.linear_velocity = Vector3.ZERO
 
 		# Keep floating label neatly above the RigidBody without tumbling upside-down
@@ -1198,62 +1329,91 @@ func _update_world_items(delta: float) -> void:
 				entry.landed_sfx_played = true
 				_play_sfx("box_drop", -4.5, randf_range(0.92, 1.08))
 
-		# PARCEL UNBOX MAGIC: thrown or landed parcel inside Room 101 pops open into actual 3D furniture!
-		if String(entry.item_id) == "parcel" and not bool(entry.unboxed):
+		if entry.item_id == "trash" and bool(entry.thrown):
+			var bin_offset := body.global_position - TRASH_BIN_POS
+			if Vector2(bin_offset.x, bin_offset.z).length() < 1.48 and bin_offset.y > 0.03 and bin_offset.y <= 2.2:
+				discarded.append(entry)
+				continue
+
+		# Parcels tossed from the doorway can still unpack when they settle inside.
+		if entry.item_id == "parcel" and _moving_furniture_backup.is_empty() and not bool(entry.get("unbox_checked", false)):
 			if is_inside_room101(body.global_position):
 				var near_floor := body.global_position.y <= APT_POS.y + 0.95
 				var settled := (body.get_contact_count() > 0 or body.linear_velocity.length() < 2.2 or float(entry.age) > 0.35)
 				if near_floor and settled:
 					entry.room101_timer = float(entry.room101_timer) + delta
 					if float(entry.room101_timer) >= 0.45:
-						entry.unboxed = true
+						entry.unbox_checked = true
 						to_unbox.append(entry)
 			else:
 				entry.room101_timer = 0.0
 
 	for u_entry in to_unbox:
 		_unbox_parcel_in_room101(u_entry)
+	for entry in discarded:
+		_remove_world_item(entry)
+		if _tracked_player is RigTestPlayer:
+			_reward_trash_disposal(_tracked_player as RigTestPlayer)
 
-func _find_safe_unbox_pos(raw_local: Vector3) -> Vector3:
-	var lx := clampf(raw_local.x, -4.15, 4.15)
-	var lz := clampf(raw_local.z, -3.65, 3.45)
-	# Keep clear of WC stall corner (X < -1.95 and Z > 0.60)
-	if lx < -1.75 and lz > 0.45:
-		lx = -1.35
-	# Keep clear of front doorway entry corridor (abs(X) < 1.10 and Z > 2.85)
-	if absf(lx) < 1.15 and lz > 2.65:
-		lz = 2.40
-	return Vector3(lx, 0.04, lz)
+func start_parcel_placement(player: RigTestPlayer) -> bool:
+	if player.carried_item_id != "parcel" or not is_inside_room101(player.global_position):
+		return false
+	var furn_id := String(player.carried_item_meta.get("furn_id", ""))
+	if not FURN_CATALOG.has(furn_id):
+		return false
+	player.start_furniture_placement(furn_id, true)
+	return true
+
+func open_held_parcel_at_floor(player: RigTestPlayer, aim: Vector3) -> bool:
+	if player.carried_item_id != "parcel" or not is_inside_room101(player.global_position):
+		return false
+	var wanted := player.global_position + Vector3(aim.x, 0.0, aim.z).normalized() * 1.75
+	var hit := _project_room_floor(player.camera.global_position, aim)
+	if hit.is_finite() and hit.distance_to(player.global_position - APT_POS) < 4.0:
+		wanted = APT_POS + hit
+	var furn_id := String(player.carried_item_meta.get("furn_id", ""))
+	if _try_unbox_at(furn_id, wanted - APT_POS):
+		player.release_carried_item("parcel")
+	else:
+		player.toast_requested.emit("📦 PHÒNG 101 · Chỗ này hết sàn trống. [E] ngắm chỗ kê khác.", Color("#fbbf24"))
+	return true
 
 func _unbox_parcel_in_room101(entry: Dictionary) -> void:
 	var body: RigidBody3D = entry.body
-	var tag: Label3D = entry.tag
-	var world_land := body.global_position if is_instance_valid(body) else (APT_POS + Vector3(0.0, 0.04, 0.0))
-	var meta: Dictionary = entry.meta
-	var furn_id: String = String(meta.get("furn_id", "FurnSofa"))
+	if is_instance_valid(body) and _try_unbox_at(String(entry.meta.get("furn_id", "")), body.global_position - APT_POS):
+		_remove_world_item(entry)
+	elif _tracked_player is RigTestPlayer:
+		_tracked_player.toast_requested.emit("📦 PHÒNG 101 · Chưa có chỗ kê. [E] nhặt lại kiện rồi chọn sàn trống.", Color("#fbbf24"))
+
+func _try_unbox_at(furn_id: String, wanted: Vector3) -> bool:
 	if not FURN_CATALOG.has(furn_id):
-		furn_id = "FurnSofa"
+		return false
+	var anchor := Vector3(clampf(wanted.x, -4.35, 4.35), 0.04, clampf(wanted.z, -3.85, 3.85))
+	for ring in range(6):
+		var samples := 1 if ring == 0 else 12
+		for sample in range(samples):
+			var angle := TAU * float(sample) / float(samples)
+			var local_pos := anchor + Vector3(cos(angle), 0.0, sin(angle)) * float(ring) * 0.55
+			var rot_deg := snappedf(rad_to_deg(atan2(-local_pos.x, -local_pos.z)), 90.0)
+			if _is_furniture_footprint_clear(local_pos, furn_id, rot_deg):
+				return _place_room_furniture(furn_id, local_pos, rot_deg, true)
+	return false
 
-	var safe_local := _find_safe_unbox_pos(world_land - APT_POS)
-	# Aim furniture cleanly toward Room 101 center in tidy 90-degree increments
-	var to_center := Vector2(-safe_local.x, -safe_local.z)
-	var rot_deg := 0.0
-	if to_center.length() > 0.5:
-		rot_deg = snappedf(rad_to_deg(atan2(to_center.x, to_center.y)), 90.0)
-
-	_spawn_room_furniture_item(furn_id, safe_local, rot_deg)
+func _place_room_furniture(furn_id: String, local_pos: Vector3, rot_deg: float, unpacking: bool = false) -> bool:
+	if _spawn_room_furniture_item(furn_id, local_pos, rot_deg).is_empty():
+		return false
+	if not unpacking:
+		_moving_furniture_backup.clear()
 	_save_room101_layout()
-	_play_sfx("box_unbox", -2.5, 1.0)
-	_spawn_unbox_burst_vfx(APT_POS + safe_local + Vector3(0.0, 0.20, 0.0))
-
-	if _tracked_player and is_instance_valid(_tracked_player):
-		_tracked_player.toast_requested.emit("📦 Đã mở kiện hàng! Bấm [F] hoặc [B] để xoay/sắp xếp đồ!", Color("#4ade80"))
-
-	if is_instance_valid(body):
-		body.queue_free()
-	if is_instance_valid(tag):
-		tag.queue_free()
-	_world_items.erase(entry)
+	if unpacking:
+		_play_sfx("box_unbox", -2.5, 1.0)
+		_spawn_unbox_burst_vfx(APT_POS + local_pos + Vector3(0.0, 0.20, 0.0))
+		if _tracked_player is RigTestPlayer:
+			var item_name: String = FURN_CATALOG[furn_id].name
+			_tracked_player.toast_requested.emit("📦 PHÒNG 101 · Đã kê %s. Nhắm vào đồ và bấm [F] để dời." % item_name, Color("#4ade80"))
+	else:
+		_play_sfx("ui_click", -3.0, 1.08)
+	return true
 
 func _spawn_unbox_burst_vfx(world_pos: Vector3) -> void:
 	var ring := MeshInstance3D.new()
@@ -1308,6 +1468,10 @@ func order_online_item(category: String, item_id: String, price: int, item_name:
 	var player := _tracked_player as RigTestPlayer
 	if not player or not is_instance_valid(player):
 		return false
+	var is_food := category == "food"
+	var valid_item := FOOD_EFFECTS.has(item_id) if is_food else (category == "furniture" and FURN_CATALOG.has(item_id))
+	if not valid_item or price < 0:
+		return false
 	if player.cash < price:
 		_play_sfx("ui_click", -5.0, 0.72)
 		player.toast_requested.emit("💸 Không đủ $%d để đặt '%s'!" % [price, item_name], Color("#ef4444"))
@@ -1330,7 +1494,6 @@ func order_online_item(category: String, item_id: String, price: int, item_name:
 	_order_stagger_idx += 1
 	var spawn_pos := BUU_CUC_PALLET_POS + off
 
-	var is_food := (category == "food")
 	var w_item_id := "food_bag" if is_food else "parcel"
 	var w_label := ("Túi đồ ăn: %s" % item_name) if is_food else ("Kiện hàng: %s" % item_name)
 	var float_tag := ("🍔 %s [E] Lấy" % item_name) if is_food else ("📦 %s [E] Lấy" % item_name)
@@ -1339,15 +1502,16 @@ func order_online_item(category: String, item_id: String, price: int, item_name:
 		"item_id": item_id,
 		"item_name": item_name,
 		"label": w_label,
+		"post_pickup": true,
 	}
 	if is_food:
 		meta["food_id"] = item_id
+		meta["food_effects"] = FOOD_EFFECTS[item_id]
 	else:
 		meta["furn_id"] = item_id
 
-	var body := spawn_world_item(w_item_id, spawn_pos, w_label, meta, false, Vector3(0.0, randf_range(-18.0, 18.0), 0.0), float_tag)
+	var body := spawn_world_item(w_item_id, spawn_pos, w_label, meta, true, Vector3(0.0, randf_range(-12.0, 12.0), 0.0), float_tag)
 	body.set_meta("tag_y_extra", tag_y_extra)
-	body.linear_velocity = Vector3(0.0, -0.4, 0.0)
 
 	# Push SMS to Android Phone + update GPS waypoint to Bưu Cục
 	var hud := _get_hud()
@@ -1355,7 +1519,7 @@ func order_online_item(category: String, item_id: String, price: int, item_name:
 		var sms_body := (
 			"Đơn GrabBite '%s' đã tới Bưu Cục Khu A! Ra lấy [E] rồi bấm Chuột trái thưởng thức ngay nhé." % item_name
 			if is_food else
-			"Kiện hàng '%s' đã tới Bưu cục! Ra Khu Nhận Đồ Ship lấy rồi đem về ném vào Phòng 101 nhé." % item_name
+			"Kiện '%s' đã về Bưu Cục. Nhặt [E], mang về phòng 101. [E] chọn chỗ kê hoặc [G] mở tại chỗ." % item_name
 		)
 		hud.call("push_phone_sms", "Bưu Cục Khu A", sms_body)
 
@@ -1554,10 +1718,8 @@ func _update_day_night_and_weather(_delta: float) -> void:
 		if is_instance_valid(sl):
 			sl.light_energy = lamp_power
 
-	var headlight_energy := clampf(night_factor * 2.5 + (0.6 if weather_mode == "rain" else 0.12), 0.12, 2.8)
-	for hl in _traffic_headlights:
-		if is_instance_valid(hl):
-			hl.light_energy = headlight_energy
+	if _traffic:
+		_traffic.set_night(clampf(night_factor + (0.24 if weather_mode == "rain" else 0.0), 0.0, 1.0))
 
 	if _asphalt_mat:
 		if weather_mode == "rain":
@@ -1604,8 +1766,14 @@ func _build_roads_and_sidewalks() -> void:
 
 		var cx: float = q.cx
 		var cz: float = q.cz
-		_box(self, "CurbNS_%s" % q.name, Vector3(cx, 0.075, center_z), Vector3(0.22, 0.15, d + 0.22), curb_mat, true)
-		_box(self, "CurbEW_%s" % q.name, Vector3(center_x, 0.075, cz), Vector3(w, 0.15, 0.22), curb_mat, true)
+		var ns_cuts: Array[float] = [signf(cz) * 6.0]
+		var ew_cuts: Array[float] = [signf(cx) * 6.0]
+		if cz > 0.0:
+			ns_cuts.append(22.5)
+		if cx < 0.0:
+			ew_cuts.push_front(-31.9)
+		_build_curb_segments(z0, z1, cx, false, ns_cuts, curb_mat)
+		_build_curb_segments(x0, x1, cz, true, ew_cuts, curb_mat)
 
 	_box(self, "OuterPadN", Vector3(0.0, 0.07, -46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
 	_box(self, "OuterPadS", Vector3(0.0, 0.07, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
@@ -1618,6 +1786,9 @@ func _build_roads_and_sidewalks() -> void:
 			_box(self, "CrossZ_%d_%d" % [int(side), i], Vector3(float(i) * 1.05, 0.008, side), Vector3(0.48, 0.008, 2.2), white_paint, false)
 		_box(self, "StopX_%d" % int(side), Vector3(side * 1.30, 0.008, 0.0), Vector3(0.28, 0.008, 8.2), white_paint, false)
 		_box(self, "StopZ_%d" % int(side), Vector3(0.0, 0.008, side * 1.30), Vector3(8.2, 0.008, 0.28), white_paint, false)
+	for i in range(-4, 5):
+		_box(self, "TreeWalkCrossEW", Vector3(-31.9, 0.008, float(i) * 0.94), Vector3(2.14, 0.008, 0.44), white_paint, false)
+		_box(self, "TreeWalkCrossNS", Vector3(float(i) * 0.94, 0.008, 22.5), Vector3(0.44, 0.008, 2.14), white_paint, false)
 
 	for sgn in [-1.0, 1.0]:
 		for offset in [-0.14, 0.14]:
@@ -1629,12 +1800,56 @@ func _build_roads_and_sidewalks() -> void:
 	_add_invisible_wall("BoundWest", Vector3(-36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
 	_add_invisible_wall("BoundEast", Vector3(36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
 
-	for bx in [-3.2, -1.6, 0.0, 1.6, 3.2]:
+	for bx in [-3.65, 3.65]:
 		_cyl(self, "ExitBollardN", Vector3(bx, 0.42, -29.8), 0.10, 0.84, perimeter_mat, true)
 		_cyl(self, "ExitBollardS", Vector3(bx, 0.42, 29.8), 0.10, 0.84, perimeter_mat, true)
-	for bz in [-3.2, -1.6, 0.0, 1.6, 3.2]:
+	for bz in [-3.65, 3.65]:
 		_cyl(self, "ExitBollardW", Vector3(-35.4, 0.42, bz), 0.10, 0.84, perimeter_mat, true)
 		_cyl(self, "ExitBollardE", Vector3(35.4, 0.42, bz), 0.10, 0.84, perimeter_mat, true)
+
+func _build_curb_segments(low: float, high: float, edge: float, along_x: bool, cuts: Array[float], material: Material) -> void:
+	const HALF_CUT := 1.15
+	var along := Vector3.RIGHT if along_x else Vector3.BACK
+	var across := Vector3.BACK if along_x else Vector3.RIGHT
+	var extent := Vector3(1.0, 0.15, 0.22) if along_x else Vector3(0.22, 0.15, 1.0)
+	var cursor := low
+	for cut in cuts:
+		var length := cut - HALF_CUT - cursor
+		var dimensions := Vector3(length, extent.y, extent.z) if along_x else Vector3(extent.x, extent.y, length)
+		_box(self, "CurbStone", along * (cursor + length * 0.5) + across * edge + Vector3.UP * 0.075, dimensions, material, true)
+		var roadward := across * -signf(edge)
+		var top := along * cut + across * edge - roadward * 0.11
+		_build_curb_ramp(top, roadward, HALF_CUT, material)
+		cursor = cut + HALF_CUT
+	var length := high - cursor
+	var dimensions := Vector3(length, extent.y, extent.z) if along_x else Vector3(extent.x, extent.y, length)
+	_box(self, "CurbStone", along * (cursor + length * 0.5) + across * edge + Vector3.UP * 0.075, dimensions, material, true)
+
+func _build_curb_ramp(origin: Vector3, roadward: Vector3, half_width: float, material: Material) -> void:
+	var edge := roadward.cross(Vector3.UP) * half_width
+	var top := origin + Vector3.UP * SIDEWALK_Y
+	var toe := origin + roadward * 1.05 + Vector3.UP * 0.003
+	var vertices := PackedVector3Array([top - edge, top + edge, toe - edge, toe + edge])
+	var geom := SurfaceTool.new()
+	geom.begin(Mesh.PRIMITIVE_TRIANGLES)
+	geom.set_material(material)
+	var normal := (Vector3.UP + roadward * (SIDEWALK_Y / 1.05)).normalized()
+	for index in [0, 2, 1, 1, 2, 3]:
+		geom.set_normal(normal)
+		geom.add_vertex(vertices[index])
+	var visual := MeshInstance3D.new()
+	visual.mesh = geom.commit()
+	var hull := ConvexPolygonShape3D.new()
+	for vertex in vertices.duplicate():
+		vertices.append(Vector3(vertex.x, -0.04, vertex.z))
+	hull.points = vertices
+	var collider := CollisionShape3D.new()
+	collider.shape = hull
+	var ramp := StaticBody3D.new()
+	ramp.name = "CrossingCurbRamp"
+	ramp.add_child(visual)
+	ramp.add_child(collider)
+	add_child(ramp)
 
 # ==============================================================================
 # 3. NW Block — TRỌ KHU A (WALKABLE FLOOR 1 — CUSTOMIZABLE ROOM 101!)
@@ -1684,7 +1899,7 @@ func _build_apartment_a_walkable() -> void:
 	apt_sign_lbl.position = Vector3(0.0, 2.99, 4.86)
 	_apt_root.add_child(apt_sign_lbl)
 
-	var door_lbl := _label3d("PHÒNG 101 · NÉM KIỆN HÀNG [G] ĐỂ MỞ · [F] XẾP ĐỒ", 20, Color("#7dd3fc"), false)
+	var door_lbl := _label3d("PHÒNG 101 · [E] CHỌN CHỖ KÊ · [G] MỞ KIỆN · [F] DỜI ĐỒ", 20, Color("#7dd3fc"), false)
 	door_lbl.pixel_size = 0.0032
 	door_lbl.outline_size = 7
 	door_lbl.position = Vector3(0.0, 2.52, 4.68)
@@ -1794,23 +2009,25 @@ func _load_room101_layout() -> void:
 		var furn_list: Array = []
 		if parsed is Dictionary:
 			var pdict := parsed as Dictionary
-			furn_list = pdict.get("furniture", [])
-			var th: Dictionary = pdict.get("theme", {})
+			if pdict.get("furniture") is Array:
+				furn_list = pdict.furniture
+				loaded = true
+			var th: Dictionary = pdict.theme if pdict.get("theme") is Dictionary else {}
 			if th.has("wall") and ROOM101_WALL_THEMES.has(String(th.wall)):
 				room101_wall_theme = String(th.wall)
 			if th.has("floor") and ROOM101_FLOOR_THEMES.has(String(th.floor)):
 				room101_floor_theme = String(th.floor)
 		elif parsed is Array:
 			furn_list = parsed as Array
+			loaded = true
 
 		for item in furn_list:
 			if item is Dictionary:
 				var fid: String = String(item.get("id", ""))
-				var pos_arr: Array = item.get("pos", [0.0, 0.04, 0.0])
+				var pos_arr: Array = item.pos if item.get("pos") is Array else []
 				var rot_d: float = float(item.get("rot", 0.0))
 				if pos_arr.size() >= 3 and FURN_CATALOG.has(fid):
 					_spawn_room_furniture_item(fid, Vector3(float(pos_arr[0]), 0.04, float(pos_arr[2])), rot_d)
-					loaded = true
 
 	if not loaded:
 		# Neat starter Room 101 layout (leaving wide center clear for unboxing new ordered parcels!)
@@ -1833,6 +2050,13 @@ func _save_room101_layout() -> void:
 				"pos": [snappedf(node.position.x, 0.01), 0.04, snappedf(node.position.z, 0.01)],
 				"rot": snappedf(item.rot, 1.0),
 			})
+	if not _moving_furniture_backup.is_empty():
+		var backup_pos: Vector3 = _moving_furniture_backup.pos
+		arr.append({
+			"id": _moving_furniture_backup.id,
+			"pos": [backup_pos.x, backup_pos.y, backup_pos.z],
+			"rot": _moving_furniture_backup.rot,
+		})
 	var payload := {
 		"theme": {
 			"wall": room101_wall_theme,
@@ -1852,15 +2076,7 @@ func _spawn_room_furniture_item(furn_id: String, local_pos: Vector3, rot_deg: fl
 	var uid := _furn_uid_seq
 	_furn_uid_seq += 1
 
-	var holder := _spawn_glb_object(GLB_FURNITURE, furn_id, _apt_root, local_pos, rot_deg)
-	if not holder:
-		holder = Node3D.new()
-		holder.name = "%s_Inst_%d" % [furn_id, uid]
-		holder.position = local_pos
-		holder.rotation_degrees.y = rot_deg
-		_apt_root.add_child(holder)
-		var sz: Vector3 = meta.col
-		_box(holder, "FallbackMesh", Vector3(0.0, sz.y * 0.5, 0.0), sz, _mat(Color("#8c6b4f"), 0.7, 0.1), false)
+	var holder := _build_furniture_visual(furn_id, local_pos, rot_deg)
 
 	var col_body: StaticBody3D = null
 	if not bool(meta.get("is_rug", false)):
@@ -1895,68 +2111,142 @@ func _spawn_room_furniture_item(furn_id: String, local_pos: Vector3, rot_deg: fl
 	_placed_furniture.append(entry)
 	return entry
 
-func _clamp_room101_local(local_pos: Vector3) -> Dictionary:
-	var clamped := Vector3(
-		clampf(local_pos.x, -4.35, 4.35),
-		0.04,
-		clampf(local_pos.z, -3.85, 3.85)
-	)
-	var valid := true
-	if clamped.x < -1.95 and clamped.z > 0.60:
-		valid = false
-	if absf(clamped.x) < 1.05 and clamped.z > 3.0:
-		valid = false
-	return {"pos": clamped, "valid": valid}
+func _build_furniture_visual(furn_id: String, local_pos: Vector3, rot_deg: float) -> Node3D:
+	var is_office_item := furn_id in ["FurnOfficeChair", "FurnWorkTable", "FurnFileCabinet"]
+	if not is_office_item:
+		var imported := _spawn_glb_object(GLB_FURNITURE, furn_id, _apt_root, local_pos, rot_deg)
+		if imported:
+			return imported
+
+	var holder := Node3D.new()
+	holder.name = furn_id
+	holder.position = local_pos
+	holder.rotation_degrees.y = rot_deg
+	_apt_root.add_child(holder)
+	var steel := _mat(Color("#343a44"), 0.40, 0.60)
+	match furn_id:
+		"FurnOfficeChair":
+			var fabric := _mat(Color("#315357"), 0.93, 0.0)
+			_box(holder, "Seat", Vector3(0.0, 0.48, 0.03), Vector3(0.54, 0.13, 0.53), fabric, false)
+			_box(holder, "Back", Vector3(0.0, 0.81, -0.24), Vector3(0.55, 0.48, 0.10), fabric, false)
+			_cyl(holder, "Lift", Vector3(0.0, 0.27, 0.0), 0.047, 0.38, steel)
+			for side in [-1.0, 1.0]:
+				_box(holder, "Arm", Vector3(side * 0.29, 0.64, 0.0), Vector3(0.085, 0.04, 0.34), steel, false)
+				_box(holder, "ArmPost", Vector3(side * 0.29, 0.56, -0.09), Vector3(0.038, 0.15, 0.038), steel, false)
+			for i in range(5):
+				var angle := TAU * i / 5.0
+				var direction := Vector3(sin(angle), 0.0, cos(angle))
+				var spoke := _box(holder, "BaseSpoke", Vector3.UP * 0.09 + direction * 0.15, Vector3(0.055, 0.04, 0.30), steel, false)
+				spoke.rotation.y = angle
+				_cyl(holder, "Caster", Vector3.UP * 0.045 + direction * 0.29, 0.041, 0.073, steel)
+		"FurnWorkTable":
+			var oak := _mat(Color("#946447"), 0.77, 0.0)
+			_box(holder, "OakTop", Vector3(0.0, 0.78, 0.0), Vector3(1.65, 0.065, 0.74), oak, false)
+			for x in [-0.72, 0.72]:
+				for z in [-0.30, 0.30]:
+					_box(holder, "TableLeg", Vector3(x, 0.38, z), Vector3(0.06, 0.76, 0.06), steel, false)
+				_box(holder, "SideCrossbar", Vector3(x, 0.16, 0.0), Vector3(0.058, 0.06, 0.63), steel, false)
+			_box(holder, "CableTray", Vector3(0.0, 0.69, -0.26), Vector3(1.15, 0.075, 0.11), steel, false)
+		"FurnFileCabinet":
+			var paint := _mat(Color("#697a70"), 0.54, 0.28)
+			_box(holder, "Cabinet", Vector3(0.0, 0.55, -0.025), Vector3(0.52, 1.04, 0.50), steel, false)
+			for i in range(3):
+				var y := 0.192 + i * 0.342
+				_box(holder, "Drawer", Vector3(0.0, y, 0.234), Vector3(0.49, 0.32, 0.04), paint, false)
+				_box(holder, "Pull", Vector3(0.0, y + 0.045, 0.269), Vector3(0.18, 0.030, 0.037), steel, false)
+		_:
+			var size: Vector3 = FURN_CATALOG[furn_id].col
+			_box(holder, "FallbackMesh", Vector3.UP * size.y * 0.5, size, _mat(Color("#8c6b4f"), 0.7, 0.1), false)
+	return holder
+
+func _project_room_floor(ray_origin: Vector3, ray_dir: Vector3) -> Vector3:
+	if ray_dir.y >= -0.02:
+		return Vector3.INF
+	var distance := (APT_POS.y + 0.04 - ray_origin.y) / ray_dir.y
+	if distance < 0.35 or distance > 12.0:
+		return Vector3.INF
+	return ray_origin + ray_dir * distance - APT_POS
+
+func _is_furniture_footprint_clear(local_pos: Vector3, furn_id: String, rot_deg: float, check_player: bool = true) -> bool:
+	var props: Dictionary = FURN_CATALOG[furn_id]
+	var size: Vector3 = props.col
+	var center := Vector2(local_pos.x, local_pos.z)
+	var half := Vector2(size.x, size.z) * 0.5
+	var heading := Vector2.RIGHT.rotated(-deg_to_rad(rot_deg))
+	var side := heading.orthogonal()
+	var extents := heading.abs() * half.x + side.abs() * half.y
+	var bounds := Rect2(center - extents, extents * 2.0)
+	if not Rect2(-4.96, -4.36, 9.92, 8.72).encloses(bounds):
+		return false
+	for reserved in [ROOM_DOOR_AREA, ROOM_WC_AREA]:
+		if _room_footprints_overlap(center, half, heading, reserved.get_center(), reserved.size * 0.5, Vector2.RIGHT):
+			return false
+	for entry in _placed_furniture:
+		var furniture_props: Dictionary = FURN_CATALOG[entry.id]
+		if props.is_rug != furniture_props.is_rug:
+			continue
+		var node: Node3D = entry.node
+		if not is_instance_valid(node):
+			continue
+		var other_size: Vector3 = furniture_props.col
+		var other_center := Vector2(node.position.x, node.position.z)
+		var other_half := Vector2(other_size.x, other_size.z) * 0.5
+		if _room_footprints_overlap(center, half, heading, other_center, other_half, Vector2.RIGHT.rotated(-deg_to_rad(entry.rot))):
+			return false
+	if check_player and not bool(props.is_rug) and is_instance_valid(_tracked_player):
+		var player_local := _tracked_player.global_position - APT_POS
+		var player_center := Vector2(player_local.x, player_local.z)
+		if _room_footprints_overlap(center, half, heading, player_center, Vector2(0.38, 0.38), Vector2.RIGHT):
+			return false
+	return true
+
+func _room_footprints_overlap(a: Vector2, a_half: Vector2, a_heading: Vector2, b: Vector2, b_half: Vector2, b_heading: Vector2) -> bool:
+	var a_side := a_heading.orthogonal()
+	var b_side := b_heading.orthogonal()
+	for axis: Vector2 in [a_heading, a_side, b_heading, b_side]:
+		var a_reach := absf(axis.dot(a_heading)) * a_half.x + absf(axis.dot(a_side)) * a_half.y
+		var b_reach := absf(axis.dot(b_heading)) * b_half.x + absf(axis.dot(b_side)) * b_half.y
+		if absf((b - a).dot(axis)) >= a_reach + b_reach:
+			return false
+	return true
 
 func update_furniture_preview(ray_origin: Vector3, ray_dir: Vector3, furn_id: String, rot_deg: float) -> bool:
-	if not _apt_root or not FURN_CATALOG.has(furn_id):
-		clear_furniture_preview()
+	var point := _project_room_floor(ray_origin, ray_dir)
+	var player := _tracked_player as RigTestPlayer
+	var left_room := is_instance_valid(player) and player.placement_mode and not is_inside_room101(player.global_position)
+	if not _apt_root or not FURN_CATALOG.has(furn_id) or not point.is_finite() or left_room:
+		_preview_valid = false
+		if is_instance_valid(_furniture_preview_node):
+			_furniture_preview_node.hide()
 		return false
-	if absf(ray_dir.y) < 0.02:
-		return false
-	var floor_y := APT_POS.y + 0.04
-	var t := (floor_y - ray_origin.y) / ray_dir.y
-	if t < 0.5 or t > 14.0:
-		return false
-	var hit_world := ray_origin + ray_dir * t
-	var local_raw := hit_world - APT_POS
-	var check := _clamp_room101_local(local_raw)
-	_preview_local_pos = check.pos
-	_preview_valid = check.valid
-
-	if _furniture_preview_id != furn_id or not is_instance_valid(_furniture_preview_node):
+	point.y = 0.04
+	var created := _furniture_preview_id != furn_id or not is_instance_valid(_furniture_preview_node)
+	if created:
 		_clear_preview_node_only()
 		_furniture_preview_id = furn_id
-		_furniture_preview_node = _spawn_glb_object(GLB_FURNITURE, furn_id, _apt_root, _preview_local_pos, rot_deg)
-		if not _furniture_preview_node:
-			_furniture_preview_node = Node3D.new()
-			_apt_root.add_child(_furniture_preview_node)
-			var sz: Vector3 = FURN_CATALOG[furn_id].col
-			_box(_furniture_preview_node, "PreviewBox", Vector3(0.0, sz.y * 0.5, 0.0), sz, _mat(Color("#38bdf8"), 0.4, 0.0), false)
-		_tint_preview_recursive(_furniture_preview_node, Color(0.25, 0.88, 1.0, 0.55))
-
-	_furniture_preview_node.position = _preview_local_pos
+		_furniture_preview_node = _build_furniture_visual(furn_id, point, rot_deg)
+	var valid := _is_furniture_footprint_clear(point, furn_id, rot_deg)
+	if created or not _furniture_preview_node.visible or valid != _preview_valid:
+		var color := Color(0.25, 0.92, 0.55, 0.55) if valid else Color(0.96, 0.25, 0.25, 0.55)
+		var preview_material := _mat(color, 0.7, 0.0, color, 0.65)
+		preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_tint_preview_recursive(_furniture_preview_node, preview_material)
+	_preview_valid = valid
+	_preview_local_pos = point
+	_furniture_preview_node.position = point
 	_furniture_preview_node.rotation_degrees.y = rot_deg
-	_tint_preview_recursive(
-		_furniture_preview_node,
-		Color(0.25, 0.92, 0.55, 0.55) if _preview_valid else Color(0.96, 0.25, 0.25, 0.55)
-	)
+	_furniture_preview_node.show()
 	return _preview_valid
 
-func _tint_preview_recursive(n: Node, col: Color) -> void:
+func _tint_preview_recursive(n: Node, material: Material) -> void:
 	if n is MeshInstance3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col
-		m.emission_enabled = true
-		m.emission = Color(col.r, col.g, col.b)
-		m.emission_energy_multiplier = 0.65
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		(n as MeshInstance3D).material_override = m
+		(n as MeshInstance3D).material_override = material
 	for ch in n.get_children():
-		_tint_preview_recursive(ch, col)
+		_tint_preview_recursive(ch, material)
 
 func _clear_preview_node_only() -> void:
 	_furniture_preview_id = ""
+	_preview_valid = false
 	if _furniture_preview_node and is_instance_valid(_furniture_preview_node):
 		_furniture_preview_node.queue_free()
 	_furniture_preview_node = null
@@ -1970,13 +2260,14 @@ func clear_furniture_preview() -> void:
 		_spawn_room_furniture_item(String(bk.id), bk.pos as Vector3, float(bk.rot))
 		_save_room101_layout()
 
-func confirm_furniture_place(furn_id: String, rot_deg: float) -> bool:
-	if not _preview_valid or not FURN_CATALOG.has(furn_id):
+func confirm_furniture_place(furn_id: String, rot_deg: float, unpacking: bool = false) -> bool:
+	var player := _tracked_player as RigTestPlayer
+	if is_instance_valid(player) and player.placement_mode and not is_inside_room101(player.global_position):
 		return false
-	_moving_furniture_backup = {}
-	_spawn_room_furniture_item(furn_id, _preview_local_pos, rot_deg)
-	_save_room101_layout()
-	_play_sfx("ui_click", -3.0, 1.08)
+	if _furniture_preview_id != furn_id or not _preview_valid or not _is_furniture_footprint_clear(_preview_local_pos, furn_id, rot_deg):
+		return false
+	if not _place_room_furniture(furn_id, _preview_local_pos, rot_deg, unpacking):
+		return false
 	_clear_preview_node_only()
 	return true
 
@@ -2018,7 +2309,7 @@ func _find_aimed_furniture_index(ray_origin: Vector3, ray_dir: Vector3) -> int:
 
 func pickup_aimed_furniture(ray_origin: Vector3, ray_dir: Vector3, player: RigTestPlayer = null) -> bool:
 	var p := player if player else (_tracked_player as RigTestPlayer)
-	if p and is_instance_valid(p) and not is_near_room101(p.global_position):
+	if p and is_instance_valid(p) and not is_inside_room101(p.global_position):
 		return false
 	var picked := pickup_aimed_furniture_for_move(ray_origin, ray_dir)
 	if picked.is_empty():
@@ -2051,22 +2342,6 @@ func pickup_aimed_furniture_for_move(ray_origin: Vector3, ray_dir: Vector3) -> D
 	_moving_furniture_backup = backup
 	_play_sfx("ui_open", -4.5, 1.05)
 	return backup
-
-func remove_aimed_furniture(ray_origin: Vector3, ray_dir: Vector3) -> bool:
-	var best_idx := _find_aimed_furniture_index(ray_origin, ray_dir)
-	if best_idx < 0:
-		return false
-	var removed: Dictionary = _placed_furniture[best_idx]
-	var rnode: Node3D = removed.node
-	var rinter: Dictionary = removed.interact
-	if not rinter.is_empty():
-		interactables.erase(rinter)
-	if is_instance_valid(rnode):
-		rnode.queue_free()
-	_placed_furniture.remove_at(best_idx)
-	_save_room101_layout()
-	_play_sfx("ui_click", -4.0, 0.78)
-	return true
 
 func buy_and_place_furniture(furn_id: String, price: int, player: RigTestPlayer) -> bool:
 	if not FURN_CATALOG.has(furn_id):
@@ -2102,6 +2377,13 @@ func _build_nw_services() -> void:
 		0.0
 	)
 	interactables.append({
+		"id": "post_pickup",
+		"pos": Vector3(BUU_CUC_PALLET_POS.x, SIDEWALK_Y, BUU_CUC_PALLET_POS.z + 0.92),
+		"radius": 2.0,
+		"prompt": "[E] Kiểm tra hàng chờ nhận",
+		"interior_id": "",
+	})
+	interactables.append({
 		"id": "shipping_station",
 		"pos": ship_pos + Vector3(-1.55, 0.0, 1.85),
 		"radius": 1.95,
@@ -2109,7 +2391,7 @@ func _build_nw_services() -> void:
 		"interior_id": "",
 	})
 
-	var trash_pos := Vector3(-21.2, SIDEWALK_Y, -9.5)
+	var trash_pos := TRASH_BIN_POS
 	var trash_node := _spawn_glb_object(GLB_PROPS, "TrashZone", self, trash_pos, 0.0)
 	if not trash_node:
 		_box(self, "TrashFallback", trash_pos + Vector3(0, 0.7, 0), Vector3(3.0, 1.4, 1.4), _mat(Color("#2e6645"), 0.7, 0.2), false)
@@ -2131,7 +2413,7 @@ func _build_nw_services() -> void:
 		"id": "trash_zone",
 		"pos": trash_pos + Vector3(0.0, 0.0, 1.65),
 		"radius": 2.5,
-		"prompt": "[E] Dọn & vứt rác (+$8, +6 Cảm xúc)",
+		"prompt": "[E] Thùng rác chung cư",
 		"interior_id": "",
 	})
 
@@ -2221,7 +2503,7 @@ func _build_sw_food_and_tech_block() -> void:
 	if not diner_node:
 		_box(self, "DinerFallback", diner_pos + Vector3(0, 2.8, 0), Vector3(10.2, 5.6, 8.0), _mat(Color("#c94336"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopDinerCol", diner_pos + Vector3(0.0, 2.9, 0.0), Vector3(10.4, 5.8, 8.2))
-	var diner_lbl := _label3d("QUÁN PHỞ BÒ & CƠM BÌNH DÂN — $8", 34, Color("#fde68a"), false)
+	var diner_lbl := _label3d("BẾP RITA · PHỞ BÒ & CƠM BÌNH DÂN", 34, Color("#fde68a"), false)
 	diner_lbl.position = diner_pos + Vector3(0.0, 4.58, -4.34)
 	diner_lbl.rotation_degrees.y = 180.0
 	add_child(diner_lbl)
@@ -2279,7 +2561,7 @@ func _build_se_warehouse_and_jobs() -> void:
 	_add_collider_box(self, "ShopWarehouseCol", ware_pos + Vector3(0.0, 3.3, 0.0), Vector3(11.8, 6.6, 8.6))
 	_add_glowing_sign(
 		self,
-		"KHO HÀNG & VIỆC LÀM KHU A (+$22/CA)",
+		"SÂN VIỆC BIG AL · KHO HÀNG",
 		ware_pos + Vector3(0.0, 5.25, -4.65),
 		Vector2(7.8, 0.90),
 		Color("#1f2733"),
@@ -2366,7 +2648,7 @@ func _build_urban_street_details() -> void:
 	var vehicle_placements := [
 		["CarSedanBlue", Vector3(-16.2, 0.0, -3.42), -90.0, Vector3(4.4, 1.5, 2.05)],
 		["CarSedanRed", Vector3(16.8, 0.0, -3.42), -90.0, Vector3(4.3, 1.5, 2.05)],
-		["VanDelivery", Vector3(-3.35, 0.0, -16.5), 180.0, Vector3(2.38, 2.55, 5.2)],
+		["VanDelivery", Vector3(-3.70, 0.0, -16.5), 180.0, Vector3(2.38, 2.55, 5.2)],
 		["CarSedanBlue", Vector3(-17.5, 0.0, 3.42), 90.0, Vector3(4.4, 1.5, 2.05)],
 		["ScooterDelivery", Vector3(-5.8, SIDEWALK_Y, -7.8), 160.0, Vector3(0.95, 1.28, 1.95)],
 		["ScooterDelivery", Vector3(-8.4, SIDEWALK_Y, 8.6), -25.0, Vector3(0.95, 1.28, 1.95)],
@@ -2405,18 +2687,6 @@ func _build_urban_street_details() -> void:
 			var arm_off := Vector3(0.0, 4.55, 1.24).rotated(Vector3.UP, deg_to_rad(lrot))
 			_street_lights.append(_add_omni_light(self, "StreetLampLight_%d" % i, lp + arm_off, Color("#ffd99e"), 0.85, 13.5))
 
-	var tl_placements := [
-		[Vector3(-5.1, SIDEWALK_Y, -5.1), 0.0],
-		[Vector3(5.1, SIDEWALK_Y, -5.1), -90.0],
-		[Vector3(5.1, SIDEWALK_Y, 5.1), 180.0],
-		[Vector3(-5.1, SIDEWALK_Y, 5.1), 90.0],
-	]
-	for i in tl_placements.size():
-		var td: Array = tl_placements[i]
-		var tp: Vector3 = td[0]
-		_spawn_glb_object(GLB_PROPS, "TrafficLightPole", self, tp, float(td[1]))
-		_add_collider_box(self, "TrafficLightCol_%d" % i, tp + Vector3(0.0, 1.5, 0.0), Vector3(0.35, 3.0, 0.35))
-
 	var benches := [
 		[Vector3(-15.8, SIDEWALK_Y, -5.6), 0.0],
 		[Vector3(16.6, SIDEWALK_Y, -5.6), 0.0],
@@ -2446,154 +2716,22 @@ func _build_urban_street_details() -> void:
 # 8B. Live Continuously Moving Urban Traffic (7.5 m/s, Zero Deadlock, Headlights!)
 # ==============================================================================
 func _build_live_traffic() -> void:
-	_traffic_cars.clear()
-	_traffic_headlights.clear()
-	# 4 continuously moving vehicles: CarSedanBlue, CarSedanRed, and VanDelivery x 2
-	var specs := [
-		{"model": "CarSedanBlue", "axis": "ew", "s": 8.0, "speed": 7.5, "col": Vector3(2.00, 1.50, 4.30), "front_z": -2.18},
-		{"model": "CarSedanRed", "axis": "ew", "s": 63.5, "speed": 7.5, "col": Vector3(2.00, 1.50, 4.25), "front_z": -2.15},
-		{"model": "VanDelivery", "axis": "ns", "s": 14.0, "speed": 7.5, "col": Vector3(2.25, 2.45, 5.05), "front_z": -2.55},
-		{"model": "VanDelivery", "axis": "ns", "s": 61.5, "speed": 7.5, "col": Vector3(2.25, 2.45, 5.05), "front_z": -2.55},
-	]
-	var head_glow_mat := _mat(Color("#fff9d6"), 0.12, 0.0, Color("#ffe8a3"), 3.2)
-
-	for i in specs.size():
-		var sp: Dictionary = specs[i]
-		var car_node := _spawn_glb_object(GLB_VEHICLES, sp.model, self, Vector3.ZERO, 0.0)
-		if not car_node:
-			car_node = Node3D.new()
-			car_node.name = "TrafficCar_%d" % i
-			add_child(car_node)
-			_box(car_node, "Body", Vector3(0, 0.75, 0), sp.col, _mat(Color("#3b82f6"), 0.4, 0.5), false)
-		_add_collider_box(car_node, "TrafficCol", Vector3(0.0, sp.col.y * 0.5, 0.0), sp.col)
-
-		# Glowing front headlights + night forward SpotLight3D (vehicles in vehicles.glb face -Z)
-		var fz: float = float(sp.front_z)
-		for hx in [-0.68, 0.68]:
-			_box(car_node, "HeadLens", Vector3(hx, 0.72, fz), Vector3(0.24, 0.12, 0.06), head_glow_mat, false)
-		var spot := SpotLight3D.new()
-		spot.name = "HeadlightBeam"
-		spot.position = Vector3(0.0, 0.78, fz - 0.08)
-		spot.light_color = Color("#fff3c8")
-		spot.light_energy = 0.25
-		spot.spot_range = 14.0
-		spot.spot_angle = 36.0
-		spot.shadow_enabled = false
-		car_node.add_child(spot)
-		_traffic_headlights.append(spot)
-
-		var init_samp := _sample_avenue_loop(String(sp.axis), float(sp.s))
-		var init_dir: Vector3 = init_samp.dir
-		var init_yaw := atan2(-init_dir.x, -init_dir.z) + deg_to_rad(vehicle_yaw_offset_deg)
-		car_node.position = init_samp.pos
-		car_node.rotation.y = init_yaw
-
-		_traffic_cars.append({
-			"node": car_node,
-			"axis": String(sp.axis),
-			"s": float(sp.s),
-			"max_speed": float(sp.speed),
-			"cur_speed": float(sp.speed),
-			"yaw": init_yaw,
-		})
-
-func _sample_avenue_loop(axis: String, s_in: float) -> Dictionary:
-	# Smooth stadium-shaped avenue loop along inner lanes ±1.45m (100% clear of parked cars at ±3.42m!)
-	var half_len := 25.5 if axis == "ew" else 21.5
-	var r := 1.45
-	var straight := half_len * 2.0
-	var arc := PI * r
-	var total := straight * 2.0 + arc * 2.0
-	var s := fposmod(s_in, total)
-
-	var p := Vector2.ZERO
-	var t := Vector2.RIGHT
-	if s < straight:
-		p = Vector2(-half_len + s, r)
-		t = Vector2(1.0, 0.0)
-	elif s < straight + arc:
-		var a := (s - straight) / r
-		p = Vector2(half_len + sin(a) * r, cos(a) * r)
-		t = Vector2(cos(a), -sin(a))
-	elif s < straight * 2.0 + arc:
-		var d := s - (straight + arc)
-		p = Vector2(half_len - d, -r)
-		t = Vector2(-1.0, 0.0)
-	else:
-		var a := (s - (straight * 2.0 + arc)) / r
-		p = Vector2(-half_len - sin(a) * r, -cos(a) * r)
-		t = Vector2(-cos(a), sin(a))
-
-	if axis == "ew":
-		return {"pos": Vector3(p.x, 0.0, p.y), "dir": Vector3(t.x, 0.0, t.y).normalized(), "total": total}
-	else:
-		return {"pos": Vector3(-p.y, 0.0, p.x), "dir": Vector3(-t.y, 0.0, t.x).normalized(), "total": total}
+	_traffic = Traffic.new()
+	_traffic.name = "AvenueTraffic"
+	add_child(_traffic)
+	var spawn_model := func(model: String, parent: Node3D) -> Node3D:
+		return _spawn_glb_object(GLB_VEHICLES, model, parent, Vector3.ZERO, 0.0)
+	_traffic.setup(spawn_model, vehicle_yaw_offset_deg, SIDEWALK_Y)
 
 func _update_traffic(delta: float) -> void:
-	# Tight ±28° cone: cos(28°) ≈ 0.883
-	const YIELD_COS := 0.883
-	const YIELD_DIST := 4.5
-	const YIELD_LATERAL := 1.35
+	if _traffic:
+		_traffic.advance(delta, _tracked_player, rental_bike_node)
 
-	for i in _traffic_cars.size():
-		var car: Dictionary = _traffic_cars[i]
-		var node: Node3D = car.node
-		if not is_instance_valid(node):
-			continue
-
-		var samp := _sample_avenue_loop(String(car.axis), float(car.s))
-		var pos: Vector3 = samp.pos
-		var fwd: Vector3 = samp.dir
-		var blocked := false
-
-		# 1. Yield ONLY if player is on the street right ahead within 4.5m in tight ±28° cone
-		if active_interior_id == "" and _tracked_player and is_instance_valid(_tracked_player):
-			var ppos := _tracked_player.global_position
-			if absf(ppos.y) < 3.0:
-				var to_p := Vector3(ppos.x - pos.x, 0.0, ppos.z - pos.z)
-				var dp := to_p.length()
-				if dp < YIELD_DIST and dp > 0.15:
-					var lat := absf(to_p.cross(fwd).y)
-					if (to_p / dp).dot(fwd) > YIELD_COS and lat < YIELD_LATERAL:
-						blocked = true
-
-		# 2. Yield ONLY if rental bike is directly ahead in the car's lane (ignores curb-parked bike!)
-		if not blocked and rental_bike_node and is_instance_valid(rental_bike_node):
-			var bpos := rental_bike_node.global_position
-			if absf(bpos.y) < 3.0:
-				var to_b := Vector3(bpos.x - pos.x, 0.0, bpos.z - pos.z)
-				var db := to_b.length()
-				if db < YIELD_DIST and db > 0.15:
-					var lat_b := absf(to_b.cross(fwd).y)
-					if (to_b / db).dot(fwd) > YIELD_COS and lat_b < YIELD_LATERAL:
-						blocked = true
-
-		# 3. Unidirectional intersection priority (NS briefly yields only if EW is inside central box -> ZERO deadlock!)
-		if not blocked and String(car.axis) == "ns":
-			var dist_center := Vector2(pos.x, pos.z).length()
-			var heading_to_center := Vector3(-pos.x, 0.0, -pos.z).normalized().dot(fwd) > 0.7
-			if heading_to_center and dist_center > 3.2 and dist_center < 6.8:
-				for j in _traffic_cars.size():
-					if String(_traffic_cars[j].axis) != "ew":
-						continue
-					var onode: Node3D = _traffic_cars[j].node
-					if is_instance_valid(onode):
-						if absf(onode.position.x) < 4.6 and absf(onode.position.z) < 4.6:
-							blocked = true
-							break
-
-		# Clean, guaranteed-positive move_toward acceleration & braking (ZERO runaway/freeze bugs!)
-		var target_spd := 0.0 if blocked else float(car.max_speed)
-		var accel_rate := 16.0 if blocked else 7.5
-		car.cur_speed = move_toward(float(car.cur_speed), target_spd, accel_rate * delta)
-		car.s = fposmod(float(car.s) + float(car.cur_speed) * delta, float(samp.total))
-
-		var next_samp := _sample_avenue_loop(String(car.axis), float(car.s))
-		node.position = next_samp.pos
-		var ndir: Vector3 = next_samp.dir
-		var desired_yaw := atan2(-ndir.x, -ndir.z) + deg_to_rad(vehicle_yaw_offset_deg)
-		car.yaw = lerp_angle(float(car.yaw), desired_yaw, 1.0 - exp(-9.5 * delta))
-		node.rotation.y = float(car.yaw)
+func _build_ambient_animals() -> void:
+	_animals = AmbientAnimals.new()
+	_animals.name = "BayAnimals"
+	add_child(_animals)
+	_animals.setup(SIDEWALK_Y)
 
 # ==============================================================================
 # 8C. Drivable Rental Motorbike Station ("TRẠM XE MÁY THUÊ — KHU A")
@@ -3115,10 +3253,10 @@ func _teleport_player_clean(player: RigTestPlayer, target_pos: Vector3, target_y
 # ==============================================================================
 func _build_district_archways_and_skyline() -> void:
 	var arches := [
-		[Vector3(33.0, SIDEWALK_Y, 0.0), -90.0, "KHU B →\nTHƯƠNG MẠI", "↑ KHU D", "KHU VỰC A"],
-		[Vector3(-33.0, SIDEWALK_Y, 0.0), 90.0, "← KHU C\nCÔNG NGHIỆP", "KHU VỰC A", "↑ KHU D"],
-		[Vector3(0.0, SIDEWALK_Y, -27.5), 0.0, "↑ KHU D\nPHỐ TÀI CHÍNH", "← KHU C", "KHU B →"],
-		[Vector3(0.0, SIDEWALK_Y, 27.5), 180.0, "KHU VỰC A\nMARGIN BAY", "← KHU B", "KHU C →"],
+		[Vector3(33.0, SIDEWALK_Y, 0.0), -90.0, "CẦU SẮT\nC · BÁN ĐẢO CẢNG", "KHU A", "KÈ NAM"],
+		[Vector3(-33.0, SIDEWALK_Y, 0.0), 90.0, "ĐƯỜNG CÂY\nA · PHỐ TRỌ", "SÂN TRÒN", "BẾP RITA"],
+		[Vector3(0.0, SIDEWALK_Y, -27.5), 0.0, "BẬC THANG\nD · ĐỒI VỊNH", "KHU A", "CẦU SẮT"],
+		[Vector3(0.0, SIDEWALK_Y, 27.5), 180.0, "ĐƯỜNG KÈ NAM\nB · QUẢNG TRƯỜNG", "ĐƯỜNG CÂY", "ĐỒNG HỒ"],
 	]
 	for i in arches.size():
 		var ad: Array = arches[i]
@@ -3151,12 +3289,8 @@ func _build_district_archways_and_skyline() -> void:
 
 	var skyline_specs := [
 		["SkylineTowerB", Vector3(-34.0, 0.14, -44.0), 0.0, Vector3(1.05, 1.08, 1.05)],
-		["SkylineTowerA", Vector3(-16.0, 0.14, -46.0), 90.0, Vector3(1.10, 1.15, 1.10)],
-		["SkylineTowerC", Vector3(6.0, 0.14, -48.0), 180.0, Vector3(1.05, 1.22, 1.05)],
 		["SkylineTowerB", Vector3(26.0, 0.14, -45.0), -90.0, Vector3(1.00, 1.05, 1.00)],
 		["SkylineTowerA", Vector3(44.0, 0.14, -36.0), 0.0, Vector3(1.08, 1.12, 1.08)],
-		["SkylineTowerC", Vector3(50.0, 0.14, -14.0), -90.0, Vector3(1.05, 1.18, 1.05)],
-		["SkylineTowerA", Vector3(50.0, 0.14, 14.0), 90.0, Vector3(1.05, 1.04, 1.05)],
 		["SkylineTowerB", Vector3(44.0, 0.14, 36.0), 180.0, Vector3(1.02, 1.12, 1.02)],
 		["SkylineTowerA", Vector3(20.0, 0.14, 46.0), 180.0, Vector3(1.10, 1.10, 1.10)],
 		["SkylineTowerC", Vector3(-4.0, 0.14, 48.0), 0.0, Vector3(1.08, 1.20, 1.08)],
@@ -3175,7 +3309,130 @@ func _build_district_archways_and_skyline() -> void:
 			_box(self, "SkyFallback_" + tname, tpos + Vector3(0, 10.0, 0), Vector3(11.0, 20.0, 11.0), _mat(Color("#6b7f96"), 0.85, 0.08), false)
 
 # ==============================================================================
-# 10. Glowing 3D GPS Waypoint Beacon
+# 10. Landmarks and paths from the city atlas
+# ==============================================================================
+func _build_atlas_landmarks() -> void:
+	var limestone := _mat(Color("#d5c1a0"), 0.84, 0.03)
+	var warm_stone := _mat(Color("#b7a07d"), 0.82, 0.02)
+	var route_paint := _mat(Color("#dda26b"), 0.75, 0.0)
+	var green := _mat(Color("#455f42"), 0.93, 0.0)
+	var boundary := _mat(Color("#294f46"), 0.69, 0.18)
+
+	# A: the rental's round courtyard and the tree-lined walk toward the southern plaza.
+	_cyl(self, "RoundCourtyardRim", HOUSING_COURT + Vector3.UP * 0.006, 4.15, 0.017, warm_stone)
+	_cyl(self, "RoundCourtyardPaving", HOUSING_COURT + Vector3.UP * 0.014, 3.78, 0.022, limestone)
+	_cyl(self, "RoundCourtyardCenter", HOUSING_COURT + Vector3.UP * 0.022, 0.94, 0.021, route_paint)
+	for offset in [Vector3(-3.3, 0.0, -1.7), Vector3(2.8, 0.0, -2.05), Vector3(-0.2, 0.0, 3.35)]:
+		var spot: Vector3 = HOUSING_COURT + offset
+		_spawn_glb_object(GLB_TREES, "StreetPlanterBush", self, spot, rad_to_deg(atan2(offset.x, offset.z)))
+		_add_collider_box(self, "RoundCourtyardPlanter", spot + Vector3.UP * 0.37, Vector3(1.20, 0.74, 0.84))
+	_add_glowing_sign(self, "SÂN TRÒN · PHỐ TRỌ", HOUSING_COURT + Vector3(0.0, 1.7, -3.85), Vector2(3.5, 0.51), Color("#1c3b34"), Color("#f5d5a1"), 31, 0.0)
+
+	_build_atlas_path(PackedVector3Array([
+		Vector3(-26.2, SIDEWALK_Y, -17.4), Vector3(-30.7, SIDEWALK_Y, -12.9), Vector3(-32.0, SIDEWALK_Y, -7.3), Vector3(-31.9, SIDEWALK_Y, -4.72),
+	]), limestone, route_paint)
+	_build_atlas_path(PackedVector3Array([
+		Vector3(-31.9, SIDEWALK_Y, 4.72), Vector3(-32.1, SIDEWALK_Y, 14.8), Vector3(-30.4, SIDEWALK_Y, 21.5),
+		Vector3(-24.4, SIDEWALK_Y, 23.3), Vector3(-6.7, SIDEWALK_Y, 22.5), Vector3(-4.72, SIDEWALK_Y, 22.5),
+	]), limestone, route_paint)
+	_build_atlas_path(PackedVector3Array([
+		Vector3(4.72, SIDEWALK_Y, 22.5), Vector3(10.6, SIDEWALK_Y, 22.5), Vector3(18.5, SIDEWALK_Y, 21.9),
+		Vector3(21.9, SIDEWALK_Y, 21.1), CLOCK_PLAZA,
+	]), limestone, route_paint)
+	for spot in [Vector3(-28.2, SIDEWALK_Y, 23.8), Vector3(-22.2, SIDEWALK_Y, 24.8), Vector3(-15.8, SIDEWALK_Y, 24.7), Vector3(-8.3, SIDEWALK_Y, 24.25), Vector3(8.15, SIDEWALK_Y, 24.1), Vector3(16.8, SIDEWALK_Y, 24.1)]:
+		_spawn_glb_object(GLB_TREES, "TreeUrbanOak", self, spot, 18.0, Vector3(0.64, 0.64, 0.64))
+		_add_collider_box(self, "TreeWalkPlanter", spot + Vector3.UP * 0.6, Vector3(0.88, 1.2, 0.88))
+	_add_glowing_sign(self, "ĐƯỜNG CÂY  →  QUẢNG TRƯỜNG ĐỒNG HỒ", Vector3(-17.7, SIDEWALK_Y + 1.55, 23.6), Vector2(4.75, 0.55), Color("#254c41"), Color("#fff0bd"), 35, 180.0)
+
+	_build_clock_plaza(limestone, warm_stone, boundary)
+	_build_port_and_hill_view(green, boundary)
+
+func _build_atlas_path(points: PackedVector3Array, paving: Material, stripe: Material) -> void:
+	for index in range(points.size() - 1):
+		var from := points[index]
+		var to := points[index + 1]
+		var heading := to - from
+		var center := (from + to) * 0.5 + Vector3.UP * 0.007
+		var segment := _box(self, "TreeWalkPaving", center, Vector3(2.15, 0.012, heading.length() + 0.18), paving, false)
+		segment.rotation.y = atan2(heading.x, heading.z)
+		_box(segment, "TreeWalkTrim", Vector3(-0.92, 0.008, 0.0), Vector3(0.11, 0.009, heading.length() + 0.17), stripe, false)
+
+func _build_clock_plaza(limestone: Material, warm_stone: Material, boundary: Material) -> void:
+	var ground := SurfaceTool.new()
+	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ground.set_material(limestone)
+	for offset in [Vector3(-5.2, 0.016, 0.15), Vector3(3.8, 0.016, -5.4), Vector3(3.7, 0.016, 3.9)]:
+		ground.set_normal(Vector3.UP)
+		ground.add_vertex(CLOCK_PLAZA + offset)
+	var slab := MeshInstance3D.new()
+	slab.name = "ClockPlazaTriangularPaving"
+	slab.mesh = ground.commit()
+	add_child(slab)
+	_cyl(self, "ClockPedestal", CLOCK_PLAZA + Vector3.UP * 0.15, 0.88, 0.30, warm_stone, true)
+	_cyl(self, "ClockPost", CLOCK_PLAZA + Vector3.UP * 1.4, 0.115, 2.8, boundary)
+	var clock_root := Node3D.new()
+	clock_root.name = "BayClock"
+	clock_root.position = CLOCK_PLAZA + Vector3.UP * 2.68
+	clock_root.rotation_degrees.y = -90.0
+	add_child(clock_root)
+	var case := _cyl(clock_root, "ClockCase", Vector3.ZERO, 0.78, 0.28, boundary)
+	case.rotation_degrees.x = 90.0
+	var dial := _cyl(clock_root, "ClockDial", Vector3(0.0, 0.0, 0.14), 0.67, 0.05, _mat(Color("#fcf0cc"), 0.66, 0.0))
+	dial.rotation_degrees.x = 90.0
+	for mark in 12:
+		var angle := -float(mark) / 12.0 * TAU
+		var offset := Vector3(-sin(angle) * 0.57, cos(angle) * 0.57, 0.177)
+		var tick := _box(clock_root, "ClockMark", offset, Vector3(0.042, 0.088 if mark % 3 == 0 else 0.051, 0.018), boundary, false)
+		tick.rotation.z = angle
+	for length in [0.34, 0.48]:
+		var hand := Node3D.new()
+		clock_root.add_child(hand)
+		_box(hand, "ClockHand", Vector3(0.0, float(length) * 0.5, 0.202), Vector3(0.042, float(length), 0.018), boundary, false)
+		_clock_hands.append(hand)
+	_add_glowing_sign(self, "QUẢNG TRƯỜNG ĐỒNG HỒ", CLOCK_PLAZA + Vector3(-0.17, 1.63, 0.0), Vector2(3.50, 0.44), Color("#294f46"), Color("#fff3c6"), 28, -90.0)
+	_spawn_glb_object(GLB_PROPS, "ParkBench", self, CLOCK_PLAZA + Vector3(2.65, 0.0, 1.75), 270.0)
+
+func _build_port_and_hill_view(green: Material, steel: Material) -> void:
+	var water := _mat(Color("#2a7583"), 0.35, 0.16)
+	var deck := _mat(Color("#514e45"), 0.86, 0.13)
+	var pier := _mat(Color("#aaa28a"), 0.81, 0.05)
+	for side in [-1.0, 1.0]:
+		_box(self, "BayWater", Vector3(54.9, 0.012, side * 18.35), Vector3(31.6, 0.021, 28.3), water, false)
+	_box(self, "SouthEmbankment", Vector3(49.0, 0.27, 23.9), Vector3(24.0, 0.27, 3.4), pier, false)
+	_box(self, "IronBridgeDeck", Vector3(48.3, 0.012, 0.0), Vector3(24.0, 0.025, 8.7), deck, false)
+	for bank in [-1.0, 1.0]:
+		var z: float = bank * 4.25
+		_box(self, "IronBridgeRail", Vector3(48.3, 1.28, z), Vector3(24.0, 0.13, 0.14), steel, false)
+		for x in [39.9, 53.2]:
+			_box(self, "IronBridgeTower", Vector3(x, 3.23, z), Vector3(0.48, 6.0, 0.50), steel, false)
+		_box(self, "IronBridgeGirder", Vector3(46.55, 5.9, z), Vector3(13.9, 0.28, 0.31), steel, false)
+		for index in range(6):
+			var beam := _box(self, "IronBridgeTruss", Vector3(41.0 + index * 2.22, 4.08, z), Vector3(4.1, 0.14, 0.20), steel, false)
+			beam.rotation.z = deg_to_rad(57.0 if index % 2 == 0 else -57.0)
+	_box(self, "PortPeninsula", Vector3(68.0, 0.18, 7.8), Vector3(15.0, 0.52, 33.0), pier, false)
+	_box(self, "PortWarehouse", Vector3(67.9, 2.8, 10.7), Vector3(9.2, 5.2, 12.6), _mat(Color("#ad9e83"), 0.83, 0.0), false)
+	_box(self, "PortCraneTower", Vector3(65.0, 5.2, -5.1), Vector3(0.71, 10.4, 0.75), steel, false)
+	_box(self, "PortCraneArm", Vector3(64.0, 9.8, -5.1), Vector3(7.35, 0.60, 0.62), steel, false)
+	_box(self, "PortCraneCable", Vector3(60.8, 7.6, -5.1), Vector3(0.035, 3.86, 0.035), steel, false)
+
+	for step in range(11):
+		var depth := float(step)
+		_box(self, "BayHillStair", Vector3(1.7, 0.10 + depth * 0.16, -30.5 - depth * 0.53), Vector3(2.65, 0.20 + depth * 0.32, 0.57), pier, false)
+	for terrace in range(4):
+		var t := float(terrace)
+		var hill := _cyl(self, "BayHillTerrace", Vector3(5.0 + t * 1.55, 0.7 + t * 1.4, -44.05 - t * 2.65), 16.50 - t * 2.5, 1.7, green)
+		hill.scale.z = 0.61
+		_spawn_glb_object(GLB_TREES, "TreeUrbanOak", self, Vector3(-5.5 + t * 2.0, 1.8 + t * 1.42, -42.8 - t * 2.2), t * 55.0, Vector3(1.05, 1.05, 1.05))
+
+func _update_plaza_clock() -> void:
+	if _clock_hands.size() != 2 or not is_instance_valid(_tracked_player):
+		return
+	var minutes := float(_tracked_player.get("game_minutes"))
+	_clock_hands[0].rotation.z = -fmod(minutes, 720.0) / 720.0 * TAU
+	_clock_hands[1].rotation.z = -fmod(minutes, 60.0) / 60.0 * TAU
+
+# ==============================================================================
+# 11. Glowing 3D GPS Waypoint Beacon
 # ==============================================================================
 func _build_waypoint_beacon() -> void:
 	waypoint_beacon = Node3D.new()
@@ -3248,9 +3505,11 @@ func _register_minimap_data() -> void:
 		{"id": "trash", "name": "Khu Thùng Rác", "short": "Thùng Rác", "pos": Vector3(-21.2, SIDEWALK_Y, -9.5), "color": Color("#a3e635"), "type": "trash"},
 		{"id": "mina_mart", "name": "Mina Noodles Mart", "short": "Mina Mart", "pos": Vector3(11.6, SIDEWALK_Y, -9.1), "color": Color("#34d399"), "type": "shop"},
 		{"id": "coffee", "name": "Margin Brew Café", "short": "Café", "pos": Vector3(26.0, SIDEWALK_Y, -9.2), "color": Color("#fb923c"), "type": "coffee"},
-		{"id": "diner", "name": "Quán Phở Bình Dân", "short": "Quán Phở", "pos": Vector3(-13.5, SIDEWALK_Y, 9.0), "color": Color("#f97316"), "type": "food"},
+		{"id": "diner", "name": "Bếp Rita · Quán Phở", "short": "Bếp Rita", "pos": Vector3(-13.5, SIDEWALK_Y, 9.0), "color": Color("#f97316"), "type": "food"},
 		{"id": "tech247", "name": "Tech 24/7", "short": "Tech 24/7", "pos": Vector3(-26.0, SIDEWALK_Y, 9.2), "color": Color("#60a5fa"), "type": "tech"},
-		{"id": "warehouse", "name": "Kho Việc Làm", "short": "Kho Hàng", "pos": Vector3(15.0, SIDEWALK_Y, 9.4), "color": Color("#facc15"), "type": "warehouse"},
+		{"id": "warehouse", "name": "Sân việc Big Al", "short": "Sân Big Al", "pos": Vector3(15.0, SIDEWALK_Y, 9.4), "color": Color("#facc15"), "type": "warehouse"},
+		{"id": "courtyard", "name": "Sân tròn Phố Trọ", "short": "Sân tròn", "pos": HOUSING_COURT, "color": Color("#dfb477"), "type": "courtyard"},
+		{"id": "clock_plaza", "name": "Quảng trường Đồng Hồ", "short": "Đồng Hồ", "pos": CLOCK_PLAZA, "color": Color("#f2c985"), "type": "plaza"},
 	]
 
 # ==============================================================================

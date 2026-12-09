@@ -1,0 +1,320 @@
+extends Node3D
+
+const LANE_DIRECTIONS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
+const LANE_OFFSET := 1.34
+const ROAD_END := 56.0
+const STOP_LINE := -7.9
+const JUNCTION_EDGE := 5.0
+const GREEN_TIME := 8.0
+const AMBER_TIME := 1.5
+const CLEAR_TIME := 1.2
+const HALF_CYCLE := GREEN_TIME + AMBER_TIME + CLEAR_TIME
+const BRAKE := 8.0
+const SIGNAL_COLORS: Array[Color] = [Color("#ff453a"), Color("#ffc043"), Color("#38f48b")]
+
+class Vehicle:
+	var body: AnimatableBody3D
+	var collider: CollisionShape3D
+	var headlight: SpotLight3D
+	var lane: int
+	var progress: float
+	var speed: float
+	var cruise: float
+	var half_length: float
+	var respawn_delay := 0.0
+	var active := true
+
+
+var _vehicles: Array[Vehicle] = []
+var _ew_lamps: Array[StandardMaterial3D] = []
+var _ns_lamps: Array[StandardMaterial3D] = []
+var _clock := 0.0
+var _phase := -1
+
+
+func setup(spawn_model: Callable, yaw_offset_degrees: float, sidewalk_y: float) -> void:
+	_build_signals(sidewalk_y)
+	_add_vehicle(spawn_model, "CarSedanBlue", 0, -24.0, 7.8, Vector3(1.85, 1.45, 4.15), yaw_offset_degrees)
+	_add_vehicle(spawn_model, "PortPickup", 0, -44.0, 6.8, Vector3(1.94, 1.53, 4.45), yaw_offset_degrees)
+	_add_vehicle(spawn_model, "CarSedanRed", 1, -20.0, 8.2, Vector3(1.82, 1.45, 4.14), yaw_offset_degrees)
+	_add_vehicle(spawn_model, "WaterfrontTaxi", 1, -37.0, 7.3, Vector3(1.81, 1.75, 3.86), yaw_offset_degrees)
+	_add_vehicle(spawn_model, "VanDelivery", 2, -23.0, 6.9, Vector3(2.15, 2.43, 5.00), yaw_offset_degrees)
+	_add_vehicle(spawn_model, "ScooterDelivery", 2, -45.0, 8.4, Vector3(0.72, 1.50, 1.90), yaw_offset_degrees)
+	_add_vehicle(spawn_model, "BayShuttle", 3, -30.0, 6.4, Vector3(2.12, 2.46, 5.15), yaw_offset_degrees)
+	_set_signal_phase(0)
+
+
+func advance(delta: float, player: Node3D, bike: Node3D) -> void:
+	_clock = fposmod(_clock + delta, HALF_CYCLE * 2.0)
+	var direction_group := 0 if _clock < HALF_CYCLE else 1
+	var direction_time := fmod(_clock, HALF_CYCLE)
+	var stage := 0 if direction_time < GREEN_TIME else 1 if direction_time < GREEN_TIME + AMBER_TIME else 2
+	var phase := direction_group * 3 + stage
+	if phase != _phase:
+		_set_signal_phase(phase)
+
+	for vehicle in _vehicles:
+		if not vehicle.active:
+			vehicle.respawn_delay -= delta
+			if vehicle.respawn_delay <= 0.0 and _is_spawn_clear(vehicle):
+				_begin_route(vehicle)
+			continue
+
+		var gap := _clear_distance(vehicle, player, bike)
+		var target_speed := minf(vehicle.cruise, sqrt(2.0 * BRAKE * gap))
+		vehicle.speed = move_toward(vehicle.speed, target_speed, (BRAKE if target_speed < vehicle.speed else 3.7) * delta)
+		vehicle.progress += minf(vehicle.speed * delta, gap)
+		if vehicle.progress >= ROAD_END + vehicle.half_length:
+			vehicle.active = false
+			vehicle.body.hide()
+			vehicle.collider.set_deferred("disabled", true)
+			vehicle.respawn_delay = 1.4 + float(vehicle.lane) * 0.45
+		else:
+			vehicle.body.position = _lane_position(vehicle.lane, vehicle.progress)
+
+
+func set_night(amount: float) -> void:
+	for vehicle in _vehicles:
+		vehicle.headlight.light_energy = 0.2 + 1.8 * amount
+
+
+func get_vehicle_positions() -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	for vehicle in _vehicles:
+		if vehicle.active:
+			positions.append(vehicle.body.global_position)
+	return positions
+
+
+func _lane_position(lane: int, progress: float) -> Vector3:
+	var direction := LANE_DIRECTIONS[lane]
+	return direction * progress + direction.cross(Vector3.UP) * LANE_OFFSET
+
+
+func _is_spawn_clear(vehicle: Vehicle) -> bool:
+	for other in _vehicles:
+		if other.active and other.lane == vehicle.lane and other.progress + ROAD_END < vehicle.half_length + other.half_length + 3.0:
+			return false
+	return true
+
+
+func _begin_route(vehicle: Vehicle) -> void:
+	vehicle.progress = -ROAD_END
+	vehicle.speed = vehicle.cruise * 0.65
+	vehicle.body.position = _lane_position(vehicle.lane, vehicle.progress)
+	vehicle.body.reset_physics_interpolation()
+	vehicle.body.show()
+	vehicle.collider.set_deferred("disabled", false)
+	vehicle.active = true
+
+
+func _clear_distance(vehicle: Vehicle, player: Node3D, bike: Node3D) -> float:
+	var gap := 80.0
+	var front := vehicle.progress + vehicle.half_length
+	var direction := LANE_DIRECTIONS[vehicle.lane]
+	var axis := 0 if vehicle.lane < 2 else 1
+	var green := _phase == axis * 3
+	var cross_axis_occupied := false
+	for other in _vehicles:
+		if other == vehicle or not other.active:
+			continue
+		if other.lane == vehicle.lane and other.progress > vehicle.progress:
+			gap = minf(gap, other.progress - other.half_length - front - 1.1)
+		elif (other.lane < 2) != (vehicle.lane < 2):
+			var other_front := other.progress + other.half_length
+			var other_rear := other.progress - other.half_length
+			cross_axis_occupied = cross_axis_occupied or (other_front > STOP_LINE + 0.08 and other_rear < JUNCTION_EDGE)
+
+	# Once the bumper passes the line on green the driver clears the junction.
+	if front <= STOP_LINE + 0.015 and (not green or cross_axis_occupied):
+		gap = minf(gap, STOP_LINE - front)
+
+	for obstacle in [player, bike]:
+		if not is_instance_valid(obstacle) or absf(obstacle.global_position.y) > 2.2:
+			continue
+		var to_obstacle: Vector3 = obstacle.global_position - vehicle.body.global_position
+		if absf(to_obstacle.dot(direction.cross(Vector3.UP))) < 1.47:
+			var longitudinal := to_obstacle.dot(direction)
+			if longitudinal > 0.2:
+				gap = minf(gap, longitudinal - vehicle.half_length - 1.15)
+	return maxf(gap, 0.0)
+
+
+func _build_signals(sidewalk_y: float) -> void:
+	for color in SIGNAL_COLORS:
+		_ew_lamps.append(_paint(color))
+		_ns_lamps.append(_paint(color))
+	for lane in LANE_DIRECTIONS.size():
+		var direction := LANE_DIRECTIONS[lane]
+		var right := direction.cross(Vector3.UP)
+		var pole := Node3D.new()
+		pole.name = "TrafficSignal_%d" % lane
+		pole.position = direction * -7.2 + right * 5.18 + Vector3.UP * sidewalk_y
+		pole.rotation.y = atan2(-direction.x, -direction.z)
+		add_child(pole)
+		var steel := _paint(Color("#374044"), 0.6)
+		_box(pole, Vector3(0.0, 1.92, 0.0), Vector3(0.14, 3.84, 0.14), steel)
+		_box(pole, Vector3(-1.45, 3.78, 0.0), Vector3(2.95, 0.12, 0.14), steel)
+		_box(pole, Vector3(-2.75, 3.32, 0.18), Vector3(0.48, 1.17, 0.25), _paint(Color("#24292d")))
+		var lamps := _ew_lamps if lane < 2 else _ns_lamps
+		for lens_index in SIGNAL_COLORS.size():
+			var height := 3.7 - float(lens_index) * 0.38
+			var lens := _cylinder(pole, Vector3(-2.75, height, 0.34), 0.129, 0.08, lamps[lens_index])
+			lens.rotation_degrees.x = 90.0
+			_box(pole, Vector3(-2.75, height + 0.14, 0.39), Vector3(0.33, 0.055, 0.25), steel)
+		var foot := StaticBody3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.24, 3.8, 0.24)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position.y = 1.9
+		foot.add_child(collider)
+		pole.add_child(foot)
+
+
+func _set_signal_phase(phase: int) -> void:
+	_phase = phase
+	var ew_index := 2 if phase == 0 else 1 if phase == 1 else 0
+	var ns_index := 2 if phase == 3 else 1 if phase == 4 else 0
+	for index in SIGNAL_COLORS.size():
+		_apply_lamp_state(_ew_lamps[index], SIGNAL_COLORS[index], index == ew_index)
+		_apply_lamp_state(_ns_lamps[index], SIGNAL_COLORS[index], index == ns_index)
+
+
+func _apply_lamp_state(material: StandardMaterial3D, color: Color, lit: bool) -> void:
+	material.albedo_color = color if lit else color.darkened(0.81)
+	material.emission_enabled = lit
+	material.emission = color
+	material.emission_energy_multiplier = 1.75
+
+
+func _add_vehicle(spawn_model: Callable, model: String, lane: int, progress: float, speed: float, size: Vector3, yaw_offset: float) -> void:
+	var vehicle := Vehicle.new()
+	vehicle.body = AnimatableBody3D.new()
+	vehicle.body.name = model
+	vehicle.body.sync_to_physics = false
+	vehicle.lane = lane
+	vehicle.progress = progress
+	vehicle.cruise = speed
+	vehicle.speed = speed
+	vehicle.half_length = size.z * 0.5
+	vehicle.body.position = _lane_position(lane, progress)
+	var dir := LANE_DIRECTIONS[lane]
+	vehicle.body.rotation.y = atan2(-dir.x, -dir.z) + deg_to_rad(yaw_offset)
+	add_child(vehicle.body)
+
+	if model in ["PortPickup", "BayShuttle", "WaterfrontTaxi"]:
+		_build_local_vehicle(vehicle.body, model, size)
+	else:
+		var glb: Node3D = spawn_model.call(model, vehicle.body)
+		if glb == null:
+			_build_local_vehicle(vehicle.body, "PortPickup", size)
+
+	vehicle.collider = CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	vehicle.collider.shape = shape
+	vehicle.collider.position.y = size.y * 0.5
+	vehicle.body.add_child(vehicle.collider)
+
+	vehicle.headlight = SpotLight3D.new()
+	vehicle.headlight.position = Vector3(0.0, 0.68, -vehicle.half_length - 0.1)
+	vehicle.headlight.light_color = Color("#fff3c8")
+	vehicle.headlight.light_energy = 0.2
+	vehicle.headlight.spot_range = 13.0
+	vehicle.headlight.spot_angle = 33.0
+	vehicle.body.add_child(vehicle.headlight)
+	_vehicles.append(vehicle)
+
+
+func _build_local_vehicle(parent: Node3D, kind: String, size: Vector3) -> void:
+	var width := size.x
+	var length := size.z
+	var trim := _paint(Color("#242a30"), 0.15)
+	var glass := _paint(Color("#254c61"), 0.28)
+	var cream := _paint(Color("#fff7db"))
+	var is_shuttle := kind == "BayShuttle"
+	var is_taxi := kind == "WaterfrontTaxi"
+	var chassis := _paint(Color("#e6a832") if is_taxi else Color("#417d77") if is_shuttle else Color("#a9453c"), 0.45)
+	_box(parent, Vector3(0.0, 0.61, 0.0), Vector3(width * 0.94, 0.62, length * 0.94), chassis)
+	_box(parent, Vector3(0.0, 0.45, length * 0.48), Vector3(width * 0.97, 0.21, 0.15), trim)
+	_box(parent, Vector3(0.0, 0.45, -length * 0.48), Vector3(width * 0.97, 0.21, 0.15), trim)
+	var wheel_radius := 0.33 if is_shuttle else 0.29
+	for side in [-1.0, 1.0]:
+		for axle in [-1.0, 1.0]:
+			var wheel_pos := Vector3(side * width * 0.43, wheel_radius, axle * length * 0.31)
+			var wheel := _cylinder(parent, wheel_pos, wheel_radius, 0.20, trim)
+			wheel.rotation_degrees.z = 90.0
+			var cap := _cylinder(parent, wheel_pos + Vector3.RIGHT * side * 0.11, wheel_radius * 0.53, 0.025, cream)
+			cap.rotation_degrees.z = 90.0
+		_box(parent, Vector3(side * width * 0.33, 0.73, -length * 0.48), Vector3(0.22, 0.13, 0.07), cream)
+		_box(parent, Vector3(side * width * 0.33, 0.73, length * 0.48), Vector3(0.19, 0.12, 0.07), _paint(Color("#f25351")))
+
+	if is_shuttle:
+		_box(parent, Vector3(0.0, 1.54, 0.04), Vector3(width * 0.91, 1.60, length * 0.88), chassis)
+		_box(parent, Vector3(0.0, 2.33, 0.04), Vector3(width * 0.92, 0.12, length * 0.90), cream)
+		_box(parent, Vector3(0.0, 1.68, -length * 0.445), Vector3(width * 0.75, 0.54, 0.06), glass)
+		for side in [-1.0, 1.0]:
+			for window in range(4):
+				_box(parent, Vector3(side * width * 0.458, 1.73, -1.48 + window * 0.93), Vector3(0.035, 0.54, 0.74), glass)
+			_box(parent, Vector3(side * width * 0.46, 1.12, 0.07), Vector3(0.04, 0.16, length * 0.86), cream)
+		_add_destination(parent, "BAY SHUTTLE", Vector3(0.0, 2.13, -length * 0.45), 180.0)
+	else:
+		var cabin_depth := length * (0.47 if is_taxi else 0.38)
+		_box(parent, Vector3(0.0, 1.13, -0.38), Vector3(width * 0.79, 0.56, cabin_depth), glass)
+		_box(parent, Vector3(0.0, 1.42, -0.38), Vector3(width * 0.84, 0.12, cabin_depth + 0.07), chassis)
+		if is_taxi:
+			_box(parent, Vector3(0.0, 1.57, -0.38), Vector3(0.60, 0.19, 0.30), cream)
+			_add_destination(parent, "TAXI", Vector3(0.0, 1.57, -0.55), 180.0)
+			for side in [-1.0, 1.0]:
+				for tile in range(7):
+					_box(parent, Vector3(side * width * 0.474, 0.77, -0.92 + tile * 0.27), Vector3(0.033, 0.11, 0.22), trim)
+		else:
+			for side in [-1.0, 1.0]:
+				_box(parent, Vector3(side * width * 0.43, 0.95, length * 0.26), Vector3(0.16, 0.33, length * 0.39), chassis)
+			_box(parent, Vector3(0.0, 0.94, length * 0.43), Vector3(width * 0.91, 0.31, 0.11), chassis)
+			_box(parent, Vector3(0.0, 0.96, length * 0.20), Vector3(width * 0.61, 0.28, length * 0.17), _paint(Color("#85654a")))
+
+
+func _add_destination(parent: Node3D, text: String, pos: Vector3, yaw: float) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 38
+	label.pixel_size = 0.0025
+	label.outline_size = 3
+	label.modulate = Color("#fff1ac")
+	label.position = pos
+	label.rotation_degrees.y = yaw
+	parent.add_child(label)
+
+
+func _paint(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.62
+	material.metallic = metallic
+	return material
+
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _mesh(parent, pos, mesh, material)
+
+
+func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, material: Material) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	return _mesh(parent, pos, mesh, material)
+
+
+func _mesh(parent: Node3D, pos: Vector3, mesh: Mesh, material: Material) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = pos
+	parent.add_child(instance)
+	return instance

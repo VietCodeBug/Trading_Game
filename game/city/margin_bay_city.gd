@@ -228,12 +228,7 @@ func _build_apartment_building() -> void:
 	_cyl(root, "WaterTank", Vector3(-2.6, 10.6, -1.0), 0.95, 1.7, metal)
 	_box(root, "ACUnit", Vector3(2.8, 4.4, 4.08), Vector3(0.85, 0.58, 0.42), trim, false)
 
-	_sign_board(root, "NHÀ TRỌ IAN — [E] Vào phòng", Vector3(0.0, 3.55, 4.1), Color("#ffe3a8"))
-	interactables.append({
-		"id": "enter_apartment",
-		"pos": root.position + Vector3(0.0, 0.0, 5.2),
-		"prompt": "[E] Vào phòng trọ của Ian (apartment.tscn)",
-	})
+	_sign_board(root, "NHÀ TRỌ IAN", Vector3(0.0, 3.55, 4.1), Color("#ffe3a8"))
 
 # ==============================================================================
 # LOC-03: Supermarket ("MINA NOODLES MART" — NE Block)

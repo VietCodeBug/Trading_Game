@@ -9,6 +9,16 @@ A 3D single-player life-and-trading simulator about a broke beginner who must su
 
 The game is **not an endless idle grind**. It has a finite campaign with a clear final objective, multiple ending outcomes, and an optional sandbox after the credits.
 
+## Chơi District A
+
+Chạy `PLAY_BROKE_TRADER.bat` hoặc mở `project.godot` bằng Godot 4.7.2. Trong game, mở `Esc` → **Phím chơi** để tra điều khiển, hoặc `M` để xem bản đồ từ sân trọ ra các tuyến B–D.
+
+Mở **ShopZone** bằng `P`, chọn đồ, rồi `E` nhận hàng tại Bưu Cục. Về phòng 101, dùng `E` để xem thử chỗ kê hoặc `G` để mở kiện và kê ngay vào một chỗ trống gần đó. Nhắm vào đồ và bấm `F` để dời. Trong chế độ kê, `R` xoay, chuột trái xác nhận và `Esc` hủy. Có thể trang bị ghế xoay, bàn làm việc và tủ hồ sơ để dựng góc làm việc theo ý mình. Rác phát sinh theo thời gian trong phòng và mang được tới thùng chung bằng `E` hoặc `G`.
+
+Luồng mua → nhận kiện → mở → sắp xếp lấy ý tưởng từ vòng giao hàng của *Supermarket Simulator*, quyền tự bố trí nơi làm việc của *Big Ambitions* và cách xem thử vị trí trong *House Flipper 2*. [Nokta Games](https://store.steampowered.com/app/2670630/Supermarket_Simulator/) · [Hovgaard Games](https://steamcommunity.com/app/1331550/eventcomments/601916800388831705/) · [Frozen District](https://www.gamespress.com/en-US/House-Flipper-2-Gets-a-Groundbreaking-Sandbox-Mode)
+
+**Codex: phát triển**
+
 ## Start here
 
 | Document | Purpose |

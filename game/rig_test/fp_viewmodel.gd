@@ -15,19 +15,22 @@ signal water_level_changed(current_liters: float, max_liters: float, active: boo
 const HOTBAR_ITEMS: Array[Dictionary] = [
 	{"id": "", "name": "Tay không", "hint": "WASD: Di chuyển  ·  Shift: Chạy  ·  [E] Tương tác / Nhặt đồ"},
 	{"id": "phone", "name": "Điện thoại", "hint": "Chuột trái / [P]: Mở Điện thoại Android  ·  (Không thể ném)"},
-	{"id": "__carried__", "name": "Đang cầm", "hint": "Chuột trái: Dùng  ·  [G] / [Q] Ném vật phẩm"},
+	{"id": "__carried__", "name": "Đang cầm", "hint": "Chuột trái: Dùng  ·  [G] Ném vật phẩm"},
 ]
 
 const ITEM_HINTS: Dictionary = {
 	"": "WASD: Di chuyển  ·  Shift: Chạy  ·  [E] Tương tác / Nhặt đồ",
 	"phone": "Chuột trái / [P]: Mở Điện thoại Android  ·  (Không thể ném)",
-	"broom": "Giữ Chuột trái: Quét sàn  ·  [G] / [Q] Ném chổi",
-	"bucket": "Giữ Chuột trái: Đổ nước  ·  [R] Đổ đầy  ·  [G] / [Q] Ném xô",
-	"scanner": "Chuột trái: Bắn tia quét mã 3D  ·  [G] / [Q] Ném máy",
-	"mug": "Giữ Chuột trái: Uống cà phê  ·  [G] / [Q] Ném cốc",
-	"box": "Chuột trái: Đẩy thùng  ·  [G] / [Q] Ném thùng",
-	"parcel": "Đem về Phòng 101 rồi bấm [G] / [Q] ném vào phòng để mở kiện hàng!",
-	"food_bag": "Chuột trái: Ăn ngay (+45 Đói, +30 Khát, +12 Cảm xúc)  ·  [G] / [Q] Ném túi",
+	"broom": "Giữ Chuột trái: Quét sàn  ·  [G] Ném chổi",
+	"bucket": "Giữ Chuột trái: Đổ nước  ·  [R] Đổ đầy  ·  [G] Ném xô",
+	"scanner": "Chuột trái: Quét mã 3D  ·  [G] Ném máy",
+	"mug": "Giữ Chuột trái: Uống cà phê  ·  [G] Ném cốc",
+	"box": "Chuột trái: Đẩy thùng  ·  [G] Ném thùng",
+	"parcel": "[E] Mở kiện trong Phòng 101  ·  [G] Ném kiện",
+	"food_bag": "Chuột trái: Ăn  ·  [G] Ném túi",
+	"trash": "[E] Bỏ vào thùng rác khi đứng gần  ·  [G] Ném túi",
+	"room_trash": "[E] Bỏ vào thùng rác khi đứng gần  ·  [G] Ném túi",
+	"trash_bag": "[E] Bỏ vào thùng rác khi đứng gần  ·  [G] Ném túi",
 }
 
 var item_pivot: Node3D
@@ -64,14 +67,12 @@ var _pee_drop_acc := 0.0
 var sway_rot := Vector2.ZERO
 var sway_pos := Vector2.ZERO
 var bob_phase := 0.0
-var _broom_phase := 0.0
 var equip_t := 1.0
 var action_hold := false
 var action_blend := 0.0
 var pulse_timer := 0.0
 var water_liters := 4.8
 const WATER_MAX := 6.0
-var _broom_sfx_timer := 0.0
 var _mug_sfx_cooldown := 0.0
 var _water_pour_audio_on := false
 
@@ -82,7 +83,7 @@ static func get_item_hint(item_id: String) -> String:
 		return String(ITEM_HINTS[item_id])
 	if item_id == "":
 		return String(ITEM_HINTS[""])
-	return "Chuột trái: Dùng vật phẩm  ·  [G] / [Q] Ném ra ngoài"
+	return "Chuột trái: Dùng vật phẩm  ·  [G] Ném ra ngoài"
 
 func _ready() -> void:
 	item_pivot = Node3D.new()
@@ -138,7 +139,7 @@ func set_item(item_id: String) -> void:
 	bucket_water_mesh = null
 	phone_flash_mat = null
 
-	if item_id != "":
+	if item_id not in ["", "broom"]:
 		active_mesh = _build_viewmodel_mesh(item_id)
 		item_pivot.add_child(active_mesh)
 		if item_id == "phone":
@@ -272,19 +273,6 @@ func update_viewmodel(delta: float, is_active: bool, move_speed: float, is_runni
 			var lift := sin(clampf(pulse_timer / 0.28, 0.0, 1.0) * PI)
 			base_pos = Vector3(0.21, -0.21 + lift * 0.05, -0.44 - lift * 0.04)
 			base_rot = Vector3(deg_to_rad(6.0 + lift * 12.0), deg_to_rad(-16.0), deg_to_rad(3.0))
-		"broom":
-			_broom_phase += dt * 10.0
-			var sw := sin(_broom_phase) * action_blend
-			base_pos = Vector3(0.28 + sw * 0.14, -0.24 - absf(sw) * 0.02, -0.62 - action_blend * 0.05)
-			base_rot = Vector3(deg_to_rad(24.0 + action_blend * 10.0), deg_to_rad(-16.0 + sw * 22.0), deg_to_rad(12.0 + sw * 14.0))
-			if action_blend > 0.45:
-				_broom_sfx_timer -= dt
-				if _broom_sfx_timer <= 0.0:
-					_broom_sfx_timer = 0.46
-					_play_sfx("broom_sweep", -6.0, randf_range(0.92, 1.08))
-			else:
-				_broom_sfx_timer = 0.0
-
 	item_pivot.position = base_pos + Vector3(sway_pos.x + bob_x, sway_pos.y + bob_y + air_y + equip_drop, 0.0)
 	item_pivot.rotation = base_rot + Vector3(sway_rot.x, sway_rot.y, -sway_rot.y * 0.35)
 
@@ -869,6 +857,38 @@ static func create_food_bag_mesh() -> Node3D:
 
 	return root
 
+static func create_trash_mesh() -> Node3D:
+	var bag := Node3D.new()
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color("#24272b")
+	plastic.roughness = 0.38
+	var lobe := SphereMesh.new()
+	lobe.radius = 0.14
+	lobe.height = 0.28
+	lobe.radial_segments = 16
+	lobe.rings = 8
+	lobe.material = plastic
+	var centers: Array[Vector3] = [Vector3(0.0, -0.04, 0.0), Vector3(-0.065, -0.09, 0.025), Vector3(0.065, -0.08, -0.02), Vector3(0.0, 0.13, 0.0)]
+	var sizes: Array[Vector3] = [Vector3(1.05, 1.15, 0.86), Vector3(0.72, 0.74, 0.71), Vector3(0.71, 0.76, 0.66), Vector3(0.25, 0.26, 0.24)]
+	for i in centers.size():
+		var fold := MeshInstance3D.new()
+		fold.mesh = lobe
+		fold.position = centers[i]
+		fold.scale = sizes[i]
+		bag.add_child(fold)
+	var knot := TorusMesh.new()
+	knot.inner_radius = 0.018
+	knot.outer_radius = 0.035
+	var tie := MeshInstance3D.new()
+	tie.mesh = knot
+	var cord := StandardMaterial3D.new()
+	cord.albedo_color = Color("#b3ac8d")
+	tie.material_override = cord
+	tie.position.y = 0.104
+	bag.add_child(tie)
+	return bag
+
+
 func _build_viewmodel_mesh(item_id: String) -> Node3D:
 	var root := Node3D.new()
 	match item_id:
@@ -957,11 +977,10 @@ func _build_viewmodel_mesh(item_id: String) -> Node3D:
 			bag.position = Vector3(0.0, -0.12, 0.0)
 			root.add_child(bag)
 
-		"broom":
-			var prop := RigTestArena.create_prop_mesh("broom")
-			prop.scale = Vector3(0.85, 0.85, 0.85)
-			prop.position = Vector3(0.0, -0.34, 0.0)
-			root.add_child(prop)
+		"trash", "room_trash", "trash_bag":
+			var bag := create_trash_mesh()
+			bag.position.y = -0.115
+			root.add_child(bag)
 
 		_:
 			var fallback := RigTestArena.create_prop_mesh(item_id)

@@ -75,7 +75,7 @@ const GDD_TO_STUDIO_CLIP := {
 	"AN_INSTALL_PC": "Fixing_Kneeling",
 	# Group D: 8 Part-Time Jobs + 3D Scanner!
 	"AN_JOB_SCANNER": "Pistol_Idle_Loop",
-	"AN_JOB_SWEEP": "TreeChopping_Loop",
+	"AN_JOB_SWEEP": "Idle_Loop",
 	"AN_JOB_PICKUP_TRASH": "Farm_Harvest",
 	"AN_JOB_CARRY_TRASH": "Idle_Lantern_Loop",
 	"AN_JOB_DUMP_TRASH": "OverhandThrow",
@@ -323,7 +323,7 @@ func set_debug_bones(enabled: bool) -> void:
 	if _debug_mesh_inst:
 		_debug_mesh_inst.visible = enabled
 
-func post_anim_update(delta: float, raise_hands_inspect: bool, is_typing_desk: bool) -> void:
+func post_anim_update(delta: float, raise_hands_inspect: bool, is_typing_desk: bool, gripping_broom := false) -> void:
 	if not skeleton or bone_idx.is_empty():
 		return
 
@@ -355,6 +355,10 @@ func post_anim_update(delta: float, raise_hands_inspect: bool, is_typing_desk: b
 
 	if finger_override_active or raise_hands_inspect or is_typing_desk:
 		_overlay_fingers(is_typing_desk)
+	elif gripping_broom:
+		var grip: Array[float] = [0.62, 0.72, 0.78, 0.82, 0.84]
+		_write_hand_fingers_tpose(false, grip, 0.0, 0.65, 0.0)
+		_write_hand_fingers_tpose(true, grip, 0.0, 0.65, 0.0)
 
 	if debug_bones_visible:
 		_update_debug_mesh()

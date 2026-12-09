@@ -22,6 +22,8 @@ const RUN_SPEED := 5.25
 const CROUCH_SPEED := 1.45
 const JUMP_VELOCITY := 5.85
 const GRAVITY := 17.5
+const CURB_STEP_HEIGHT := 0.26
+const CAMERA_CLEARANCE := 0.14
 
 # Arcade-smooth Rental Motorbike tuning
 const BIKE_MAX_SPEED := 13.5
@@ -49,6 +51,7 @@ const DEFAULT_ITEM_LABELS := {
 	"box": "Thùng hàng",
 	"parcel": "Kiện hàng Ship",
 	"food_bag": "Túi đồ ăn",
+	"trash": "Túi rác Phòng 101",
 	"pen": "Bút bi",
 	"can": "Lon nước",
 	"trash_bag": "Túi rác",
@@ -65,9 +68,12 @@ var current_char_key := "ian"
 
 # Camera & Greenbound 1st-Person Viewmodel
 var cam_pivot: Node3D
-var spring_arm: SpringArm3D
 var camera: Camera3D
 var fp_viewmodel: GreenboundViewmodel
+var _camera_probe := PhysicsShapeQueryParameters3D.new()
+var _camera_arm_distance := 0.0
+var _third_person_blend := 0.0
+var _camera_body_limited := false
 
 # Default to direct First-Person FPS controls
 var camera_mode: CameraMode = CameraMode.FIRST_PERSON
@@ -132,6 +138,7 @@ var _bike_disabled_cols: Array[CollisionShape3D] = []
 var placement_mode: bool = false
 var pending_furniture_id: String = ""
 var pending_furniture_rot: float = 0.0
+var placing_carried_parcel := false
 
 # Physical Carry & Throw Inventory (Slot 0: Empty, Slot 1: Phone, Slot 2: Carried World Item)
 var carried_item_id: String = ""
@@ -179,6 +186,11 @@ var left_prop_socket: Node3D
 var active_prop_nodes: Array[Node3D] = []
 var scanner_beam_node: Node3D
 var _tp_scanner_timer := 0.0
+var _broom_mesh: Node3D
+var _broom_ik: TwoBoneIK3D
+var _broom_grips: Array[Marker3D] = []
+var _broom_phase := 0.0
+var _broom_blend := 0.0
 
 var arena: Node
 
@@ -279,30 +291,12 @@ func _sync_interp_snap() -> void:
 
 
 func snap_camera_now() -> void:
-	if not cam_pivot or not spring_arm or not camera:
+	if not cam_pivot or not camera:
 		return
 	_sync_interp_snap()
-	match camera_mode:
-		CameraMode.FIRST_PERSON:
-			var eye_h := _get_target_eye_height()
-			_eye_h_smooth = eye_h
-			cam_pivot.global_position = global_position + Vector3(0.0, eye_h, 0.0)
-			cam_pivot.rotation = Vector3(pitch, yaw, 0.0)
-			spring_arm.collision_mask = 0
-			spring_arm.spring_length = 0.0
-			camera.fov = 72.0
-		CameraMode.THIRD_PERSON:
-			cam_pivot.global_position = global_position + Vector3(0.0, 1.38, 0.0)
-			cam_pivot.rotation = Vector3(pitch, yaw, 0.0)
-			spring_arm.collision_mask = 1
-			spring_arm.spring_length = 4.2 if is_riding_bike else third_distance
-			camera.fov = 56.0 if is_riding_bike else 52.0
-		CameraMode.HAND_CLOSEUP:
-			cam_pivot.global_position = global_position + Vector3(0.0, 1.15, 0.0)
-			cam_pivot.rotation = Vector3(pitch, yaw, 0.0)
-			spring_arm.collision_mask = 0
-			spring_arm.spring_length = closeup_distance
-			camera.fov = 46.0
+	_eye_h_smooth = _get_target_eye_height()
+	_cam_roll_smooth = 0.0
+	_update_camera(0.0, global_position, _bike_yaw, true)
 	_camera_snapped = true
 
 
@@ -312,16 +306,11 @@ func _build_camera_rig() -> void:
 	cam_pivot.top_level = true
 	add_child(cam_pivot)
 
-	spring_arm = SpringArm3D.new()
-	spring_arm.name = "SpringArm"
-	spring_arm.collision_mask = 0
-	spring_arm.spring_length = 0.0
-	spring_arm.margin = 0.08
-	var sp := SphereShape3D.new()
-	sp.radius = 0.10
-	spring_arm.shape = sp
-	spring_arm.add_excluded_object(get_rid())
-	cam_pivot.add_child(spring_arm)
+	var clearance_shape := SphereShape3D.new()
+	clearance_shape.radius = CAMERA_CLEARANCE
+	_camera_probe.shape = clearance_shape
+	_camera_probe.collision_mask = 1
+	_camera_probe.exclude = [get_rid()]
 
 	camera = Camera3D.new()
 	camera.name = "MainCamera"
@@ -329,7 +318,7 @@ func _build_camera_rig() -> void:
 	camera.fov = 72.0
 	camera.near = 0.03
 	camera.far = 260.0
-	spring_arm.add_child(camera)
+	cam_pivot.add_child(camera)
 
 	# Greenbound-style 1st-person spring-physics held item viewmodel attached cleanly to Camera3D
 	fp_viewmodel = GreenboundViewmodel.new()
@@ -390,6 +379,31 @@ func _setup_hand_sockets(skel: Skeleton3D) -> void:
 	left_prop_socket.name = "PropSocket"
 	left_prop_socket.position = Vector3(0.0, 0.088, 0.036)
 	left_hand_attach.add_child(left_prop_socket)
+	_setup_broom_ik(skel)
+
+
+func _setup_broom_ik(skel: Skeleton3D) -> void:
+	for grip in _broom_grips:
+		grip.queue_free()
+	_broom_grips.clear()
+	_broom_ik = TwoBoneIK3D.new()
+	_broom_ik.name = "BroomGripIK"
+	_broom_ik.active = false
+	skel.add_child(_broom_ik)
+	_broom_ik.setting_count = 2
+	for index in 2:
+		var side := "Right" if index == 0 else "Left"
+		var grip := Marker3D.new()
+		model_root.add_child(grip)
+		var elbow := Marker3D.new()
+		grip.add_child(elbow)
+		elbow.top_level = true
+		_broom_grips.append(grip)
+		_broom_ik.set_root_bone_name(index, side + "Arm")
+		_broom_ik.set_middle_bone_name(index, side + "ForeArm")
+		_broom_ik.set_end_bone_name(index, side + "Hand")
+		_broom_ik.set_target_node(index, _broom_ik.get_path_to(grip))
+		_broom_ik.set_pole_node(index, _broom_ik.get_path_to(elbow))
 
 
 # ==============================================================================
@@ -420,6 +434,16 @@ func _process(delta: float) -> void:
 	if is_using_toilet:
 		_process_toilet_visuals(dt, interp_pos)
 
+	if model_root:
+		if is_riding_bike:
+			var bike_fwd := Vector3.FORWARD.rotated(Vector3.UP, interp_bike_yaw)
+			model_root.global_position = interp_pos + Vector3.UP * 0.14 - bike_fwd * 0.14
+			model_root.rotation.y = interp_bike_yaw + PI
+		else:
+			model_root.global_position = interp_pos
+
+	_update_camera(dt, interp_pos, interp_bike_yaw)
+
 	# Visibility of full-body 3D model vs Greenbound 1st-person viewmodel
 	var hide_body_in_fp := (
 		camera_mode == CameraMode.FIRST_PERSON
@@ -430,27 +454,23 @@ func _process(delta: float) -> void:
 			)
 		)
 	)
+	var hide_body_for_camera := _camera_body_limited or hide_body_in_fp
 	var use_gb_vm := (
-		camera_mode == CameraMode.FIRST_PERSON and greenbound_fp_mode and not is_seated
+		camera_mode == CameraMode.FIRST_PERSON and _third_person_blend < 0.12
+		and greenbound_fp_mode and not is_seated
 		and not hands_raised and not is_riding_bike and not is_using_toilet
+		and held_prop_id != "broom"
 	)
 	if model_root:
-		model_root.visible = not hide_body_in_fp
-		if is_riding_bike and model_root.visible:
-			var bike_fwd := Vector3(0.0, 0.0, -1.0).rotated(Vector3.UP, interp_bike_yaw)
-			model_root.global_position = interp_pos + Vector3(0.0, 0.14, 0.0) - bike_fwd * 0.14
-			model_root.rotation.y = interp_bike_yaw + PI
-		elif not is_riding_bike:
-			model_root.global_position = interp_pos
+		model_root.visible = not hide_body_for_camera
 	rig.hide_head_fp = (
 		camera_mode == CameraMode.FIRST_PERSON and hide_head_in_fp and not hide_body_in_fp
 	)
 
 	for n in active_prop_nodes:
 		if is_instance_valid(n):
-			n.visible = (not hide_body_in_fp) and (not is_riding_bike) and (not is_using_toilet)
-
-	_update_camera(dt, interp_pos, interp_bike_yaw)
+			n.visible = (not hide_body_for_camera) and (not is_riding_bike) and (not is_using_toilet)
+	_update_broom_pose(dt, not hide_body_for_camera)
 
 	if fp_viewmodel:
 		fp_viewmodel.set_phone_ui_open(phone_app_open)
@@ -508,13 +528,6 @@ func _physics_process(delta: float) -> void:
 		rig.post_anim_update(delta, false, is_seated)
 		_curr_phys_pos = global_position
 		return
-
-	# Allow Q/E keyboard yaw only when mouse is unlocked in non-FP modes and not carrying
-	if (
-		not rig.live_typing_enabled and not mouse_locked
-		and camera_mode != CameraMode.FIRST_PERSON and not is_riding_bike and not is_using_toilet
-	):
-		yaw += Input.get_axis("orbit_right", "orbit_left") * delta * 1.85
 
 	var steer := Vector2.ZERO
 	if not rig.live_typing_enabled and not phone_app_open and not is_using_toilet:
@@ -590,9 +603,8 @@ func _physics_process(delta: float) -> void:
 			velocity.y = maxf(velocity.y - GRAVITY * delta, -22.0)
 		_was_on_floor = was_grounded
 
-		_move_with_step_up(delta, was_grounded, 0.22)
+		var real_v := _move_with_step_up(delta, was_grounded, CURB_STEP_HEIGHT)
 
-		var real_v := get_real_velocity()
 		if not real_v.is_finite():
 			real_v = Vector3.ZERO
 		move_speed_cur = Vector2(real_v.x, real_v.z).length()
@@ -632,7 +644,7 @@ func _physics_process(delta: float) -> void:
 	if rig.preview_anim_id == "" and _oneshot_timer <= 0.0:
 		_update_live_studio_animation(sprint)
 
-	rig.post_anim_update(delta, hands_raised or camera_mode == CameraMode.HAND_CLOSEUP, is_seated)
+	rig.post_anim_update(delta, hands_raised or camera_mode == CameraMode.HAND_CLOSEUP, is_seated, held_prop_id == "broom")
 
 	if arena and arena.has_method("update_nearest_interactable"):
 		arena.update_nearest_interactable(
@@ -763,7 +775,7 @@ func _update_live_studio_animation(sprint: bool) -> void:
 		rig.play_studio_clip("Idle_Torch_Loop", 0.22, 1.0)
 		rig.active_anim_id = "AN_DRINK"
 	elif held_prop_id == "broom":
-		rig.play_studio_clip("Sword_Idle", 0.22, 1.0)
+		rig.play_studio_clip("Idle_Loop", 0.18, 1.0)
 		rig.active_anim_id = "AN_JOB_SWEEP"
 	else:
 		rig.play_studio_clip("Idle_Loop", 0.22, 1.0)
@@ -784,116 +796,80 @@ func _get_target_eye_height() -> float:
 	return 1.66
 
 
-func _update_camera(delta: float, interp_pos: Vector3, interp_bike_yaw: float) -> void:
-	var k := 1.0 - exp(-16.0 * delta)
+func _update_camera(delta: float, interp_pos: Vector3, interp_bike_yaw: float, snap := false) -> void:
+	var k := 1.0 if snap else 1.0 - exp(-16.0 * delta)
 	var smooth_pos := Vector3(interp_pos.x, _cam_y_smooth, interp_pos.z)
+	var third_person := camera_mode == CameraMode.THIRD_PERSON
+	_third_person_blend = lerpf(_third_person_blend, 1.0 if third_person else 0.0, k)
+	var eye_pos := smooth_pos + Vector3.UP * _eye_h_smooth
+	var look_height := 1.12 if is_seated else (0.98 if is_crouching else 1.38)
+	var chase_focus := smooth_pos + Vector3.UP * look_height
+	var chase_distance := third_distance
+	var first_fov := 72.0
+	var chase_fov := 54.0
+	var roll := 0.0
 
-	# Motorbike smooth auto-centering camera (never fights the mouse!)
 	if is_riding_bike and is_instance_valid(active_bike):
 		_bike_mouse_idle_timer += delta
 		if absf(bike_speed) > 0.65 and _bike_mouse_idle_timer > 0.30:
-			var recenter_rate := 5.2 if camera_mode == CameraMode.FIRST_PERSON else 3.4
+			var recenter_rate := 3.4 if third_person else 5.2
 			_bike_look_offset_yaw = lerp_angle(
 				_bike_look_offset_yaw,
 				0.0,
 				1.0 - exp(-recenter_rate * delta),
 			)
 		var spd_ratio := clampf(absf(bike_speed) / BIKE_MAX_SPEED, 0.0, 1.0)
-		if camera_mode == CameraMode.FIRST_PERSON:
-			yaw = wrapf(interp_bike_yaw + _bike_look_offset_yaw, -PI, PI)
-			var bike_back := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, interp_bike_yaw)
-			var rider_eye := smooth_pos + Vector3(0.0, 1.44, 0.0) + bike_back * 0.16
-			cam_pivot.global_position = rider_eye
-			_cam_roll_smooth = lerpf(
-				_cam_roll_smooth,
-				_bike_lean_roll * 0.28,
-				1.0 - exp(-10.0 * delta),
-			)
-			cam_pivot.rotation = Vector3(pitch, yaw, _cam_roll_smooth)
-			spring_arm.collision_mask = 0
-			spring_arm.spring_length = 0.0
-			camera.fov = lerpf(camera.fov, lerpf(72.0, 80.0, spd_ratio), 1.0 - exp(-8.0 * delta))
-			return
-		elif camera_mode == CameraMode.THIRD_PERSON:
-			_bike_chase_yaw = lerp_angle(_bike_chase_yaw, interp_bike_yaw, 1.0 - exp(-7.2 * delta))
-			yaw = wrapf(_bike_chase_yaw + _bike_look_offset_yaw, -PI, PI)
-			var chase_pivot := smooth_pos + Vector3(0.0, 1.52, 0.0)
-			cam_pivot.global_position = cam_pivot.global_position.lerp(
-				chase_pivot,
-				1.0 - exp(-22.0 * delta),
-			)
-			_cam_roll_smooth = lerpf(
-				_cam_roll_smooth,
-				_bike_lean_roll * 0.14,
-				1.0 - exp(-8.0 * delta),
-			)
-			cam_pivot.rotation = Vector3(pitch, yaw, _cam_roll_smooth)
-			spring_arm.collision_mask = 1
-			spring_arm.spring_length = lerpf(
-				spring_arm.spring_length,
-				lerpf(3.9, 4.55, spd_ratio),
-				k,
-			)
-			camera.fov = lerpf(camera.fov, lerpf(56.0, 64.0, spd_ratio), k)
-			return
+		_bike_chase_yaw = lerp_angle(_bike_chase_yaw, interp_bike_yaw, 1.0 - exp(-7.2 * delta))
+		yaw = wrapf(lerp_angle(interp_bike_yaw, _bike_chase_yaw, _third_person_blend) + _bike_look_offset_yaw, -PI, PI)
+		eye_pos = smooth_pos + Vector3(0.0, 1.44, 0.16).rotated(Vector3.UP, interp_bike_yaw)
+		chase_focus = smooth_pos + Vector3.UP * 1.52
+		chase_distance = lerpf(3.9, 4.55, spd_ratio)
+		first_fov = lerpf(72.0, 80.0, spd_ratio)
+		chase_fov = lerpf(56.0, 64.0, spd_ratio)
+		roll = _bike_lean_roll * lerpf(0.28, 0.14, _third_person_blend)
+	elif not greenbound_fp_mode or (is_seated and seated_is_pc_desk) or hands_raised:
+		var head_pos := rig.get_bone_world_pos("Head")
+		if head_pos != Vector3.ZERO:
+			var fwd := model_root.global_basis.z.normalized()
+			eye_pos = head_pos + Vector3.UP * 0.145 + fwd * (0.075 if hide_head_in_fp else 0.195)
 
-	_cam_roll_smooth = lerpf(_cam_roll_smooth, 0.0, 1.0 - exp(-12.0 * delta))
+	_cam_roll_smooth = lerpf(_cam_roll_smooth, roll, k)
+	cam_pivot.rotation = Vector3(pitch, yaw, _cam_roll_smooth)
+	var view_basis := cam_pivot.global_basis
 
-	match camera_mode:
-		CameraMode.THIRD_PERSON:
-			var piv_h := 1.12 if is_seated else (0.98 if is_crouching else 1.38)
-			var target_pivot := smooth_pos + Vector3(0.0, piv_h, 0.0)
-			cam_pivot.global_position = cam_pivot.global_position.lerp(
-				target_pivot,
-				1.0 - exp(-24.0 * delta),
-			)
-			cam_pivot.rotation = Vector3(pitch, yaw, _cam_roll_smooth)
-			spring_arm.collision_mask = 1
-			spring_arm.spring_length = lerpf(spring_arm.spring_length, third_distance, k)
-			camera.fov = lerpf(camera.fov, 52.0, k)
+	if camera_mode == CameraMode.HAND_CLOSEUP:
+		var left := rig.get_bone_world_pos("LeftHandMiddle1")
+		var right := rig.get_bone_world_pos("RightHandMiddle1")
+		var focus := smooth_pos + Vector3.UP * 1.15
+		if closeup_target_hand == 1 and left != Vector3.ZERO:
+			focus = left
+		elif closeup_target_hand == 2 and right != Vector3.ZERO:
+			focus = right
+		elif left != Vector3.ZERO and right != Vector3.ZERO:
+			focus = left.lerp(right, 0.5)
+		cam_pivot.global_position = cam_pivot.global_position.lerp(focus + view_basis.x * 0.075 + view_basis.z * closeup_distance, k)
+		camera.fov = lerpf(camera.fov, 46.0, k)
+		_camera_arm_distance = 0.0
+		_camera_body_limited = false
+		return
 
-		CameraMode.FIRST_PERSON:
-			# Direct interpolated XZ + smooth Y = 100% butter-smooth 99+ FPS with zero micro-stutter!
-			var eye_pos := smooth_pos + Vector3(0.0, _eye_h_smooth, 0.0)
-			if not greenbound_fp_mode or (is_seated and seated_is_pc_desk) or hands_raised:
-				var head_pos := rig.get_bone_world_pos("Head")
-				if head_pos != Vector3.ZERO:
-					var fwd := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, model_root.rotation.y)
-					eye_pos = head_pos + Vector3(0.0, 0.145, 0.0) + fwd * (
-						0.075 if hide_head_in_fp else 0.195
-					)
-					cam_pivot.global_position = cam_pivot.global_position.lerp(
-						eye_pos,
-						1.0 - exp(-26.0 * delta),
-					)
-				else:
-					cam_pivot.global_position = eye_pos
-			else:
-				cam_pivot.global_position = eye_pos
-			cam_pivot.rotation = Vector3(pitch, yaw, _cam_roll_smooth)
-			spring_arm.collision_mask = 0
-			spring_arm.spring_length = 0.0
-			camera.fov = lerpf(camera.fov, 72.0, k)
-
-		CameraMode.HAND_CLOSEUP:
-			var lpos := rig.get_bone_world_pos("LeftHandMiddle1")
-			var rpos := rig.get_bone_world_pos("RightHandMiddle1")
-			var focus: Vector3
-			if closeup_target_hand == 1 and lpos != Vector3.ZERO:
-				focus = lpos
-			elif closeup_target_hand == 2 and rpos != Vector3.ZERO:
-				focus = rpos
-			elif lpos != Vector3.ZERO and rpos != Vector3.ZERO:
-				focus = (lpos + rpos) * 0.5
-			else:
-				focus = smooth_pos + Vector3(0.0, 1.15, 0.0)
-			var cam_right := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, yaw)
-			focus += cam_right * 0.075
-			cam_pivot.global_position = cam_pivot.global_position.lerp(focus, k)
-			cam_pivot.rotation = Vector3(pitch, yaw, 0.0)
-			spring_arm.collision_mask = 0
-			spring_arm.spring_length = lerpf(spring_arm.spring_length, closeup_distance, k)
-			camera.fov = lerpf(camera.fov, 46.0, k)
+	# Cast the shoulder camera from the character every render frame. A spring arm
+	# updates its child at the physics rate, which made mouse orbit visibly step.
+	var focus := eye_pos.lerp(chase_focus, _third_person_blend)
+	var offset := (view_basis.z * chase_distance + view_basis.x * 0.34) * _third_person_blend
+	var distance := offset.length()
+	var clearance := distance
+	if distance > 0.001:
+		_camera_probe.transform = Transform3D(Basis.IDENTITY, focus)
+		_camera_probe.motion = offset
+		var hit := get_world_3d().direct_space_state.cast_motion(_camera_probe)
+		if not hit.is_empty() and hit[0] < 1.0:
+			clearance = maxf(0.0, distance * hit[0] - 0.035)
+	_camera_arm_distance = clearance if snap else minf(clearance, lerpf(_camera_arm_distance, clearance, k))
+	cam_pivot.global_position = focus + offset.normalized() * _camera_arm_distance
+	camera.fov = lerpf(first_fov, chase_fov, _third_person_blend)
+	# Hide the body with hysteresis if a wall brings the lens inside its shoulders.
+	_camera_body_limited = third_person and _camera_arm_distance < (0.66 if _camera_body_limited else 0.46)
 
 
 # ==============================================================================
@@ -949,16 +925,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			if placement_mode and event.pressed:
 				if arena and arena.has_method("confirm_furniture_place"):
 					var placed_ok: bool = bool(
-						arena.confirm_furniture_place(pending_furniture_id, pending_furniture_rot)
+						arena.confirm_furniture_place(pending_furniture_id, pending_furniture_rot, placing_carried_parcel)
 					)
 					if placed_ok:
+						if placing_carried_parcel:
+							release_carried_item("parcel")
 						placement_mode = false
 						pending_furniture_id = ""
+						placing_carried_parcel = false
 						state_changed.emit()
 				return
 			if (
-				event.pressed and held_prop_id == "phone"
-				and camera_mode == CameraMode.FIRST_PERSON and not is_riding_bike
+				event.pressed and held_prop_id == "phone" and not is_riding_bike
 			):
 				set_phone_app_open(true)
 				return
@@ -995,29 +973,30 @@ func _unhandled_input(event: InputEvent) -> void:
 				closeup_distance = minf(1.6, closeup_distance + 0.06)
 
 	elif event is InputEventMouseMotion and (mouse_locked or orbiting):
+		var motion: Vector2 = event.screen_relative
 		if is_riding_bike:
 			_bike_mouse_idle_timer = 0.0
 			if camera_mode == CameraMode.FIRST_PERSON:
 				_bike_look_offset_yaw = clampf(
-					_bike_look_offset_yaw - event.relative.x * mouse_sensitivity,
+					_bike_look_offset_yaw - motion.x * mouse_sensitivity,
 					-1.25,
 					1.25,
 				)
-				pitch = clampf(pitch - event.relative.y * mouse_sensitivity, -0.65, 0.52)
+				pitch = clampf(pitch - motion.y * mouse_sensitivity, -0.65, 0.52)
 			else:
 				_bike_look_offset_yaw = wrapf(
-					_bike_look_offset_yaw - event.relative.x * mouse_sensitivity,
+					_bike_look_offset_yaw - motion.x * mouse_sensitivity,
 					-PI,
 					PI,
 				)
-				pitch = clampf(pitch - event.relative.y * mouse_sensitivity, -0.75, 0.42)
+				pitch = clampf(pitch - motion.y * mouse_sensitivity, -0.75, 0.42)
 		else:
-			yaw = wrapf(yaw - event.relative.x * mouse_sensitivity, -PI, PI)
-			var min_p := -1.35 if camera_mode == CameraMode.FIRST_PERSON else -1.15
-			var max_p := 1.25 if camera_mode == CameraMode.FIRST_PERSON else 0.72
-			pitch = clampf(pitch - event.relative.y * mouse_sensitivity, min_p, max_p)
+			yaw = wrapf(yaw - motion.x * mouse_sensitivity, -PI, PI)
+			var min_p := -1.35 if camera_mode == CameraMode.FIRST_PERSON else -1.22
+			var max_p := 1.25 if camera_mode == CameraMode.FIRST_PERSON else 1.06
+			pitch = clampf(pitch - motion.y * mouse_sensitivity, min_p, max_p)
 			if fp_viewmodel and camera_mode == CameraMode.FIRST_PERSON:
-				fp_viewmodel.add_mouse_sway(event.relative)
+				fp_viewmodel.add_mouse_sway(motion)
 
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var kc: Key = event.physical_keycode
@@ -1033,8 +1012,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 		# Physical 3-slot Hotbar: [1] Tay không, [2] Điện thoại, [3] Đang cầm
 		if (
-			camera_mode == CameraMode.FIRST_PERSON and greenbound_fp_mode
-			and not hands_raised and not is_seated and not is_riding_bike
+			not hands_raised and not is_seated and not is_riding_bike
 		):
 			if kc == KEY_1:
 				select_hotbar(0)
@@ -1049,9 +1027,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		match kc:
 			KEY_V:
 				toggle_fp_tp()
-			KEY_G, KEY_Q:
-				if not is_riding_bike and not is_seated:
-					if active_hotbar_idx == 2 and carried_item_id != "":
+			KEY_G:
+				if not is_riding_bike and not is_seated and not placement_mode:
+					if carried_item_id != "":
 						throw_carried_item()
 					elif active_hotbar_idx == 1:
 						toast_requested.emit(
@@ -1092,28 +1070,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				if placement_mode:
 					cancel_furniture_placement()
-				elif (
-					arena and arena.has_method("is_near_room101")
-					and arena.is_near_room101(global_position)
-				):
-					start_furniture_placement("FurnSofa")
+				elif arena and arena.has_method("start_parcel_placement"):
+					arena.start_parcel_placement(self)
 				else:
 					set_debug_bones(not rig.debug_bones_visible)
-			KEY_X:
-				if (
-					placement_mode and arena
-					and arena.has_method("remove_aimed_furniture") and camera
-				):
-					arena.remove_aimed_furniture(
-						camera.global_position,
-						-camera.global_transform.basis.z,
-					)
 			KEY_E:
 				if is_riding_bike:
 					exit_motorbike()
 				elif is_seated:
 					stand_up_from_desk()
-				else:
+				elif not placement_mode:
 					_handle_interact()
 			KEY_R:
 				if placement_mode:
@@ -1125,7 +1091,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				):
 					fp_viewmodel.refill_water()
 					toast_requested.emit("💧 Đã đổ đầy xô nước (6.0 L)", Color("#38bdf8"))
-				else:
+				elif not arena or not arena.has_method("start_parcel_placement"):
 					reset_all()
 			KEY_1:
 				set_hand_pose(StudioAnimRig.HandPose.RELAXED)
@@ -1163,9 +1129,6 @@ func _trigger_tp_item_action() -> void:
 		"mug":
 			rig.play_oneshot_clip("Consume", 0.12, 1.0)
 			_oneshot_timer = 1.2
-		"broom":
-			rig.play_oneshot_clip("TreeChopping_Loop", 0.12, 1.0)
-			_oneshot_timer = 0.9
 
 
 func _keycode_to_finger_slot(kc: Key) -> int:
@@ -1237,15 +1200,19 @@ func pickup_world_item(item_id: String, label: String = "", meta: Dictionary = {
 	active_hotbar_idx = 2
 	_set_held_prop_internal(carried_item_id)
 	_play_sfx("ui_click", -5.0, 1.12)
-	toast_requested.emit("✋ Đã cầm: %s  |  [G] / [Q] Ném" % carried_item_label, Color("#38bdf8"))
+	toast_requested.emit("✋ Đã cầm: %s  |  [G] Ném" % carried_item_label, Color("#38bdf8"))
 	state_changed.emit()
 	return true
 
 
 func throw_carried_item(throw_strength: float = 7.2) -> void:
 	# Phone is permanently owned and can NEVER be dropped or thrown!
-	if active_hotbar_idx != 2 or carried_item_id == "" or carried_item_id == "phone":
+	if carried_item_id == "" or carried_item_id == "phone":
 		return
+	if carried_item_id == "parcel" and arena and camera and arena.has_method("open_held_parcel_at_floor"):
+		var aim := -camera.global_transform.basis.z.normalized()
+		if arena.open_held_parcel_at_floor(self, aim):
+			return
 	_drop_carried_item_internal(throw_strength)
 	if rig:
 		rig.play_oneshot_clip("OverhandThrow", 0.08, 1.25)
@@ -1253,6 +1220,17 @@ func throw_carried_item(throw_strength: float = 7.2) -> void:
 	_play_sfx("jump", -4.5, 1.18)
 	state_changed.emit()
 
+func release_carried_item(expected_id: String) -> bool:
+	if expected_id.is_empty() or carried_item_id != expected_id:
+		return false
+	carried_item_id = ""
+	carried_item_label = ""
+	carried_item_meta = { }
+	if active_hotbar_idx == 2:
+		active_hotbar_idx = 0
+		_set_held_prop_internal("")
+	state_changed.emit()
+	return true
 
 func _drop_carried_item_internal(throw_strength: float) -> void:
 	var item_id := carried_item_id
@@ -1262,9 +1240,7 @@ func _drop_carried_item_internal(throw_strength: float) -> void:
 	if not meta.has("label") and carried_item_label != "":
 		meta["label"] = carried_item_label
 
-	var aim_origin := camera.global_position if (camera and is_instance_valid(camera)) else (
-		global_position + Vector3(0.0, 1.52, 0.0)
-	)
+	var aim_origin := global_position + Vector3.UP * (1.05 if is_crouching else 1.45)
 	var aim_fwd := -camera.global_transform.basis.z.normalized() if (
 		camera and is_instance_valid(camera)
 	) else Vector3(0.0, 0.0, -1.0).rotated(Vector3.UP, yaw)
@@ -1288,11 +1264,7 @@ func _drop_carried_item_internal(throw_strength: float) -> void:
 		velocity.z,
 	) * 0.35
 
-	carried_item_id = ""
-	carried_item_label = ""
-	carried_item_meta = { }
-	active_hotbar_idx = 0
-	_set_held_prop_internal("")
+	release_carried_item(item_id)
 
 	if arena and arena.has_method("spawn_thrown_item"):
 		arena.spawn_thrown_item(item_id, spawn_pos, throw_vel, meta)
@@ -1302,22 +1274,20 @@ func _consume_carried_food_bag() -> void:
 	var food_name := String(carried_item_meta.get("label", carried_item_label))
 	if food_name == "":
 		food_name = "Túi đồ ăn GrabBite"
-	carried_item_id = ""
-	carried_item_label = ""
-	carried_item_meta = { }
-	active_hotbar_idx = 0
-	_set_held_prop_internal("")
+	var effects: Vector3 = carried_item_meta.get("food_effects", Vector3(45.0, 30.0, 12.0))
+	if not release_carried_item("food_bag"):
+		return
 	_play_sfx("eat_crunch", -3.5, 1.0)
 	if rig:
 		rig.play_oneshot_clip("Consume", 0.10, 1.1)
 		_oneshot_timer = 0.8
 	modify_stats(
-		45.0,
-		30.0,
+		effects.x,
+		effects.y,
 		10.0,
-		12.0,
+		effects.z,
 		0,
-		"🍔 Đã ăn %s! (+45 Đói, +30 Khát, +12 Cảm xúc)" % food_name,
+		"🍔 GRABBITE · %s · No +%d, Khát +%d, Vui +%d" % [food_name, int(effects.x), int(effects.y), int(effects.z)],
 	)
 	state_changed.emit()
 
@@ -1582,7 +1552,7 @@ func set_dev_panel_open(open: bool) -> void:
 	state_changed.emit()
 
 
-func start_furniture_placement(furn_id: String = "FurnSofa") -> void:
+func start_furniture_placement(furn_id: String, from_parcel: bool = false) -> void:
 	if is_seated:
 		stand_up_from_desk()
 	if is_riding_bike:
@@ -1593,12 +1563,15 @@ func start_furniture_placement(furn_id: String = "FurnSofa") -> void:
 		set_phone_app_open(false)
 	if menu_open:
 		set_menu_open(false)
+	if not mouse_locked:
+		set_mouse_locked(true)
 	placement_mode = true
+	placing_carried_parcel = from_parcel
 	pending_furniture_id = furn_id
 	pending_furniture_rot = 0.0
 	_play_sfx("ui_open", -5.0)
 	toast_requested.emit(
-		"🛋️ Đặt đồ Phòng 101: [Chuột trái] Đặt | [R] Xoay | [X] Xoá | [B] Thoát",
+		"🛋️ PHÒNG 101 · Nhìn xuống sàn. [Chuột trái] Kê  |  [R] Xoay  |  [Esc] Hủy",
 		Color("#38bdf8"),
 	)
 	state_changed.emit()
@@ -1608,6 +1581,7 @@ func cancel_furniture_placement() -> void:
 	if not placement_mode:
 		return
 	placement_mode = false
+	placing_carried_parcel = false
 	pending_furniture_id = ""
 	if arena and arena.has_method("clear_furniture_preview"):
 		arena.clear_furniture_preview()
@@ -1846,7 +1820,6 @@ func cycle_camera_mode() -> void:
 func set_camera_mode(mode: CameraMode) -> void:
 	camera_mode = mode
 	if mode == CameraMode.FIRST_PERSON:
-		pitch = clampf(pitch, -0.85, 0.55)
 		if is_seated and seated_is_pc_desk:
 			pitch = -0.32
 	elif mode == CameraMode.THIRD_PERSON and is_riding_bike:
@@ -1955,10 +1928,11 @@ func reset_all() -> void:
 		rig.live_typing_enabled = false
 		rig.finger_override_active = false
 	rig.wrist_twist_offset = 0.0
-	carried_item_id = ""
-	carried_item_label = ""
-	carried_item_meta = { }
-	select_hotbar(0)
+	if arena and arena.has_method("start_parcel_placement") and not carried_item_id.is_empty():
+		select_hotbar(2)
+	else:
+		release_carried_item(carried_item_id)
+		select_hotbar(0)
 	if rig:
 		rig.hand_pose = StudioAnimRig.HandPose.RELAXED
 	global_position = initial_spawn_pos
@@ -1991,6 +1965,8 @@ func release_mouse() -> void:
 func _handle_interact() -> void:
 	if not arena or menu_open or dialogue_open or is_using_toilet:
 		return
+	if carried_item_id == "parcel" and arena.has_method("start_parcel_placement") and arena.start_parcel_placement(self):
+		return
 	var target: String = arena.get_nearest_target_id()
 	if target == "":
 		return
@@ -2003,9 +1979,6 @@ func _handle_interact() -> void:
 			return
 	if target == "sit_desk":
 		sit_at_desk()
-	elif target == "enter_apartment":
-		release_mouse()
-		get_tree().change_scene_to_file("res://game/apartment.tscn")
 	elif target.begins_with("prop:"):
 		var pid := target.substr(5)
 		if held_prop_id == pid and pid != "phone":
@@ -2019,6 +1992,11 @@ func _handle_interact() -> void:
 
 func _clear_tp_prop_meshes() -> void:
 	scanner_beam_node = null
+	_broom_mesh = null
+	_broom_phase = 0.0
+	_broom_blend = 0.0
+	if is_instance_valid(_broom_ik):
+		_broom_ik.active = false
 	for n in active_prop_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -2027,6 +2005,14 @@ func _clear_tp_prop_meshes() -> void:
 
 func _spawn_tp_prop_meshes(prop_id: String) -> void:
 	if prop_id == "":
+		return
+	if prop_id == "broom" and rig.preview_anim_id in ["", "AN_JOB_SWEEP"]:
+		_broom_mesh = RigTestArena.create_prop_mesh("broom")
+		_broom_mesh.name = "HeldBroom"
+		_broom_mesh.top_level = true
+		add_child(_broom_mesh)
+		active_prop_nodes.append(_broom_mesh)
+		_update_broom_pose(0.0, model_root.visible)
 		return
 	var use_left := (hold_hand_pref == 1)
 	var socket := left_prop_socket if use_left else right_prop_socket
@@ -2039,6 +2025,8 @@ func _spawn_tp_prop_meshes(prop_id: String) -> void:
 		prop_node = GreenboundViewmodel.create_parcel_mesh()
 	elif prop_id == "food_bag":
 		prop_node = GreenboundViewmodel.create_food_bag_mesh()
+	elif prop_id == "trash":
+		prop_node = GreenboundViewmodel.create_trash_mesh()
 	else:
 		prop_node = RigTestArena.create_prop_mesh(prop_id)
 
@@ -2062,7 +2050,7 @@ func _spawn_tp_prop_meshes(prop_id: String) -> void:
 		"bucket":
 			prop_node.position = Vector3(0.11 * s, 0.02, 0.04)
 			prop_node.rotation_degrees = Vector3(0.0, 0.0, 90.0 * s)
-		"food_bag":
+		"food_bag", "trash":
 			prop_node.position = Vector3(0.08 * s, -0.04, 0.04)
 			prop_node.rotation_degrees = Vector3(0.0, 0.0, 90.0 * s)
 		"pen", "screwdriver":
@@ -2091,6 +2079,62 @@ func _spawn_tp_prop_meshes(prop_id: String) -> void:
 	active_prop_nodes.append(prop_node)
 
 
+func _update_broom_pose(delta: float, show_body: bool) -> void:
+	if not is_instance_valid(_broom_mesh):
+		return
+	var available := not is_seated and not is_riding_bike and not is_using_toilet and not hands_raised
+	_broom_mesh.visible = available and (show_body or camera_mode == CameraMode.FIRST_PERSON)
+	if is_instance_valid(_broom_ik):
+		_broom_ik.active = available and show_body
+	if not available:
+		return
+
+	var action_held := fp_viewmodel.action_hold or rig.preview_anim_id == "AN_JOB_SWEEP"
+	var sweeping := (action_held and is_on_floor() and not menu_open
+		and not phone_app_open and not dialogue_open and not dev_panel_open)
+	_broom_blend = move_toward(_broom_blend, 1.0 if sweeping else 0.0, delta * 6.0)
+	if sweeping:
+		var prev_phase := _broom_phase
+		_broom_phase = fposmod(_broom_phase + delta / 0.82, 1.0)
+		if prev_phase < 0.16 and _broom_phase >= 0.16:
+			_play_sfx("broom_sweep", -6.0, randf_range(0.94, 1.06))
+	elif _broom_blend <= 0.0:
+		_broom_phase = 0.0
+
+	# One inward stroke along the floor, then lift on the return.
+	var inward := smoothstep(0.04, 0.65, _broom_phase)
+	var returning := smoothstep(0.65, 1.0, _broom_phase)
+	var stroke := (inward - returning) * _broom_blend
+	var lift := sin(returning * PI) * 0.075 * _broom_blend
+	var dominant_side := 1.0 if hold_hand_pref == 1 else -1.0
+	var low := model_root.to_global(Vector3(
+		dominant_side * (0.39 - stroke * 0.64), 0.08, 0.42 + _broom_blend * 0.20 - stroke * 0.15,
+	))
+	if is_on_floor() and _broom_blend > 0.0:
+		var floor_probe := PhysicsRayQueryParameters3D.create(
+			low + Vector3.UP * 0.30, low + Vector3.DOWN * 0.30, 1, [get_rid()],
+		)
+		var contact := get_world_3d().direct_space_state.intersect_ray(floor_probe)
+		if not contact.is_empty():
+			low.y = (contact.position as Vector3).y + 0.081
+	low.y += lift + (1.0 - _broom_blend) * 0.11
+
+	var upper := model_root.to_global(Vector3(
+		dominant_side * (0.11 + stroke * 0.13), 1.03 if is_crouching else 1.36, 0.27,
+	))
+	var up := low.direction_to(upper)
+	var fwd := model_root.global_basis.z.normalized()
+	var right := up.cross(fwd).normalized()
+	_broom_mesh.global_transform = Transform3D(Basis(right, up, right.cross(up)), low + up * 0.64)
+	for i in 2:
+		var wrist_side := -1.0 if i == 0 else 1.0
+		var grip := _broom_grips[i]
+		var grip_height := (1.14 if wrist_side == dominant_side else 0.88) * (0.80 if is_crouching else 1.0)
+		grip.global_position = low + up * grip_height + right * wrist_side * 0.028 - fwd * 0.034
+		var elbow := grip.get_child(0) as Marker3D
+		elbow.global_position = model_root.to_global(Vector3(wrist_side * 0.50, 0.96 if is_crouching else 1.12, 0.02))
+
+
 func _create_simple_bucket() -> Node3D:
 	var root := Node3D.new()
 	var m := MeshInstance3D.new()
@@ -2117,66 +2161,57 @@ func _notification(what: int) -> void:
 # ==============================================================================
 # Clean Non-Hitching Step-Up (runs move_and_slide first; steps ONLY when blocked!)
 # ==============================================================================
-func _move_with_step_up(delta: float, was_grounded: bool, max_step_h: float) -> void:
-	var pre_xf := global_transform
-	var pre_vel := velocity
+func _move_with_step_up(delta: float, was_grounded: bool, max_step_h: float) -> Vector3:
+	var start := global_position
+	var requested := velocity
+	var horizontal := Vector3(requested.x, 0.0, requested.z) * delta
+	var stepped := was_grounded and requested.y <= 0.0 and _try_step_up(horizontal, max_step_h)
+	if stepped:
+		# Ground the body after the step so it can immediately step again or jump.
+		velocity = Vector3(0.0, -0.5, 0.0)
 	move_and_slide()
+	if stepped:
+		velocity.x = requested.x
+		velocity.z = requested.z
+	return (global_position - start) / delta
 
-	if not was_grounded or not is_on_floor() or get_slide_collision_count() == 0:
-		return
 
-	var h_vel := Vector3(pre_vel.x, 0.0, pre_vel.z)
-	var h_spd := h_vel.length()
-	if h_spd < 0.12:
-		return
+func _try_step_up(motion: Vector3, max_step_h: float) -> bool:
+	if motion.length_squared() < 0.000004:
+		return false
+	var origin := global_transform
+	var obstacle := KinematicCollision3D.new()
+	if not test_move(origin, motion, obstacle):
+		return false
+	var normal := obstacle.get_normal()
+	var min_floor_y := cos(floor_max_angle)
+	if normal.y >= min_floor_y or normal.dot(motion.normalized()) > -0.08:
+		return false
 
-	var desired_dir := h_vel / h_spd
-	var desired_step_len := h_spd * delta
-	var moved_xz := Vector2(
-		global_position.x - pre_xf.origin.x,
-		global_position.z - pre_xf.origin.z,
-	)
-	var cur_h_spd := Vector2(velocity.x, velocity.z).length()
-
-	# Only step up if horizontal movement was actually impeded by a steep step/curb!
-	if moved_xz.length() >= desired_step_len * 0.76 and cur_h_spd >= h_spd * 0.72:
-		return
-
-	var hit_blocking_step := false
-	for i in get_slide_collision_count():
-		var col := get_slide_collision(i)
-		var n := col.get_normal()
-		if absf(n.y) < 0.35:
-			var n_xz := Vector2(n.x, n.z)
-			if n_xz.length_squared() > 0.01 and n_xz.normalized().dot(
-					Vector2(desired_dir.x, desired_dir.z)
-				) < -0.25:
-				hit_blocking_step = true
-				break
-	if not hit_blocking_step:
-		return
-
-	# Single clean step-up probe (0.22m default) + smooth Y camera offset absorption
-	if test_move(pre_xf, Vector3(0.0, max_step_h, 0.0)):
-		return
-	var up_xf := pre_xf.translated(Vector3(0.0, max_step_h, 0.0))
-	var step_fwd := desired_dir * maxf(desired_step_len, 0.055)
-	if test_move(up_xf, step_fwd):
-		return
-	var fwd_xf := up_xf.translated(step_fwd)
-	var down_col := KinematicCollision3D.new()
-	if test_move(fwd_xf, Vector3(0.0, -max_step_h - 0.05, 0.0), down_col):
-		if down_col.get_normal().y >= 0.72:
-			var landed := fwd_xf.origin + down_col.get_travel()
-			var step_dy := landed.y - pre_xf.origin.y
-			if step_dy > 0.014 and step_dy <= max_step_h + 0.02:
-				var new_moved := Vector2(landed.x - pre_xf.origin.x, landed.z - pre_xf.origin.z).length()
-				if new_moved > moved_xz.length() + 0.005:
-					global_position = landed
-					velocity = Vector3(pre_vel.x, 0.0, pre_vel.z)
-					# Smoothly absorb the step-up delta so 14cm curbs never visually snap!
-					_prev_phys_pos.y += step_dy
-					_cam_y_offset = clampf(_cam_y_offset - step_dy, -0.30, 0.0)
+	var lift := Vector3.UP * (max_step_h + 0.025)
+	if test_move(origin, lift):
+		return false
+	var raised := origin.translated(lift)
+	# Sample slightly past the edge along its normal so a diagonal approach still
+	# puts the round foot of the capsule over the curb's flat surface.
+	var inward := -Vector3(normal.x, 0.0, normal.z).normalized()
+	var advance := motion + inward * 0.055
+	if test_move(raised, advance):
+		return false
+	var forward := raised.translated(advance)
+	var landing := KinematicCollision3D.new()
+	if not test_move(forward, Vector3.DOWN * (lift.y + 0.03), landing):
+		return false
+	if landing.get_normal().y < min_floor_y:
+		return false
+	var landed := forward.origin + landing.get_travel()
+	var height := landed.y - origin.origin.y
+	if height < 0.015 or height > max_step_h + 0.005:
+		return false
+	global_position = landed
+	_prev_phys_pos.y = landed.y
+	_cam_y_offset = maxf(-CURB_STEP_HEIGHT, _cam_y_offset - height)
+	return true
 
 
 # ==============================================================================
@@ -2231,10 +2266,7 @@ func _update_motorbike(delta: float, steer: Vector2) -> void:
 	else:
 		velocity.y = maxf(velocity.y - GRAVITY * delta, -22.0)
 
-	# Move via CharacterBody3D move_and_slide + clean 18cm curb step-up so curbs & walls never snag!
-	_move_with_step_up(delta, was_grounded, 0.18)
-
-	var real_v := get_real_velocity()
+	var real_v := _move_with_step_up(delta, was_grounded, 0.18)
 	if not real_v.is_finite():
 		real_v = Vector3.ZERO
 	var real_xz := Vector3(real_v.x, 0.0, real_v.z)

@@ -59,6 +59,7 @@ var _cash_flash_timer: float = 0.0
 # 3. Toast Notification Banner (Top-Center)
 var toast_panel: PanelContainer
 var toast_stripe: ColorRect
+var lbl_toast_stamp: Label
 var lbl_toast: Label
 var _toast_timer: float = 0.0
 var _toast_duration: float = 3.2
@@ -73,7 +74,8 @@ var placement_banner: PanelContainer
 var lbl_placement_hint: Label
 var hotbar_panel: PanelContainer
 var hotbar_buttons: Array[Button] = []
-var hotbar_accent_bars: Array[ColorRect] = []
+var hotbar_item_icon: CarryIcon
+var lbl_carried_item: Label
 var lbl_item_hint: Label
 var _last_carried_signature: String = ""
 
@@ -91,6 +93,7 @@ var phone_sms_badge: PanelContainer
 var lbl_phone_sms_badge: Label
 var _active_phone_screen: String = "home"
 var _local_phone_open: bool = false
+var _phone_art_atlases: Dictionary = {}
 
 # Android App 1: TradeX (Live-ticking stocks)
 var _stocks: Array[Dictionary] = []
@@ -153,6 +156,7 @@ var menu_tab_underlines: Array[ColorRect] = []
 var menu_tab_pages: Array[Control] = []
 var lbl_menu_clock_cash: Label
 var full_map_ctrl: FullMapCanvas
+var atlas_map_view: TextureRect
 var lbl_map_hover_info: Label
 var fast_pin_box: VBoxContainer
 var fast_pin_buttons: Dictionary = {}
@@ -230,6 +234,7 @@ const CARRIED_ITEM_LABELS: Dictionary = {
 	"parcel": "Kiện hàng",
 	"food_bag": "Túi đồ ăn",
 	"box": "Thùng hàng",
+	"trash": "Rác trong phòng",
 }
 
 const DEFAULT_BUILDINGS: Array[Dictionary] = [
@@ -428,14 +433,14 @@ func close_phone() -> void:
 func _process(delta: float) -> void:
 	_pulse_time += delta
 
-	# Live TradeX market tick
-	_stock_tick_acc += delta
-	if _stock_tick_acc >= 1.35:
-		_stock_tick_acc = 0.0
-		_tick_tradex_market()
+	var is_menu: bool = _is_menu_open()
+	if not is_menu:
+		_stock_tick_acc += delta
+		if _stock_tick_acc >= 1.35:
+			_stock_tick_acc -= 1.35
+			_tick_tradex_market()
 
 	# Sync menu / dev drawer / phone / dialogue / placement visibility smoothly
-	var is_menu: bool = _is_menu_open()
 	var is_dev: bool = _is_dev_open()
 	var is_dlg: bool = _dialogue_open and (not is_menu)
 	var is_phone: bool = _is_phone_open() and (not is_menu) and (not is_dlg)
@@ -465,7 +470,7 @@ func _process(delta: float) -> void:
 	if placement_banner != null and placement_banner.visible != is_placing:
 		placement_banner.visible = is_placing
 	if hotbar_panel != null:
-		hotbar_panel.visible = (not is_dlg)
+		hotbar_panel.visible = not is_dlg and not is_phone and not is_dev and not is_placing
 	if prompt_panel != null and is_dlg:
 		prompt_panel.visible = false
 	if crosshair_ctrl != null:
@@ -537,6 +542,12 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not _dialogue_open:
+		if _is_menu_open() and _active_menu_tab != 0:
+			_select_menu_tab(0)
+			get_viewport().set_input_as_handled()
+			return
+		_select_menu_tab(0)
 	# Active NPC Dialogue intercepts [1-4], [Space/Enter], and [ESC] cleanly
 	if _dialogue_open and event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
@@ -545,7 +556,10 @@ func _input(event: InputEvent) -> void:
 		var kc: Key = kev.physical_keycode
 		if kc == KEY_ESCAPE:
 			_play_ui_sfx("ui_click")
-			close_dialogue()
+			if world != null and world.has_method("close_active_dialogue"):
+				world.call("close_active_dialogue")
+			else:
+				close_dialogue()
 			get_viewport().set_input_as_handled()
 			return
 		if kc == KEY_SPACE or kc == KEY_ENTER or kc == KEY_KP_ENTER:
@@ -844,6 +858,17 @@ func _get_world_npcs() -> Array[Dictionary]:
 	return []
 
 
+func _get_district_routes() -> Array[Dictionary]:
+	var routes: Array[Dictionary] = []
+	if world != null and world.has_method("get_district_route_links"):
+		var data: Variant = world.call("get_district_route_links")
+		if data is Array:
+			for entry: Variant in data:
+				if entry is Dictionary:
+					routes.append(entry)
+	return routes
+
+
 func _get_sound_manager() -> Node:
 	if not is_inside_tree():
 		return null
@@ -954,7 +979,10 @@ func _show_toast(msg: String, color: Color = Color("#38bdf8")) -> void:
 	lbl_toast.text = msg
 	if toast_stripe != null:
 		toast_stripe.color = color
-	toast_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.08, 0.12, 0.93), 8, color.lerp(Color.WHITE, 0.15), 1, 12, 8))
+	if lbl_toast_stamp != null:
+		lbl_toast_stamp.text = "MARGIN BAY   /   %s" % _get_formatted_clock()
+		lbl_toast_stamp.add_theme_color_override("font_color", color.lightened(0.30))
+	toast_panel.add_theme_stylebox_override("panel", _flat_style(Color("#162520"), 4, color.darkened(0.15), 1, 12, 7))
 	toast_panel.visible = true
 	toast_panel.modulate.a = 1.0
 	_toast_duration = 3.2
@@ -1116,7 +1144,7 @@ func _build_ui() -> void:
 	_build_top_right_status_header()
 	_build_center_prompts_and_water()
 	_build_placement_banner()
-	_build_bottom_hotbar()
+	_build_carry_dock()
 	_build_npc_dialogue_box()
 	_build_android_smartphone_overlay()
 	_build_dev_anim_drawer()
@@ -1349,7 +1377,7 @@ func _build_top_right_status_header() -> void:
 	hint_pill.add_theme_stylebox_override("panel", _flat_style(Color(0.04, 0.055, 0.082, 0.72), 5, Color(0.22, 0.30, 0.42, 0.40), 1, 9, 3))
 	hint_row.add_child(hint_pill)
 
-	var lbl_strip := _make_label("[M] Bản đồ  ·  [P] Android  ·  [G] Ném đồ  ·  [F/B] Xếp đồ  ·  [V] Góc nhìn", 10, Color("#cbd5e1"), font_semibold)
+	var lbl_strip := _make_label("[Esc] Sổ tay & phím chơi   [M] Bản đồ   [P] Điện thoại", 10, Color("#cbd5e1"), font_semibold)
 	hint_pill.add_child(lbl_strip)
 
 
@@ -1380,11 +1408,17 @@ func _build_toast_banner() -> void:
 	toast_stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(toast_stripe)
 
+	var slip := VBoxContainer.new()
+	slip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.add_theme_constant_override("separation", 1)
+	hb.add_child(slip)
+	lbl_toast_stamp = _make_label("MARGIN BAY", 10, Color("#d6e1b1"), font_black)
+	slip.add_child(lbl_toast_stamp)
 	lbl_toast = _make_label("", 13, Color("#f8fafc"), font_semibold, true)
 	lbl_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_toast.autowrap_mode = TextServer.AUTOWRAP_WORD
-	hb.add_child(lbl_toast)
+	slip.add_child(lbl_toast)
 
 
 func _build_center_prompts_and_water() -> void:
@@ -1449,7 +1483,7 @@ func _build_placement_banner() -> void:
 	gameplay_layer.add_child(placement_banner)
 
 	lbl_placement_hint = _make_label(
-		"SẮP XẾP PHÒNG 101: [Chuột trái] Đặt  |  [R] Xoay 45°  |  [F] Di chuyển đồ  |  [X] Xoá  |  [B / Chuột phải] Thoát",
+		"KÊ ĐỒ  ·  [Chuột trái] Đặt   [R] Xoay 45°   [Esc / Chuột phải] Hủy",
 		11,
 		Color("#ecfeff"),
 		font_bold,
@@ -1462,60 +1496,58 @@ func _build_placement_banner() -> void:
 # ------------------------------------------------------------------------------
 # 4. CLEAN 3-SLOT PHYSICAL ITEM HOTBAR ([1] Tay không, [2] Điện thoại, [3] Đang cầm)
 # ------------------------------------------------------------------------------
-func _build_bottom_hotbar() -> void:
+func _build_carry_dock() -> void:
 	hotbar_panel = PanelContainer.new()
 	hotbar_panel.name = "PhysicalItemHotbar"
-	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	hotbar_panel.offset_left = -268
-	hotbar_panel.offset_right = 268 # 536px wide, centered with huge margin from 156px compact radar
-	hotbar_panel.offset_top = -72
-	hotbar_panel.offset_bottom = -14
-	hotbar_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.04, 0.058, 0.088, 0.88), 10, Color(0.24, 0.35, 0.48, 0.60), 1, 8, 5))
+	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	hotbar_panel.offset_left = -240
+	hotbar_panel.offset_right = -18
+	hotbar_panel.offset_top = -151
+	hotbar_panel.offset_bottom = -18
+	hotbar_panel.add_theme_stylebox_override("panel", _flat_style(Color(0.055, 0.10, 0.09, 0.91), 7, Color("#465744"), 1, 10, 8))
 	gameplay_layer.add_child(hotbar_panel)
 
 	var hvb := VBoxContainer.new()
-	hvb.add_theme_constant_override("separation", 3)
+	hvb.add_theme_constant_override("separation", 5)
 	hotbar_panel.add_child(hvb)
 
 	var hrow := HBoxContainer.new()
 	hrow.add_theme_constant_override("separation", 6)
 	hvb.add_child(hrow)
 
-	var slot_defs: Array[Dictionary] = [
-		{"label": "[1] Tay không", "ratio": 0.85},
-		{"label": "[2] Điện thoại [P]", "ratio": 1.05},
-		{"label": "[3] Đang cầm: Trống", "ratio": 1.45},
-	]
-	for i: int in range(slot_defs.size()):
-		var sd: Dictionary = slot_defs[i]
-		var slot_vb := VBoxContainer.new()
-		slot_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot_vb.size_flags_stretch_ratio = float(sd["ratio"])
-		slot_vb.add_theme_constant_override("separation", 0)
-		hrow.add_child(slot_vb)
-
-		var btn := _make_button(str(sd["label"]), 11, 30)
+	var slot_names: Array[String] = ["Tay không", "Điện thoại", "Vật đang mang"]
+	var slot_icons: Array[String] = ["fist", "phone", "empty"]
+	for i: int in range(slot_names.size()):
+		var btn := _make_button("", 10, 46)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.tooltip_text = "%d · %s" % [i + 1, slot_names[i]]
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
 			_play_ui_sfx("ui_click")
 			if player != null and player.has_method("select_hotbar"):
 				player.call("select_hotbar", idx)
 		)
-		slot_vb.add_child(btn)
+		hrow.add_child(btn)
 		hotbar_buttons.append(btn)
 
-		var bar := ColorRect.new()
-		bar.custom_minimum_size = Vector2(0, 2)
-		bar.color = Color("#38bdf8")
-		bar.visible = false
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot_vb.add_child(bar)
-		hotbar_accent_bars.append(bar)
+		var icon := CarryIcon.new()
+		icon.kind = slot_icons[i]
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		btn.add_child(icon)
+		if i == 2:
+			hotbar_item_icon = icon
 
-	lbl_item_hint = _make_label("WASD: Di chuyển  ·  [E] Nhặt / Tương tác  ·  [P] Mở Android  ·  [G] Ném vật phẩm", 10, Color("#94a3b8"), font_regular)
-	lbl_item_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var key := _make_label(str(i + 1), 10, Color("#c0cab1"), font_bold)
+		key.position = Vector2(5, 1)
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(key)
+
+	lbl_carried_item = _make_label("Tay không", 13, Color("#ecefde"), font_black)
+	lbl_carried_item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hvb.add_child(lbl_carried_item)
+	lbl_item_hint = _make_label("[E] Tương tác   [Esc] Phím chơi", 11, Color("#bec9b2"), font_regular)
+	lbl_item_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	hvb.add_child(lbl_item_hint)
 
 
@@ -1797,7 +1829,10 @@ func _build_android_smartphone_overlay() -> void:
 
 
 func _load_phone_icon_texture(file_name: String) -> Texture2D:
-	var res_path: String = PHONE_ICON_DIR + file_name
+	return _load_ui_texture(PHONE_ICON_DIR + file_name)
+
+
+func _load_ui_texture(res_path: String) -> Texture2D:
 	if ResourceLoader.exists(res_path):
 		var res: Resource = load(res_path)
 		if res is Texture2D:
@@ -1809,6 +1844,32 @@ func _load_phone_icon_texture(file_name: String) -> Texture2D:
 		if img.load(abs_path) == OK and not img.is_empty():
 			return ImageTexture.create_from_image(img)
 	return null
+
+
+func _image_card(texture: Texture2D, minimum: Vector2) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.custom_minimum_size = minimum
+	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.texture = texture
+	return picture
+
+
+func _phone_tile(atlas_name: String, tile: int, columns: int, rows: int, fallback: String) -> Texture2D:
+	if not _phone_art_atlases.has(atlas_name):
+		_phone_art_atlases[atlas_name] = _load_ui_texture("res://game/assets/ui/" + atlas_name + ".webp")
+	var atlas := _phone_art_atlases[atlas_name] as Texture2D
+	if atlas == null:
+		return _load_phone_icon_texture(fallback)
+	var tile_size := Vector2(atlas.get_width() / float(columns), atlas.get_height() / float(rows))
+	var origin := Vector2(tile % columns, floori(float(tile) / columns)) * tile_size
+	var texture := AtlasTexture.new()
+	texture.atlas = atlas
+	texture.region = Rect2(origin + Vector2.ONE, tile_size - Vector2(2, 2))
+	texture.filter_clip = true
+	return texture
 
 
 func _refresh_phone_icons_if_missing() -> void:
@@ -2203,7 +2264,6 @@ func _trade_stock(stock_idx: int, is_buy: bool) -> void:
 		shares += 1
 		st["shares"] = shares
 		st["avg_cost"] = (prev_total_cost + float(price_int)) / float(shares)
-		_play_ui_sfx("cash_register")
 		_apply_cash_and_mood(-price_int, 2.0, "📈 Đã mua 1 %s giá $%d!" % [sym, price_int], Color("#4ade80"))
 	else:
 		if shares <= 0:
@@ -2216,7 +2276,6 @@ func _trade_stock(stock_idx: int, is_buy: bool) -> void:
 			st["avg_cost"] = 0.0
 		var mood_delta: float = 5.0 if profit >= 0.0 else -3.0
 		var p_str: String = ("Lời +$%d!" % int(roundf(profit))) if profit >= 0.0 else ("Lỗ -$%d!" % int(roundf(absf(profit))))
-		_play_ui_sfx("cash_register")
 		_apply_cash_and_mood(price_int, mood_delta, "💵 Đã bán 1 %s thu $%d (%s)" % [sym, price_int, p_str], Color("#4ade80") if profit >= 0.0 else Color("#fb923c"))
 
 	_selected_stock_idx = stock_idx
@@ -2226,13 +2285,11 @@ func _trade_stock(stock_idx: int, is_buy: bool) -> void:
 
 func _apply_cash_and_mood(delta_cash: int, delta_mood: float, toast_msg: String, toast_col: Color) -> void:
 	if player != null and player.has_method("modify_stats"):
-		player.call("modify_stats", 0.0, 0.0, 0.0, delta_mood, delta_cash, toast_msg, toast_col)
+		player.call("modify_stats", 0.0, 0.0, 0.0, delta_mood, delta_cash)
 	elif player != null:
 		player.set("cash", maxi(0, _p_int("cash", 420) + delta_cash))
 		player.set("mood", clampf(_p_float("mood", 78.0) + delta_mood, 0.0, 100.0))
-		_show_toast(toast_msg, toast_col)
-	else:
-		_show_toast(toast_msg, toast_col)
+	_show_toast(toast_msg, toast_col)
 
 
 func _refresh_tradex_ui() -> void:
@@ -2524,7 +2581,7 @@ func _build_android_app_food() -> Control:
 	var banner := PanelContainer.new()
 	banner.add_theme_stylebox_override("panel", _flat_style(Color(0.16, 0.09, 0.05, 0.90), 8, Color("#fb923c"), 1, 9, 6))
 	vb.add_child(banner)
-	var blbl := _make_label("📦 Đơn đồ ăn sẽ giao tới Bưu Cục / Khu Nhận Đồ Ship. Ra nhặt [E] rồi bấm Chuột trái để ăn!", 10, Color("#fed7aa"), font_semibold)
+	var blbl := _make_label("Nhận túi tại Bưu Cục · [E] Nhặt · Chuột trái ăn", 11, Color("#fed7aa"), font_semibold)
 	blbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	banner.add_child(blbl)
 
@@ -2533,48 +2590,13 @@ func _build_android_app_food() -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
 
-	var list_vb := VBoxContainer.new()
-	list_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_vb.add_theme_constant_override("separation", 7)
-	scroll.add_child(list_vb)
-
 	var menu_items: Array[Dictionary] = [
-		{"id": "pho_bo", "name": "Phở Bò Đặc Biệt", "price": 9, "desc": "Nước dùng thơm ngon · +55 Đói, +15 Khát, +14 Vui"},
-		{"id": "banh_mi", "name": "Bánh Mì Trứng", "price": 4, "desc": "Giòn rụm nóng hổi · +32 Đói, +6 Vui"},
-		{"id": "tra_sua", "name": "Trà Sữa Trân Châu", "price": 5, "desc": "Full topping mát lạnh · +42 Khát, +12 Vui"},
-		{"id": "ga_ran", "name": "Combo Gà Rán", "price": 12, "desc": "Gà giòn + nước ngọt · +65 Đói, +15 Khát, +18 Vui"},
+		{"id": "pho_bo", "name": "Phở Bò Đặc Biệt", "price": 9, "desc": "+55 Đói · +15 Khát · +14 Vui"},
+		{"id": "banh_mi", "name": "Bánh Mì Trứng", "price": 4, "desc": "+32 Đói · +6 Vui"},
+		{"id": "tra_sua", "name": "Trà Sữa Trân Châu", "price": 5, "desc": "+42 Khát · +12 Vui"},
+		{"id": "ga_ran", "name": "Combo Gà Rán", "price": 12, "desc": "+65 Đói · +15 Khát · +18 Vui"},
 	]
-	for item: Dictionary in menu_items:
-		var iid: String = str(item["id"])
-		var iname: String = str(item["name"])
-		var iprice: int = int(item["price"])
-		var idesc: String = str(item["desc"])
-
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _flat_style(Color(0.08, 0.105, 0.15, 0.94), 9, Color(0.36, 0.25, 0.20, 0.65), 1, 9, 8))
-		list_vb.add_child(card)
-
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		card.add_child(hb)
-
-		var ivb := VBoxContainer.new()
-		ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ivb.add_theme_constant_override("separation", 2)
-		hb.add_child(ivb)
-
-		ivb.add_child(_make_label(iname, 12, Color("#ffffff"), font_bold))
-		var dl := _make_label(idesc, 10, Color("#cbd5e1"), font_regular)
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		ivb.add_child(dl)
-
-		var obtn := _make_button("Đặt $%d" % iprice, 11, 32)
-		obtn.custom_minimum_size = Vector2(74, 32)
-		_style_button(obtn, true, Color("#f97316"))
-		obtn.pressed.connect(func() -> void:
-			_order_online("food", iid, iprice, iname)
-		)
-		hb.add_child(obtn)
+	scroll.add_child(_build_photo_catalog(menu_items, "food", Color("#f97316")))
 
 	var btn_pin_post := _make_button("📍 Dẫn GPS tới Bưu Cục Nhận Đồ", 11, 32)
 	_style_button(btn_pin_post, false, Color("#38bdf8"))
@@ -2585,6 +2607,45 @@ func _build_android_app_food() -> Control:
 	vb.add_child(btn_pin_post)
 
 	return root
+
+
+func _build_photo_catalog(items: Array[Dictionary], category: String, accent: Color) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	var is_food := category == "food"
+	for i in items.size():
+		var item: Dictionary = items[i]
+		var item_id := str(item["id"])
+		var item_name := str(item["name"])
+		var price := int(item["price"])
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _flat_style(Color("#18261f"), 7, accent.darkened(0.58), 1, 7, 7))
+		grid.add_child(card)
+		var body := VBoxContainer.new()
+		body.add_theme_constant_override("separation", 4)
+		card.add_child(body)
+		var photo := _phone_tile("margin_bay_editorial", i, 2, 3, "icon_food.png") if is_food else _phone_tile("shopzone_catalog", i, 3, 4, "icon_shop.png")
+		var preview := _image_card(photo, Vector2(116, 81 if is_food else 110))
+		if not is_food:
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		body.add_child(preview)
+		var title := _make_label(item_name, 12, Color("#f2f1dc"), font_black)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(title)
+		var description := _make_label(str(item["desc"]), 10, Color("#c5ceba"), font_regular)
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.add_child(description)
+		var order := _make_button(("Đặt $%d" if is_food else "Mua $%d") % price, 11, 30)
+		order.tooltip_text = item_name
+		_style_button(order, true, accent)
+		order.pressed.connect(func() -> void: _order_online(category, item_id, price, item_name))
+		body.add_child(order)
+	return grid
 
 
 # ------------------------------------------------------------------------------
@@ -2607,50 +2668,25 @@ func _build_android_app_shop() -> Control:
 	scroll.add_child(vb)
 
 	# --- Section A: Nội thất Trọ 101 (Giao tại Bưu cục) ---
-	vb.add_child(_make_label("📦 NỘI THẤT TRỌ 101 (GIAO TẠI BƯU CỤC)", 11, Color("#7dd3fc"), font_black))
-	var sub_a := _make_label("Mua xong ra Bưu cục nhặt thùng hàng [E], mang về ném [G] vào Phòng 101 để tự bung đồ!", 10, Color("#94a3b8"), font_regular)
+	vb.add_child(_make_label("NỘI THẤT PHÒNG 101", 13, Color("#bae6fd"), font_black))
+	var sub_a := _make_label("Nhận kiện tại Bưu Cục. Mang về phòng, bấm [E] để kê hoặc [G] mở nhanh.", 11, Color("#cbd5e1"), font_regular)
 	sub_a.autowrap_mode = TextServer.AUTOWRAP_WORD
 	vb.add_child(sub_a)
 
 	var furn_items: Array[Dictionary] = [
-		{"id": "FurnSofa", "name": "Ghế Sofa", "price": 45, "desc": "Ngồi thư giãn [E] hồi Cảm xúc"},
-		{"id": "FurnTVStand", "name": "TV & Kệ", "price": 65, "desc": "Màn hình phẳng + kệ gỗ hiện đại"},
-		{"id": "FurnBookshelf", "name": "Kệ sách", "price": 35, "desc": "Sách trading & decor gọn gàng"},
-		{"id": "FurnPlantPot", "name": "Cây cảnh", "price": 20, "desc": "Làm xanh mát không gian trọ"},
-		{"id": "FurnRug", "name": "Thảm lót sàn", "price": 18, "desc": "Thảm dệt mềm mại trải sàn"},
-		{"id": "FurnBed", "name": "Giường mới", "price": 80, "desc": "Ngủ nghỉ [E] tăng +25 Cảm xúc"},
-		{"id": "FurnDeskPC", "name": "Bàn Trading Pro", "price": 120, "desc": "Ngồi trade lệnh [E] 2 màn hình"},
-		{"id": "FurnFridge", "name": "Tủ lạnh mini", "price": 55, "desc": "Lấy mì & nước mát [E] tại phòng"},
+		{"id": "FurnSofa", "name": "Ghế Sofa", "price": 45, "desc": "Ghế thư giãn"},
+		{"id": "FurnTVStand", "name": "TV & Kệ", "price": 65, "desc": "Màn hình phẳng và kệ gỗ"},
+		{"id": "FurnBookshelf", "name": "Kệ sách", "price": 35, "desc": "Kệ cao sát tường"},
+		{"id": "FurnPlantPot", "name": "Cây cảnh", "price": 20, "desc": "Chậu đất nung"},
+		{"id": "FurnRug", "name": "Thảm lót sàn", "price": 18, "desc": "Thảm dệt"},
+		{"id": "FurnBed", "name": "Giường mới", "price": 80, "desc": "Nghỉ ngơi · +25 Cảm xúc"},
+		{"id": "FurnDeskPC", "name": "Bàn Trading Pro", "price": 120, "desc": "Bàn máy hai màn hình"},
+		{"id": "FurnFridge", "name": "Tủ lạnh mini", "price": 55, "desc": "Mì và nước mát"},
+		{"id": "FurnOfficeChair", "name": "Ghế xoay văn phòng", "price": 28, "desc": "Ghế có bánh xe"},
+		{"id": "FurnWorkTable", "name": "Bàn làm việc", "price": 55, "desc": "Mặt gỗ, chân sắt"},
+		{"id": "FurnFileCabinet", "name": "Tủ hồ sơ", "price": 36, "desc": "Hai ngăn kéo"},
 	]
-	for fi: Dictionary in furn_items:
-		var fid: String = str(fi["id"])
-		var fname: String = str(fi["name"])
-		var fprice: int = int(fi["price"])
-		var fdesc: String = str(fi["desc"])
-
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.105, 0.155, 0.94), 8, Color(0.20, 0.34, 0.48, 0.58), 1, 8, 6))
-		vb.add_child(card)
-
-		var chb := HBoxContainer.new()
-		chb.add_theme_constant_override("separation", 6)
-		card.add_child(chb)
-
-		var ivb := VBoxContainer.new()
-		ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ivb.add_theme_constant_override("separation", 1)
-		chb.add_child(ivb)
-
-		ivb.add_child(_make_label(fname, 11, Color("#f8fafc"), font_bold))
-		ivb.add_child(_make_label(fdesc, 9, Color("#94a3b8"), font_regular))
-
-		var bbtn := _make_button("Mua $%d" % fprice, 10, 28)
-		bbtn.custom_minimum_size = Vector2(74, 28)
-		_style_button(bbtn, true, Color("#0ea5e9"))
-		bbtn.pressed.connect(func() -> void:
-			_order_online("furniture", fid, fprice, fname)
-		)
-		chb.add_child(bbtn)
+	vb.add_child(_build_photo_catalog(furn_items, "furniture", Color("#0ea5e9")))
 
 	vb.add_child(HSeparator.new())
 
@@ -2755,7 +2791,7 @@ func _init_default_sms() -> void:
 		{
 			"sender": "Chủ trọ Mr. Ledger",
 			"time": "16:20",
-			"body": "Nhớ giữ Phòng 101 gọn gàng nhé Ian! Đồ đặt trên ShopZone ra Bưu cục lấy rồi đem về ném [G] vào phòng là tự mở kiện.",
+			"body": "ShopZone gửi kiện ở Bưu Cục. Mang về Phòng 101, [E] để kê hoặc [G] mở nhanh. Có rác thì ngoài sảnh còn thùng.",
 			"unread": true,
 		},
 		{
@@ -2862,7 +2898,7 @@ func _update_sms_badge() -> void:
 # ANDROID APP 6: 📰 Đọc báo (MarginNews — Funny News + Weather & Time Pills)
 # ------------------------------------------------------------------------------
 func _build_android_app_news() -> Control:
-	var shell: Array = _make_app_shell("📰 MarginNews · Báo Khu A", Color("#818cf8"), Color("#161336"))
+	var shell: Array = _make_app_shell("MarginNews", Color("#eee5ba"), Color("#222d24"))
 	var root: Control = shell[0] as Control
 	var body_margin: MarginContainer = shell[2] as MarginContainer
 
@@ -2874,93 +2910,61 @@ func _build_android_app_news() -> Control:
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 10)
 	scroll.add_child(vb)
 
-	# District A Weather Forecast Card + Quick Weather/Time Test Pills
 	var w_card := PanelContainer.new()
-	w_card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.105, 0.175, 0.95), 10, Color("#6366f1"), 1, 10, 8))
+	w_card.add_theme_stylebox_override("panel", _flat_style(Color("#314131"), 3, Color("#708066"), 1, 9, 4))
 	vb.add_child(w_card)
+	lbl_phone_weather_status = _make_label("☀️ Nắng đẹp · 16:30", 11, Color("#eeecbb"), font_bold)
+	w_card.add_child(lbl_phone_weather_status)
 
-	var wvb := VBoxContainer.new()
-	wvb.add_theme_constant_override("separation", 6)
-	w_card.add_child(wvb)
-
-	wvb.add_child(_make_label("DỰ BÁO THỜI TIẾT KHU VỰC A", 10, Color("#a5b4fc"), font_black))
-	lbl_phone_weather_status = _make_label("☀️ Nắng đẹp · 16:30", 13, Color("#fde68a"), font_bold)
-	wvb.add_child(lbl_phone_weather_status)
-
-	var pill_grid := GridContainer.new()
-	pill_grid.columns = 2
-	pill_grid.add_theme_constant_override("h_separation", 5)
-	pill_grid.add_theme_constant_override("v_separation", 5)
-	wvb.add_child(pill_grid)
-
-	var pills: Array[Dictionary] = [
-		{"label": "☀️ Sáng", "w": "clear", "t": "morning", "col": Color("#fbbf24")},
-		{"label": "🌇 Hoàng hôn", "w": "clear", "t": "sunset", "col": Color("#f97316")},
-		{"label": "🌙 Đêm", "w": "clear", "t": "night", "col": Color("#6366f1")},
-		{"label": "🌧️ Mưa", "w": "rain", "t": "", "col": Color("#38bdf8")},
-	]
-	for p: Dictionary in pills:
-		var pb := _make_button(str(p["label"]), 10, 27)
-		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var wm: String = str(p["w"])
-		var tp: String = str(p["t"])
-		_style_button(pb, false, p["col"] as Color)
-		pb.pressed.connect(func() -> void:
-			_play_ui_sfx("ui_click")
-			_apply_weather_preset(wm, tp)
-		)
-		pill_grid.add_child(pb)
-
-	# Daily Funny Broke Trader News Cards
-	vb.add_child(_make_label("TIN NÓNG HÔM NAY", 10, Color("#fde68a"), font_black))
-	var articles: Array[Dictionary] = [
-		{
-			"tag": "TÀI CHÍNH",
-			"col": Color("#10b981"),
-			"title": "Trader Khu A đu đỉnh BTC-M phải cầm chổi quét phố trả tiền phòng",
-			"body": "Chuyên gia khuyên nên mua thấp bán cao trên TradeX và giữ tinh thần vui vẻ trước khi tất tay.",
-		},
-		{
-			"tag": "MỞ CỬA MỚI",
-			"col": Color("#f97316"),
-			"title": "4 cửa hàng Khu A chính thức mở không gian nội thất đi vào bên trong!",
-			"body": "Mina Mart, Margin Brew Café, Quán Phở và Tech 24/7 đã đón khách vào ngồi ăn uống, trò chuyện cực chill.",
-		},
-		{
-			"tag": "BƯU CỤC",
-			"col": Color("#38bdf8"),
-			"title": "Dịch vụ giao hàng hỏa tốc: Đặt trên điện thoại — nhận ngay tại Bưu cục",
-			"body": "Cư dân chỉ cần mang kiện nội thất về Phòng 101 và bấm [G] ném xuống sàn để mở hộp tự động.",
-		},
-		{
-			"tag": "GIAO THÔNG",
-			"col": Color("#2dd4bf"),
-			"title": "Xe cộ đại lộ Margin Bay lưu thông nhộn nhịp — thuê xe máy chỉ $1/18m",
-			"body": "Lái xe máy quanh khu cực êm mượt, nhớ chú ý đèn đường và xe ô tô khi băng qua ngã tư nhé!",
-		},
-	]
-	for art: Dictionary in articles:
-		var acol: Color = art["col"] as Color
-		var acard := PanelContainer.new()
-		acard.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.10, 0.15, 0.94), 9, acol.darkened(0.30), 1, 9, 8))
-		vb.add_child(acard)
-
-		var avb := VBoxContainer.new()
-		avb.add_theme_constant_override("separation", 3)
-		acard.add_child(avb)
-
-		avb.add_child(_make_label("● " + str(art["tag"]), 9, acol.lightened(0.20), font_black))
-		var hl := _make_label(str(art["title"]), 11, Color("#ffffff"), font_bold)
-		hl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		avb.add_child(hl)
-		var bd := _make_label(str(art["body"]), 10, Color("#cbd5e1"), font_regular)
-		bd.autowrap_mode = TextServer.AUTOWRAP_WORD
-		avb.add_child(bd)
+	vb.add_child(_news_card(
+		"ĐÓNG CỬA PHIÊN",
+		"Đu đỉnh BTC-M, trader trả tiền phòng bằng một ca quét phố",
+		"Bảng giá cuối phiên xanh hơn ví của anh.",
+		_phone_tile("margin_bay_editorial", 5, 2, 3, "icon_invest.png"),
+		true
+	))
+	vb.add_child(_news_card(
+		"ĐI PHỐ",
+		"Quán Phở, Mina Mart, Margin Brew và Tech 24/7 đón khách",
+		"Bấm [E] trước cửa để vào. Qua giao lộ nhớ nhìn đèn.",
+		_phone_tile("margin_bay_editorial", 4, 2, 3, "icon_news.png")
+	))
+	vb.add_child(_news_card(
+		"BƯU CỤC",
+		"Bàn mới tới kho. Mang về kê chỗ nào là chuyện của bạn.",
+		"Nhặt kiện [E]. Về phòng, [E] để kê hoặc [G] để mở nhanh.",
+		_phone_tile("shopzone_catalog", 11, 3, 4, "icon_shop.png")
+	))
 
 	return root
+
+
+func _news_card(section: String, headline: String, body: String, photo: Texture2D, feature := false) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _flat_style(Color("#e5dfbf"), 3, Color("#b1a681"), 1, 7, 7))
+	var layout: BoxContainer = VBoxContainer.new() if feature else HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	card.add_child(layout)
+	var image := _image_card(photo, Vector2(0, 133) if feature else Vector2(84, 84))
+	if not feature:
+		image.size_flags_horizontal = Control.SIZE_FILL
+	layout.add_child(image)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 3)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(content)
+	content.add_child(_make_label(section, 9, Color("#5c6241"), font_black))
+	var title := _make_label(headline, 17 if feature else 13, Color("#222b22"), font_black)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(title)
+	var summary := _make_label(body, 11, Color("#424637"), font_regular)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(summary)
+	return card
 
 
 func _open_phone_screen(screen_id: String) -> void:
@@ -3010,10 +3014,23 @@ func _refresh_phone_ui() -> void:
 # ------------------------------------------------------------------------------
 # 7. FULL INTERACTIVE MAP & PAUSE MENU ([M] / [ESC])
 # ------------------------------------------------------------------------------
+const MAP_PAPER := Color("#fbf3e4")
+const MAP_INK := Color("#223a49")
+const MAP_ROUTE := Color("#245b95")
+const MAP_HOME := Color("#ab4930")
+const MAP_NEIGHBOR := Color("#206755")
+const ATLAS_DISTRICT_COLORS := {
+	"A": MAP_HOME,
+	"B": MAP_NEIGHBOR,
+	"C": Color("#28678b"),
+	"D": Color("#74518a"),
+}
+
+
 func _build_district_pause_map_menu() -> void:
 	menu_overlay = ColorRect.new()
 	menu_overlay.name = "DistrictPauseMenuOverlay"
-	menu_overlay.color = Color(0.024, 0.036, 0.056, 0.90)
+	menu_overlay.color = Color(0.045, 0.064, 0.090, 0.97)
 	menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_overlay.visible = false
 	menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -3033,7 +3050,7 @@ func _build_district_pause_map_menu() -> void:
 
 	# --- Top Navigation Header ---
 	var header_panel := PanelContainer.new()
-	header_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.055, 0.078, 0.115, 0.96), 10, Color(0.25, 0.38, 0.52, 0.65), 1, 16, 10))
+	header_panel.add_theme_stylebox_override("panel", _flat_style(Color("#203140"), 7, Color("#526579"), 1, 16, 13))
 	master_vb.add_child(header_panel)
 
 	var header_hb := HBoxContainer.new()
@@ -3044,8 +3061,8 @@ func _build_district_pause_map_menu() -> void:
 	brand_vb.add_theme_constant_override("separation", 1)
 	header_hb.add_child(brand_vb)
 
-	brand_vb.add_child(_make_label("BROKE TRADER · KHU A", 20, Color("#ffffff"), font_black, true))
-	lbl_menu_clock_cash = _make_label("KHU VỰC A · MARGIN BAY   |   NGÀY 1 · 16:30   |   $420", 11, Color("#7dd3fc"), font_semibold)
+	brand_vb.add_child(_make_label("SỔ TAY MARGIN BAY", 25, MAP_PAPER, font_black, true))
+	lbl_menu_clock_cash = _make_label("NGÀY 1 · 16:30   |   VÍ $420", 11, Color("#ddc3a0"), font_semibold)
 	brand_vb.add_child(lbl_menu_clock_cash)
 
 	var tab_hb := HBoxContainer.new()
@@ -3055,9 +3072,10 @@ func _build_district_pause_map_menu() -> void:
 	header_hb.add_child(tab_hb)
 
 	var tab_titles: Array[String] = [
-		"BẢN ĐỒ KHU VỰC",
-		"SINH TỒN & THỜI TIẾT",
-		"CÀI ĐẶT & ĐIỀU KHIỂN",
+		"BẢN ĐỒ",
+		"ĐỜI SỐNG",
+		"PHÍM CHƠI",
+		"CÀI ĐẶT",
 	]
 	for i: int in range(tab_titles.size()):
 		var t_vb := VBoxContainer.new()
@@ -3065,7 +3083,7 @@ func _build_district_pause_map_menu() -> void:
 		tab_hb.add_child(t_vb)
 
 		var tb := _make_button(tab_titles[i], 12, 34)
-		tb.custom_minimum_size = Vector2(186, 34)
+		tb.custom_minimum_size = Vector2(112, 34)
 		var idx: int = i
 		tb.pressed.connect(func() -> void: _select_menu_tab(idx))
 		t_vb.add_child(tb)
@@ -3073,7 +3091,7 @@ func _build_district_pause_map_menu() -> void:
 
 		var ul := ColorRect.new()
 		ul.custom_minimum_size = Vector2(0, 3)
-		ul.color = Color("#38bdf8")
+		ul.color = Color("#efb682")
 		ul.visible = (i == 0)
 		ul.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t_vb.add_child(ul)
@@ -3081,7 +3099,7 @@ func _build_district_pause_map_menu() -> void:
 
 	var btn_resume_top := _make_button("TIẾP TỤC [ESC]", 12, 36)
 	btn_resume_top.custom_minimum_size = Vector2(146, 36)
-	_style_button(btn_resume_top, true, Color("#22c55e"))
+	_style_button(btn_resume_top, true, Color("#e2aa7f"))
 	btn_resume_top.pressed.connect(func() -> void: _set_menu_open_safe(false))
 	header_hb.add_child(btn_resume_top)
 
@@ -3089,11 +3107,66 @@ func _build_district_pause_map_menu() -> void:
 	body_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	master_vb.add_child(body_host)
 
-	var pages: Array[Control] = [_build_menu_tab_map(), _build_menu_tab_needs(), _build_menu_tab_settings()]
+	var pages: Array[Control] = [_build_menu_tab_map(), _build_menu_tab_needs(), _build_menu_tab_controls(), _build_menu_tab_settings()]
 	for pg: Control in pages:
 		pg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		body_host.add_child(pg)
 		menu_tab_pages.append(pg)
+
+	master_vb.add_child(_make_label("BROKE TRADER   /   Codex: phát triển", 11, Color("#acbdca"), font_semibold))
+
+
+func _build_menu_tab_controls() -> Control:
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 16)
+	var controls := {
+		"ĐI PHỐ": [
+			["W A S D", "Di chuyển"],
+			["Shift / Space / C", "Chạy / Nhảy / Cúi người"],
+			["Chuột / V / Tab", "Xoay camera / Đổi góc nhìn / Khóa con trỏ"],
+			["Chuột phải / Cuộn", "Giữ để xoay khi mở con trỏ / Thu phóng góc nhìn thứ ba"],
+			["E", "Tương tác, nhặt đồ, lên hoặc xuống xe"],
+			["P / M / Esc", "Điện thoại / Bản đồ / Sổ tay"],
+			["1 / 2 / 3", "Tay không / Điện thoại / Vật đang mang"],
+			["Chuột trái", "Dùng vật đang cầm, ăn, quét hoặc đổ nước"],
+			["G", "Ném vật đang mang. Nhắm vào thùng để ném rác."],
+			["R", "Đổ đầy xô khi cầm xô. Ngoài chế độ kê đồ, đưa IAN về điểm đầu."],
+			["W A S D / Space", "Ga, lái và phanh xe thuê / Phanh tay"],
+		],
+		"KÊ ĐỒ PHÒNG 101": [
+			["E / B", "Cầm kiện nội thất vào phòng rồi mở chế độ kê đồ"],
+			["G", "Mở nhanh kiện trong phòng khi gần chỗ trống"],
+			["F", "Ngắm đồ đã đặt để nhấc lên và kê lại"],
+			["R", "Xoay món đồ đang kê 45°"],
+			["Chuột trái", "Đặt khi hình xem trước chuyển xanh"],
+			["Esc / Chuột phải", "Hủy kê đồ"],
+			["E", "Bỏ rác khi đứng cạnh thùng"],
+		],
+	}
+	for section: String in controls:
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _flat_style(Color("#19271f"), 4, Color("#49583f"), 1, 18, 14))
+		split.add_child(card)
+		var rows := VBoxContainer.new()
+		rows.add_theme_constant_override("separation", 10)
+		card.add_child(rows)
+		rows.add_child(_make_label(section, 20, Color("#e7e9be"), font_black))
+		for entry: Array in controls[section]:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 14)
+			rows.add_child(row)
+			var keycap := PanelContainer.new()
+			keycap.custom_minimum_size.x = 142
+			keycap.add_theme_stylebox_override("panel", _flat_style(Color("#343e2e"), 3, Color("#606b48"), 1, 8, 5))
+			row.add_child(keycap)
+			keycap.add_child(_make_label(entry[0], 12, Color("#d9e899"), font_black))
+			var meaning := _make_label(entry[1], 13, Color("#e1e5d5"), font_semibold)
+			meaning.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meaning.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			meaning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			row.add_child(meaning)
+	return split
 
 
 func _build_menu_tab_map() -> Control:
@@ -3104,7 +3177,7 @@ func _build_menu_tab_map() -> Control:
 	map_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_card.size_flags_stretch_ratio = 2.15
-	map_card.add_theme_stylebox_override("panel", _glass_style(Color(0.042, 0.06, 0.09, 0.96), 10, Color(0.26, 0.39, 0.54, 0.72), 1, 10, 10))
+	map_card.add_theme_stylebox_override("panel", _flat_style(MAP_PAPER, 8, Color("#ccb997"), 1, 12, 10))
 	split.add_child(map_card)
 
 	var map_vb := VBoxContainer.new()
@@ -3113,16 +3186,19 @@ func _build_menu_tab_map() -> Control:
 
 	var map_hdr := HBoxContainer.new()
 	map_vb.add_child(map_hdr)
-	var lbl_mtitle := _make_label("BẢN ĐỒ CHI TIẾT — KHU VỰC A (MARGIN BAY)", 13, Color("#7dd3fc"), font_bold)
+	var lbl_mtitle := _make_label("TUYẾN ĐI BỘ · PHỐ TRỌ", 16, MAP_INK, font_black)
 	lbl_mtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_hdr.add_child(lbl_mtitle)
-	lbl_map_hover_info = _make_label("Click vào địa điểm hoặc mặt đường để đặt GPS", 11, Color("#fde68a"), font_semibold)
+	lbl_map_hover_info = _make_label("Chọn vị trí để ghim GPS", 12, MAP_ROUTE, font_semibold)
+	lbl_map_hover_info.custom_minimum_size.x = 225
+	lbl_map_hover_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lbl_map_hover_info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	map_hdr.add_child(lbl_map_hover_info)
 
 	var canvas_frame := PanelContainer.new()
 	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	canvas_frame.add_theme_stylebox_override("panel", _flat_style(Color("#090e15"), 6, Color(0.24, 0.36, 0.50, 0.85), 2, 0, 0))
+	canvas_frame.add_theme_stylebox_override("panel", _flat_style(Color("#f0e5ce"), 4, Color("#c2ad8b"), 1, 2, 2))
 	map_vb.add_child(canvas_frame)
 
 	full_map_ctrl = FullMapCanvas.new()
@@ -3132,20 +3208,40 @@ func _build_menu_tab_map() -> Control:
 	full_map_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	full_map_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	full_map_ctrl.mouse_filter = Control.MOUSE_FILTER_STOP
+	full_map_ctrl.mouse_exited.connect(full_map_ctrl.reset_hover)
 	canvas_frame.add_child(full_map_ctrl)
+	var atlas_texture := _load_ui_texture("res://game/assets/district_a/margin_bay_atlas.webp")
+	if atlas_texture != null:
+		atlas_map_view = _image_card(atlas_texture, Vector2.ZERO)
+		atlas_map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		atlas_map_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		atlas_map_view.visible = false
+		canvas_frame.add_child(atlas_map_view)
 
 	var legend_hb := HBoxContainer.new()
 	legend_hb.add_theme_constant_override("separation", 16)
 	map_vb.add_child(legend_hb)
-	legend_hb.add_child(_make_label("● Bạn (Ian)", 11, Color("#ffffff"), font_semibold))
-	legend_hb.add_child(_make_label("● Trọ Khu A (Phòng 101)", 11, Color("#fbbf24"), font_semibold))
-	legend_hb.add_child(_make_label("● NPC sống quanh khu", 11, Color("#6ee7b7"), font_semibold))
-	legend_hb.add_child(_make_label("┅ Tuyến GPS đang dẫn đường", 11, Color("#38bdf8"), font_semibold))
+	legend_hb.add_child(_make_label("▲ IAN", 11, MAP_INK, font_bold))
+	legend_hb.add_child(_make_label("■ PHÒNG 101", 11, MAP_HOME, font_bold))
+	legend_hb.add_child(_make_label("● CƯ DÂN", 11, MAP_NEIGHBOR, font_bold))
+	legend_hb.add_child(_make_label("┅ GPS", 11, MAP_ROUTE, font_bold))
+	if atlas_map_view != null:
+		var atlas_view_button := _make_button("Xem toàn vịnh", 11, 27)
+		_style_map_button(atlas_view_button, MAP_ROUTE, false)
+		atlas_view_button.pressed.connect(func() -> void:
+			var show_atlas := not atlas_map_view.visible
+			atlas_map_view.visible = show_atlas
+			full_map_ctrl.visible = not show_atlas
+			lbl_map_hover_info.visible = not show_atlas
+			lbl_mtitle.text = "ATLAS MARGIN BAY" if show_atlas else "TUYẾN ĐI BỘ · PHỐ TRỌ"
+			atlas_view_button.text = "Về bản đồ phố" if show_atlas else "Xem toàn vịnh"
+		)
+		legend_hb.add_child(atlas_view_button)
 
 	var side_card := PanelContainer.new()
-	side_card.custom_minimum_size = Vector2(340, 0)
+	side_card.custom_minimum_size = Vector2(328, 0)
 	side_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side_card.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.072, 0.106, 0.96), 10, Color(0.24, 0.36, 0.50, 0.65), 1, 12, 12))
+	side_card.add_theme_stylebox_override("panel", _flat_style(MAP_PAPER, 8, Color("#ccb997"), 1, 12, 12))
 	split.add_child(side_card)
 
 	var side_scroll := ScrollContainer.new()
@@ -3159,38 +3255,32 @@ func _build_menu_tab_map() -> Control:
 	side_vb.add_theme_constant_override("separation", 10)
 	side_scroll.add_child(side_vb)
 
-	side_vb.add_child(_make_label("CHỌN KHU VỰC (MARGIN BAY)", 11, Color("#7dd3fc"), font_bold))
+	side_vb.add_child(_make_label("ATLAS MARGIN BAY", 14, MAP_INK, font_black))
+	var atlas := _image_card(atlas_texture, Vector2(0, 146))
+	atlas.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if atlas.texture != null:
+		side_vb.add_child(atlas)
+	else:
+		atlas.free()
 
-	var district_defs: Array[Dictionary] = [
-		{"id": "A", "label": "Khu A — Đang mở (Margin Bay)", "open": true},
-		{"id": "B", "label": "Khu B — Quận Thương Mại (Sắp mở)", "open": false},
-		{"id": "C", "label": "Khu C — Khu Công Nghiệp (Sắp mở)", "open": false},
-		{"id": "D", "label": "Khu D — Phố Tài Chính (Sắp mở)", "open": false},
-	]
-	for dd: Dictionary in district_defs:
-		var did: String = str(dd["id"])
-		var dlabel: String = str(dd["label"])
-		var is_open: bool = bool(dd["open"])
-		var db := _make_button(("● " if is_open else "🔒 ") + dlabel, 11, 32)
+	for dd: Dictionary in _get_district_routes():
+		var did := str(dd["key"])
+		var is_open := bool(dd["active"])
+		var db := _make_button("%s   %s   %s" % [did, str(dd["name"]), "" if is_open else "· Lối quy hoạch"], 11, 30)
 		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if is_open:
-			_style_button(db, true, Color("#38bdf8"))
-		else:
-			db.add_theme_color_override("font_color", Color("#7e90a6"))
-			db.add_theme_stylebox_override("normal", _flat_style(Color(0.07, 0.095, 0.135, 0.78), 6, Color(0.18, 0.24, 0.33, 0.45), 1, 10, 6))
-			db.add_theme_stylebox_override("hover", _flat_style(Color(0.10, 0.13, 0.18, 0.86), 6, Color(0.28, 0.36, 0.48, 0.65), 1, 10, 6))
+		db.tooltip_text = str(dd.get("detail", ""))
+		_style_map_button(db, ATLAS_DISTRICT_COLORS.get(did, MAP_ROUTE), false)
 		db.pressed.connect(func() -> void:
-			if is_open:
-				_show_toast("Bạn đang ở Khu vực A — Margin Bay!", Color("#38bdf8"))
-			else:
-				_show_toast("%s — Sẽ mở khóa ở bản cập nhật tiếp theo!" % dlabel, Color("#f59e0b"))
+			_set_waypoint_safe(dd["pos"], "%s · %s" % [did, dd["name"]])
+			if not is_open:
+				_show_toast("Đã ghim đến lối %s · %s" % [str(dd["name"]), str(dd["access"])], Color("#ffcf79"))
 		)
 		side_vb.add_child(db)
 		district_buttons[did] = db
 
 	side_vb.add_child(HSeparator.new())
-	side_vb.add_child(_make_label("GHIM NHANH GPS — ĐỊA ĐIỂM KHU A", 11, Color("#fde68a"), font_bold))
+	side_vb.add_child(_make_label("ĐIỂM DỪNG KHU A", 11, MAP_HOME, font_bold))
 
 	fast_pin_box = VBoxContainer.new()
 	fast_pin_box.add_theme_constant_override("separation", 6)
@@ -3198,6 +3288,22 @@ func _build_menu_tab_map() -> Control:
 	side_vb.add_child(fast_pin_box)
 
 	return split
+
+
+func _style_map_button(button: Button, accent: Color, selected: bool) -> void:
+	var base := MAP_PAPER.lerp(accent, 0.17 if selected else 0.08)
+	var border := accent.lerp(MAP_PAPER, 0.18 if selected else 0.60)
+	var normal := _flat_style(base, 4, border, 1, 10, 5)
+	var hover := _flat_style(MAP_PAPER.lerp(accent, 0.22), 4, accent, 1, 10, 5)
+	var pressed := _flat_style(MAP_PAPER.lerp(accent, 0.30), 4, accent, 1, 10, 5)
+	for style in [normal, hover, pressed]:
+		style.set_border_width(SIDE_LEFT, 4)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_color_override("font_color", MAP_INK)
+	button.add_theme_color_override("font_hover_color", MAP_INK)
+	button.add_theme_color_override("font_pressed_color", MAP_INK)
 
 
 func _build_menu_tab_needs() -> Control:
@@ -3311,7 +3417,7 @@ func _build_menu_tab_needs() -> Control:
 
 	rvb.add_child(_build_tip_card(
 		"Giải quyết WC & Trang trí Phòng 101",
-		"Vào Phòng 101 (Trọ Khu A), lại gần WC bấm [E] để xả sạch Buồn ỉa! Đặt đồ trên ShopZone -> ra Bưu cục lấy -> ném [G] vào phòng để tự mở kiện!",
+		"Dùng WC bằng [E]. Kiện nội thất lấy ở Bưu Cục, mang về Phòng 101 và bấm [E] để kê hoặc [G] mở nhanh.",
 		Color("#eab308"),
 		"Ghim GPS: Trọ Khu A",
 		Vector3(-14.0, 0.14, -9.4),
@@ -3515,7 +3621,6 @@ func _build_menu_tab_settings() -> Control:
 	var scene_defs: Array[Dictionary] = [
 		{"title": "Khu vực A — Thành phố Margin Bay (Mặc định)", "path": "res://game/city/margin_bay_city.tscn", "accent": Color("#38bdf8")},
 		{"title": "Phòng Test Grid & Vật cản (Rig Test Arena)", "path": "res://game/rig_test/rig_test.tscn", "accent": Color("#64748b")},
-		{"title": "Phòng trọ cũ của Ian (apartment.tscn)", "path": "res://game/apartment.tscn", "accent": Color("#64748b")},
 	]
 	for sd: Dictionary in scene_defs:
 		var spath: String = str(sd["path"])
@@ -3531,25 +3636,6 @@ func _build_menu_tab_settings() -> Control:
 			get_tree().change_scene_to_file(spath)
 		)
 		rvb.add_child(sb)
-
-	rvb.add_child(HSeparator.new())
-	rvb.add_child(_make_label("BẢNG PHÍM TẮT NHANH", 12, Color("#7dd3fc"), font_bold))
-
-	var keys_panel := PanelContainer.new()
-	keys_panel.add_theme_stylebox_override("panel", _flat_style(Color(0.068, 0.095, 0.14, 0.90), 8, Color(0.20, 0.28, 0.40, 0.50), 1, 12, 10))
-	rvb.add_child(keys_panel)
-
-	var keys_lbl := _make_label(
-		"WASD: Di chuyển   ·   Shift: Chạy nhanh   ·   Space: Nhảy   ·   C: Cúi người\n" +
-		"[1] Tay không  ·  [2] Điện thoại [P]  ·  [3] Vật phẩm đang cầm  ·  [G] Ném đồ\n" +
-		"[E]: Nhặt đồ, Vào cửa hàng, Nói chuyện NPC, Ngồi Sofa, Lái xe máy, Đi WC\n" +
-		"[F] / [B]: Sắp xếp đồ Phòng 101  ·  [M] / [ESC]: Menu Khu Vực  ·  [V]: Góc nhìn",
-		11,
-		Color("#cbd5e1"),
-		font_regular
-	)
-	keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	keys_panel.add_child(keys_lbl)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3689,7 +3775,7 @@ func _select_menu_tab(idx: int) -> void:
 	for i: int in range(menu_tab_pages.size()):
 		menu_tab_pages[i].visible = (i == idx)
 	for i: int in range(menu_tab_buttons.size()):
-		_style_button(menu_tab_buttons[i], i == idx, Color("#38bdf8"))
+		_style_button(menu_tab_buttons[i], i == idx, Color("#efb682"))
 	for i: int in range(menu_tab_underlines.size()):
 		menu_tab_underlines[i].visible = (i == idx)
 	if idx == 0 and full_map_ctrl != null:
@@ -3756,7 +3842,7 @@ func _update_header_live() -> void:
 
 	var dist_name: String = _p_str("district_name", "KHU VỰC A — MARGIN BAY")
 	if lbl_menu_clock_cash != null:
-		lbl_menu_clock_cash.text = "%s   |   %s   |   $%d" % [dist_name, clock_str, cash_val]
+		lbl_menu_clock_cash.text = "%s    VÍ $%d" % [clock_str, cash_val]
 
 	if lbl_cam_fps != null:
 		var fps: int = Engine.get_frames_per_second()
@@ -3863,33 +3949,32 @@ func _refresh_hotbar() -> void:
 	var carried_id: String = _get_carried_item_id()
 	var carried_lbl: String = _get_carried_display_label()
 
-	if hotbar_buttons.size() >= 3:
-		hotbar_buttons[0].text = "[1] Tay không"
-		hotbar_buttons[1].text = "[2] Điện thoại [P]"
-		hotbar_buttons[2].text = "[3] Đang cầm: %s" % carried_lbl
+	if hotbar_item_icon != null:
+		hotbar_item_icon.kind = carried_id if carried_id != "" else "empty"
+		hotbar_item_icon.queue_redraw()
 
 	for i: int in range(hotbar_buttons.size()):
-		var is_act: bool = (i == active_idx)
-		var slot_accent: Color = Color("#fbbf24") if (i == 2 and carried_id != "") else Color("#38bdf8")
-		_style_button(hotbar_buttons[i], is_act, slot_accent)
-		if i < hotbar_accent_bars.size():
-			hotbar_accent_bars[i].color = slot_accent
-			hotbar_accent_bars[i].visible = is_act
+		var slot_accent := Color("#ffcf79") if i == 2 and carried_id != "" else Color("#c5e07d")
+		_style_button(hotbar_buttons[i], i == active_idx, slot_accent)
 
+	if lbl_carried_item != null:
+		lbl_carried_item.text = carried_lbl if carried_id != "" else ("Điện thoại" if active_idx == 1 else "Tay không")
 	if lbl_item_hint != null:
-		if active_idx == 2 and carried_id != "":
-			if carried_id == "parcel":
-				lbl_item_hint.text = "📦 Mang vào Phòng 101 bấm [G] ném xuống sàn để tự bung đồ!  |  [G] Ném vật phẩm"
-			elif carried_id == "food_bag":
-				lbl_item_hint.text = "🍔 Chuột trái: Ăn ngay  |  [G] Ném vật phẩm"
-			elif carried_id == "bucket":
-				lbl_item_hint.text = "💧 Giữ Chuột trái: Đổ nước  |  [R] Đổ đầy  |  [G] Ném vật phẩm"
-			else:
-				lbl_item_hint.text = "Chuột trái: Dùng  |  [G] Ném vật phẩm"
-		elif active_idx == 1:
-			lbl_item_hint.text = "📱 Cầm điện thoại bấm Chuột trái / [P] mở Android"
-		else:
-			lbl_item_hint.text = "WASD: Di chuyển  ·  [E] Nhặt đồ / Tương tác  ·  [P] Mở Android  ·  [G] Ném vật phẩm"
+		match carried_id:
+			"parcel":
+				lbl_item_hint.text = "Trong phòng: [E] Kê đồ · [G] Mở nhanh\nNgoài phòng: [G] Ném kiện"
+			"food_bag":
+				lbl_item_hint.text = "[3] Cầm túi · Chuột trái ăn\n[G] Ném túi"
+			"bucket":
+				lbl_item_hint.text = "[3] Cầm xô · Giữ chuột trái đổ nước\n[R] Đổ đầy · [G] Ném"
+			"broom":
+				lbl_item_hint.text = "[3] Cầm chổi · Chuột trái quét\n[G] Ném chổi"
+			"trash":
+				lbl_item_hint.text = "[E] Bỏ ở thùng rác\n[G] Ném"
+			"":
+				lbl_item_hint.text = "[P] Mở điện thoại" if active_idx == 1 else "[E] Tương tác   [Esc] Phím chơi"
+			_:
+				lbl_item_hint.text = "[3] Cầm đồ · Chuột trái dùng\n[G] Ném"
 
 
 func _refresh_settings_ui() -> void:
@@ -4008,7 +4093,9 @@ func _refresh_fast_pin_highlights() -> void:
 		if paren_idx > 0:
 			base_txt = base_txt.substr(0, paren_idx)
 		b.text = "%s (%dm)" % [base_txt, dist_m]
-		_style_button(b, is_pinned, lcol)
+		if not b.has_meta("map_pinned") or bool(b.get_meta("map_pinned")) != is_pinned:
+			b.set_meta("map_pinned", is_pinned)
+			_style_map_button(b, lcol.darkened(0.40), is_pinned)
 
 
 func _landmark_emoji(ltype: String, lid: String) -> String:
@@ -4152,6 +4239,71 @@ func draw_vector_blip(canvas: Control, center: Vector2, radius: float, col: Colo
 # Inner Classes: Crosshair, Android Wallpaper, Punch-Hole Camera, TradeX Charts,
 #                VibeMusic Album Art, Compact Radar, Full Map
 # ==============================================================================
+class CarryIcon:
+	extends Control
+
+	var kind := "empty"
+
+	func _draw() -> void:
+		draw_set_transform(size * 0.5 - Vector2(14, 14))
+		var ink := Color("#111b19")
+		var paper := Color("#e7daa9")
+		var olive := Color("#b5cb78")
+		match kind:
+			"fist":
+				var hand := PackedVector2Array([
+					Vector2(9, 27), Vector2(7, 21), Vector2(3, 17), Vector2(3, 13), Vector2(6, 11),
+					Vector2(8, 12), Vector2(8, 6), Vector2(11, 3), Vector2(15, 3), Vector2(17, 5),
+					Vector2(21, 4), Vector2(24, 7), Vector2(26, 8), Vector2(27, 15), Vector2(23, 21),
+					Vector2(21, 27),
+				])
+				draw_colored_polygon(hand, paper)
+				hand.append(hand[0])
+				draw_polyline(hand, ink, 1.5, true)
+				draw_polyline(PackedVector2Array([Vector2(8, 12), Vector2(15, 12), Vector2(17, 15), Vector2(12, 18)]), ink, 1.5, true)
+				draw_line(Vector2(16, 5), Vector2(16, 10), ink, 1.5, true)
+				draw_line(Vector2(22, 7), Vector2(22, 12), ink, 1.5, true)
+			"phone":
+				draw_rect(Rect2(6, 2, 16, 24), paper)
+				draw_rect(Rect2(8, 4, 12, 18), Color("#2d5548"))
+				draw_line(Vector2(10, 18), Vector2(10, 12), olive, 2)
+				draw_line(Vector2(14, 17), Vector2(14, 8), Color("#e8a376"), 2)
+				draw_line(Vector2(18, 15), Vector2(18, 6), olive, 2)
+			"parcel", "box":
+				draw_colored_polygon(PackedVector2Array([Vector2(2, 8), Vector2(14, 3), Vector2(26, 8), Vector2(14, 14)]), paper)
+				draw_colored_polygon(PackedVector2Array([Vector2(2, 8), Vector2(14, 14), Vector2(14, 26), Vector2(2, 20)]), Color("#c68d59"))
+				draw_colored_polygon(PackedVector2Array([Vector2(14, 14), Vector2(26, 8), Vector2(26, 20), Vector2(14, 26)]), Color("#ad7349"))
+				draw_line(Vector2(9, 6), Vector2(21, 12), Color("#a66c4b"), 2.5, true)
+				draw_line(Vector2(21, 12), Vector2(21, 17), paper, 2.5, true)
+			"broom":
+				draw_line(Vector2(10, 20), Vector2(22, 2), paper, 4, true)
+				draw_colored_polygon(PackedVector2Array([Vector2(13, 17), Vector2(17, 20), Vector2(10, 28), Vector2(2, 22)]), Color("#d49c53"))
+				draw_line(Vector2(5, 22), Vector2(11, 25), Color("#9e5f46"), 2, true)
+			"trash":
+				draw_colored_polygon(PackedVector2Array([Vector2(13, 8), Vector2(6, 13), Vector2(4, 23), Vector2(8, 27), Vector2(22, 25), Vector2(25, 20), Vector2(21, 12), Vector2(16, 8), Vector2(20, 3), Vector2(9, 3)]), olive)
+				draw_line(Vector2(11, 8), Vector2(18, 8), ink, 2.5, true)
+				draw_line(Vector2(14, 13), Vector2(10, 22), Color("#839a5e"), 2, true)
+			"food_bag":
+				draw_arc(Vector2(14, 9), 5, PI, TAU, 18, paper, 2, true)
+				draw_colored_polygon(PackedVector2Array([Vector2(4, 9), Vector2(24, 9), Vector2(26, 25), Vector2(2, 25)]), Color("#da955e"))
+				draw_rect(Rect2(10, 13, 8, 7), paper)
+			"bucket":
+				draw_arc(Vector2(14, 11), 8, PI, TAU, 18, paper, 2, true)
+				draw_colored_polygon(PackedVector2Array([Vector2(4, 10), Vector2(24, 10), Vector2(21, 26), Vector2(7, 26)]), Color("#79bda7"))
+				draw_line(Vector2(5, 12), Vector2(23, 12), paper, 2, true)
+			"mug":
+				draw_arc(Vector2(19, 14), 7, -PI * 0.5, PI * 0.5, 16, paper, 3, true)
+				draw_rect(Rect2(5, 8, 14, 16), paper)
+				draw_line(Vector2(6, 9), Vector2(18, 9), Color("#875f45"), 2)
+			"scanner":
+				draw_rect(Rect2(5, 4, 18, 12), olive)
+				draw_rect(Rect2(9, 16, 8, 10), paper)
+				draw_rect(Rect2(17, 6, 4, 7), Color("#ee8472"))
+			_:
+				draw_rect(Rect2(5, 5, 18, 18), Color("#526553"), false, 1.4)
+				draw_line(Vector2(10, 14), Vector2(18, 14), Color("#849276"), 1.4)
+
+
 class CrosshairControl:
 	extends Control
 
@@ -4523,6 +4675,8 @@ class MinimapRadarControl:
 class FullMapCanvas:
 	extends Control
 
+	const LABELED_BUILDINGS := ["apt_a", "mina_mart", "coffee", "tech247"]
+
 	var hud: GtaDistrictHUD
 	var pulse_time: float = 0.0
 	var hover_px: Vector2 = Vector2(-1000.0, -1000.0)
@@ -4540,7 +4694,7 @@ class FullMapCanvas:
 	func _map_to_world(px: Vector2) -> Vector2:
 		var sc: float = _get_scale()
 		var d: Vector2 = (px - size * 0.5) / sc
-		return Vector2(clampf(d.x, -34.0, 34.0), clampf(d.y, -26.0, 26.0))
+		return Vector2(clampf(d.x, -35.0, 35.0), clampf(d.y, -28.0, 28.0))
 
 	func _gui_input(event: InputEvent) -> void:
 		if hud == null:
@@ -4583,92 +4737,28 @@ class FullMapCanvas:
 				hovered_landmark = lm
 		if hud.lbl_map_hover_info != null:
 			if not hovered_landmark.is_empty():
-				hud.lbl_map_hover_info.text = "Click để dẫn đường tới: %s" % str(hovered_landmark.get("name", ""))
+				hud.lbl_map_hover_info.text = "Ghim GPS · %s" % str(hovered_landmark.get("name", ""))
 			elif Rect2(Vector2.ZERO, size).has_point(hover_px):
 				var w_xz: Vector2 = _map_to_world(hover_px)
-				hud.lbl_map_hover_info.text = "Tọa độ Khu A: (%.1fm, %.1fm) · Click để đặt GPS" % [w_xz.x, w_xz.y]
+				hud.lbl_map_hover_info.text = "Ghim GPS · %.0f m, %.0f m" % [w_xz.x, w_xz.y]
 			else:
-				hud.lbl_map_hover_info.text = "Click vào địa điểm hoặc mặt đường để đặt GPS"
+				hud.lbl_map_hover_info.text = "Chọn vị trí để ghim GPS"
+
+	func reset_hover() -> void:
+		hover_px = Vector2(-1000.0, -1000.0)
+		_update_hover()
+		queue_redraw()
 
 	func _draw() -> void:
 		if hud == null:
 			return
-		var sc: float = _get_scale()
 		var rect := Rect2(Vector2.ZERO, size)
-
-		draw_rect(rect, Color("#0d131c"))
-		var grid_col := Color(0.16, 0.23, 0.32, 0.35)
-		for gx: int in range(-35, 36, 5):
-			draw_line(_world_to_map(float(gx), -28.0), _world_to_map(float(gx), 28.0), grid_col, 1.0)
-		for gz: int in range(-25, 26, 5):
-			draw_line(_world_to_map(-36.0, float(gz)), _world_to_map(36.0, float(gz)), grid_col, 1.0)
-
-		var quad_specs: Array[Array] = [
-			[-19.5, -15.5, 31.0, 23.0, "KHU DÂN CƯ & TRỌ", false, false],
-			[19.5, -15.5, 31.0, 23.0, "PHỐ CỬA HÀNG", true, false],
-			[19.5, 15.5, 31.0, 23.0, "KHO & VIỆC LÀM", true, true],
-			[-19.5, 15.5, 31.0, 23.0, "PHỐ ẨM THỰC", false, true],
-		]
-		for qs: Array in quad_specs:
-			var cx: float = float(qs[0])
-			var cz: float = float(qs[1])
-			var qw: float = float(qs[2])
-			var qd: float = float(qs[3])
-			var qname: String = str(qs[4])
-			var align_right: bool = bool(qs[5])
-			var align_bottom: bool = bool(qs[6])
-			var tl: Vector2 = _world_to_map(cx - qw * 0.5, cz - qd * 0.5)
-			var qrect := Rect2(tl, Vector2(qw * sc, qd * sc))
-			draw_rect(qrect, Color("#18212f"))
-			draw_rect(qrect, Color("#2b3a4f"), false, 1.5)
-			if hud.font_bold != null:
-				var qsz: Vector2 = hud.font_bold.get_string_size(qname, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
-				var lx: float = (qrect.end.x - qsz.x - 10.0) if align_right else (tl.x + 10.0)
-				var ly: float = (qrect.end.y - 8.0) if align_bottom else (tl.y + 16.0)
-				draw_string(hud.font_bold, Vector2(lx, ly), qname, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.50, 0.64, 0.78, 0.62))
-
-		var road_ns := Rect2(_world_to_map(-4.0, -28.0), Vector2(8.0 * sc, 56.0 * sc))
-		var road_ew := Rect2(_world_to_map(-36.0, -4.0), Vector2(72.0 * sc, 8.0 * sc))
-		draw_rect(road_ns, Color("#0a0e14"))
-		draw_rect(road_ew, Color("#0a0e14"))
-
-		var lane_col := Color(0.88, 0.68, 0.22, 0.60)
-		for seg_d: float in [8.0, 14.0, 20.0, 26.0, 32.0]:
-			for sgn: float in [-1.0, 1.0]:
-				if seg_d <= 24.0:
-					draw_line(_world_to_map(0.0, (seg_d - 1.6) * sgn), _world_to_map(0.0, (seg_d + 1.6) * sgn), lane_col, 1.8, true)
-				draw_line(_world_to_map((seg_d - 1.6) * sgn, 0.0), _world_to_map((seg_d + 1.6) * sgn, 0.0), lane_col, 1.8, true)
-
-		var zebra_col := Color(0.82, 0.88, 0.94, 0.45)
-		for side: float in [-4.8, 4.8]:
-			for stripe: int in range(-2, 3):
-				var off: float = float(stripe) * 1.15
-				draw_rect(Rect2(_world_to_map(side - 0.85, off - 0.2), Vector2(1.7 * sc, 0.4 * sc)), zebra_col)
-				draw_rect(Rect2(_world_to_map(off - 0.2, side - 0.85), Vector2(0.4 * sc, 1.7 * sc)), zebra_col)
-
-		_draw_exit_badge(_world_to_map(0.0, -25.6), "↑ KHU D · TÀI CHÍNH")
-		_draw_exit_badge(_world_to_map(30.5, 0.0), "KHU B →")
-		_draw_exit_badge(_world_to_map(-30.5, 0.0), "← KHU C")
-
-		var buildings: Array[Dictionary] = hud._get_world_buildings()
-		for b: Dictionary in buildings:
-			var v_bpos: Variant = b.get("pos", Vector2.ZERO)
-			var bpos: Vector2 = v_bpos if v_bpos is Vector2 else Vector2.ZERO
-			var v_bsize: Variant = b.get("size", Vector2(8.0, 6.0))
-			var bsize: Vector2 = v_bsize if v_bsize is Vector2 else Vector2(8.0, 6.0)
-			var blbl: String = str(b.get("label", ""))
-			var is_apt: bool = blbl.to_upper().contains("TRỌ") or blbl.to_upper().contains("APT")
-			var b_tl: Vector2 = _world_to_map(bpos.x - bsize.x * 0.5, bpos.y - bsize.y * 0.5)
-			var brect := Rect2(b_tl, Vector2(bsize.x * sc, bsize.y * sc))
-			var fill_c: Color = Color("#463922") if is_apt else Color("#243347")
-			var rim_c: Color = Color("#fbbf24") if is_apt else Color("#4a6382")
-			draw_rect(Rect2(b_tl + Vector2(3, 3), brect.size), Color(0.0, 0.0, 0.0, 0.35))
-			draw_rect(brect, fill_c)
-			draw_rect(brect, rim_c, false, 2.0 if is_apt else 1.4)
-			if blbl != "" and hud.font_bold != null:
-				var t_sz: Vector2 = hud.font_bold.get_string_size(blbl, HORIZONTAL_ALIGNMENT_CENTER, -1, 10)
-				var t_pos: Vector2 = brect.get_center() + Vector2(-t_sz.x * 0.5, 4.0)
-				draw_string(hud.font_bold, t_pos, blbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fde68a") if is_apt else Color("#d4e1f0"))
+		draw_rect(rect, Color("#f3e9d3"))
+		_draw_neighborhoods()
+		_draw_streets()
+		_draw_tree_walk()
+		for building: Dictionary in hud._get_world_buildings():
+			_draw_building(building)
 
 		var ppos: Vector3 = hud._get_player_pos()
 		var wp_pos: Vector3 = hud._get_active_waypoint()
@@ -4676,27 +4766,26 @@ class FullMapCanvas:
 		var route_px := PackedVector2Array()
 		for rpt: Vector2 in route_w:
 			route_px.append(_world_to_map(rpt.x, rpt.y))
-		hud.draw_dashed_polyline(self, route_px, Color(0.22, 0.74, 0.97, 0.32), 7.0, 10.0, 6.0, pulse_time * 30.0)
-		hud.draw_dashed_polyline(self, route_px, Color("#7dd3fc"), 2.8, 10.0, 6.0, pulse_time * 30.0)
+		if route_px.size() >= 2:
+			draw_polyline(route_px, MAP_PAPER, 7.5, true)
+			hud.draw_dashed_polyline(self, route_px, MAP_ROUTE, 3.8, 9.0, 4.0, pulse_time * 19.0)
 
 		var npcs: Array[Dictionary] = hud._get_world_npcs()
 		for npc: Dictionary in npcs:
 			var v_npos: Variant = npc.get("pos", Vector3.ZERO)
 			var npos: Vector3 = v_npos if v_npos is Vector3 else Vector3.ZERO
-			var v_ncol: Variant = npc.get("color", Color("#6ee7b7"))
-			var ncol: Color = v_ncol if v_ncol is Color else Color("#6ee7b7")
 			var nname: String = str(npc.get("name", "NPC"))
 			var np_px: Vector2 = _world_to_map(npos.x, npos.z)
-			draw_circle(np_px, 5.5, Color("#0a0f17"))
-			draw_circle(np_px, 3.8, ncol)
+			draw_circle(np_px, 5.5, MAP_PAPER, true, -1.0, true)
+			draw_circle(np_px, 3.8, MAP_NEIGHBOR, true, -1.0, true)
 			if hud.font_semibold != null:
 				var nsz: Vector2 = hud.font_semibold.get_string_size(nname, HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
 				var tag_pos: Vector2 = np_px + Vector2(-nsz.x - 10.0, -7.0)
 				if npos.z > 0.0:
 					tag_pos = np_px + Vector2(8.0, -7.0)
 				var tag_rect := Rect2(tag_pos - Vector2(3.0, 1.0), Vector2(nsz.x + 6.0, 13.0))
-				draw_rect(tag_rect, Color(0.04, 0.07, 0.11, 0.85))
-				draw_string(hud.font_semibold, tag_pos + Vector2(0.0, 9.0), nname, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ncol.lightened(0.2))
+				draw_rect(tag_rect, Color("#f9f4e7"))
+				draw_string(hud.font_semibold, tag_pos + Vector2(0.0, 9.0), nname, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MAP_NEIGHBOR)
 
 		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
 		var wp_matched: bool = false
@@ -4713,17 +4802,26 @@ class FullMapCanvas:
 			var is_hov: bool = (not hovered_landmark.is_empty() and str(hovered_landmark.get("id", "")) == lid and str(hovered_landmark.get("name", "")) == str(lm.get("name", "")))
 			if is_wp:
 				wp_matched = true
-			var rad: float = 11.5 if (is_wp or is_hov) else 9.2
-			hud.draw_vector_blip(self, lp_px, rad, lcol, ltype, lid, pulse_time, is_wp or is_hov)
-			if lshort != "" and hud.font_semibold != null:
+			var rad: float = 10.5 if (is_wp or is_hov) else 8.0
+			hud.draw_vector_blip(self, lp_px, rad, lcol.lerp(MAP_PAPER, 0.29), ltype, lid, pulse_time, is_wp or is_hov)
+			if lshort != "" and (is_wp or is_hov or lid not in LABELED_BUILDINGS) and hud.font_semibold != null:
 				var ts: Vector2 = hud.font_semibold.get_string_size(lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
-				var pill := Rect2(lp_px + Vector2(-ts.x * 0.5 - 5.0, rad + 4.0), Vector2(ts.x + 10.0, 16.0))
-				draw_rect(pill, Color(0.04, 0.06, 0.10, 0.88))
-				draw_rect(pill, lcol if (is_wp or is_hov) else Color(0.28, 0.38, 0.52, 0.65), false, 1.0)
-				draw_string(hud.font_semibold, pill.position + Vector2(5.0, 12.0), lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffffff") if is_wp else Color("#dbe6f3"))
+				var label_y := -rad - 20.0 if lid == "rental_bike" else rad + 4.0
+				var pill := Rect2(lp_px + Vector2(-ts.x * 0.5 - 5.0, label_y), Vector2(ts.x + 10.0, 16.0))
+				draw_rect(pill, MAP_ROUTE if is_wp else MAP_PAPER)
+				draw_rect(pill, MAP_ROUTE if is_hov else lcol.darkened(0.25), false, 1.0)
+				draw_string(hud.font_semibold, pill.position + Vector2(5.0, 12.0), lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MAP_PAPER if is_wp else MAP_INK)
 
 		if not wp_matched:
-			hud.draw_vector_blip(self, _world_to_map(wp_pos.x, wp_pos.z), 10.0, Color("#38bdf8"), "custom", "custom", pulse_time, true)
+			hud.draw_vector_blip(self, _world_to_map(wp_pos.x, wp_pos.z), 10.0, Color("#88bada"), "custom", "custom", pulse_time, true)
+		for route: Dictionary in hud._get_district_routes():
+			if route["active"]:
+				continue
+			var route_pos: Vector3 = route["pos"]
+			var map_point := _world_to_map(route_pos.x, route_pos.z)
+			map_point.x = clampf(map_point.x, 62.0, size.x - 62.0)
+			map_point.y = clampf(map_point.y, 13.0, size.y - 13.0)
+			_draw_exit_badge(map_point, "%s · %s" % [route["key"], route["access"]], ATLAS_DISTRICT_COLORS.get(route["key"], MAP_ROUTE))
 
 		var pl_px: Vector2 = _world_to_map(ppos.x, ppos.z)
 		var pyaw: float = hud._get_player_yaw()
@@ -4735,36 +4833,136 @@ class FullMapCanvas:
 			pl_px + fwd * 34.0,
 			pl_px + fwd * 30.0 + right * 16.0,
 		])
-		draw_colored_polygon(cone, Color(0.75, 0.92, 1.0, 0.18))
+		draw_colored_polygon(cone, Color(0.28, 0.62, 0.83, 0.24))
+		draw_circle(pl_px, 12.0, MAP_INK, true, -1.0, true)
+		draw_arc(pl_px, 12.0, 0.0, TAU, 28, MAP_PAPER, 2.0, true)
 		var p_arrow := PackedVector2Array([
 			pl_px + fwd * 10.0,
 			pl_px - fwd * 6.5 + right * 6.5,
 			pl_px - fwd * 3.0,
 			pl_px - fwd * 6.5 - right * 6.5,
 		])
-		draw_colored_polygon(p_arrow, Color("#ffffff"))
-		p_arrow.append(p_arrow[0])
-		draw_polyline(p_arrow, Color("#0a0f18"), 1.6, true)
+		draw_colored_polygon(p_arrow, MAP_PAPER)
 
 		if rect.has_point(hover_px) and hovered_landmark.is_empty():
-			draw_arc(hover_px, 7.0, 0.0, TAU, 20, Color(0.50, 0.85, 1.0, 0.70), 1.2, true)
-			draw_line(hover_px + Vector2(-10, 0), hover_px + Vector2(-4, 0), Color(0.50, 0.85, 1.0, 0.70), 1.2)
-			draw_line(hover_px + Vector2(4, 0), hover_px + Vector2(10, 0), Color(0.50, 0.85, 1.0, 0.70), 1.2)
-			draw_line(hover_px + Vector2(0, -10), hover_px + Vector2(0, -4), Color(0.50, 0.85, 1.0, 0.70), 1.2)
-			draw_line(hover_px + Vector2(0, 4), hover_px + Vector2(0, 10), Color(0.50, 0.85, 1.0, 0.70), 1.2)
+			draw_arc(hover_px, 7.0, 0.0, TAU, 20, MAP_ROUTE, 1.6, true)
+			for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				draw_line(hover_px + direction * 6.0, hover_px + direction * 11.0, MAP_ROUTE, 1.6, true)
 
-		var nc := Vector2(24.0, 24.0)
-		draw_circle(nc, 13.0, Color(0.05, 0.08, 0.12, 0.92))
-		draw_arc(nc, 13.0, 0.0, TAU, 24, Color("#7dd3fc"), 1.5, true)
+		_draw_orientation()
+
+	func _draw_neighborhoods() -> void:
+		var blocks := [
+			[Rect2(-35.0, -27.0, 31.0, 23.0), "PHỐ TRỌ", Color("#ecc1a0"), Color("#9f5942"), false, false],
+			[Rect2(4.0, -27.0, 31.0, 23.0), "DÃY CỬA HIỆU", Color("#b8d8c6"), Color("#35765c"), true, false],
+			[Rect2(-35.0, 4.0, 31.0, 23.0), "DÃY BẾP", Color("#e7bece"), Color("#8e4a66"), false, true],
+			[Rect2(4.0, 4.0, 31.0, 23.0), "SÂN VIỆC · ĐƯỜNG CÂY", Color("#e9d29a"), Color("#856232"), true, false],
+		]
+		var scale := _get_scale()
+		for block: Array in blocks:
+			var lot: Rect2 = block[0]
+			var name: String = block[1]
+			var ground: Color = block[2]
+			var ink: Color = block[3]
+			var bounds := Rect2(_world_to_map(lot.position.x, lot.position.y), lot.size * scale).grow(-3.0)
+			var corner := 9.0
+			var outline := PackedVector2Array([
+				bounds.position + Vector2(corner, 0.0), Vector2(bounds.end.x - corner, bounds.position.y),
+				Vector2(bounds.end.x, bounds.position.y + corner), bounds.end - Vector2(0.0, corner),
+				bounds.end - Vector2(corner, 0.0), Vector2(bounds.position.x + corner, bounds.end.y),
+				Vector2(bounds.position.x, bounds.end.y - corner), bounds.position + Vector2(0.0, corner),
+			])
+			draw_colored_polygon(outline, ground)
+			outline.append(outline[0])
+			draw_polyline(outline, ink.lerp(ground, 0.48), 1.2, true)
+			if hud.font_bold != null:
+				var label_width := hud.font_bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+				var x := bounds.end.x - label_width - 11.0 if block[4] else bounds.position.x + 11.0
+				var y := bounds.end.y - 9.0 if block[5] else bounds.position.y + 18.0
+				draw_string(hud.font_bold, Vector2(x, y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+
+	func _draw_streets() -> void:
+		var scale := _get_scale()
+		var road_ns := Rect2(_world_to_map(-4.0, -28.0), Vector2(8.0 * scale, 56.0 * scale))
+		var road_ew := Rect2(_world_to_map(-36.0, -4.0), Vector2(72.0 * scale, 8.0 * scale))
+		for road in [road_ns, road_ew]:
+			draw_rect(road.grow(2.0), Color("#c8b696"))
+		for road in [road_ns, road_ew]:
+			draw_rect(road, Color("#576575"))
+		var lane := Color("#f2c882")
+		for sign in [-1.0, 1.0]:
+			for distance in [8.0, 14.0, 20.0, 26.0, 32.0]:
+				if distance < 28.0:
+					draw_line(_world_to_map(0.0, (distance - 1.3) * sign), _world_to_map(0.0, (distance + 1.3) * sign), lane, 1.8, true)
+				draw_line(_world_to_map((distance - 1.3) * sign, 0.0), _world_to_map((distance + 1.3) * sign, 0.0), lane, 1.8, true)
+			for stripe in range(-2, 3):
+				var offset := float(stripe) * 1.13
+				draw_rect(Rect2(_world_to_map(sign * 5.4 - 0.55, offset - 0.15), Vector2(1.1, 0.3) * scale), MAP_PAPER)
+				draw_rect(Rect2(_world_to_map(offset - 0.15, sign * 5.4 - 0.55), Vector2(0.3, 1.1) * scale), MAP_PAPER)
+
+	func _draw_tree_walk() -> void:
+		var scale := _get_scale()
+		var court := _world_to_map(-24.0, -20.0)
+		draw_circle(court, 3.8 * scale, MAP_PAPER, true, -1.0, true)
+		draw_arc(court, 3.8 * scale, 0.0, TAU, 36, Color("#b67454"), 1.2, true)
+		draw_circle(court, 2.9 * scale, Color("#e3ae86"), false, 1.4, true)
+		var walk_parts := [
+			[Vector2(-26.2, -17.4), Vector2(-30.7, -12.9), Vector2(-32.0, -7.3), Vector2(-31.9, -4.72)],
+			[Vector2(-31.9, 4.72), Vector2(-32.1, 14.8), Vector2(-30.4, 21.5), Vector2(-24.4, 23.3), Vector2(-6.7, 22.5), Vector2(-4.72, 22.5)],
+			[Vector2(4.72, 22.5), Vector2(10.6, 22.5), Vector2(18.5, 21.9), Vector2(21.9, 21.1), Vector2(25.6, 21.8)],
+		]
+		for part: Array in walk_parts:
+			var points := PackedVector2Array()
+			for point: Vector2 in part:
+				points.append(_world_to_map(point.x, point.y))
+			draw_polyline(points, Color("#a88160"), 1.52 * scale, true)
+			draw_polyline(points, Color("#fff2d7"), 1.28 * scale, true)
+		for tree: Vector2 in [Vector2(-28.2, 23.8), Vector2(-22.2, 24.8), Vector2(-15.8, 24.7), Vector2(-8.3, 24.25), Vector2(8.15, 24.1), Vector2(16.8, 24.1)]:
+			var pos := _world_to_map(tree.x, tree.y)
+			draw_circle(pos, scale * 0.57, Color("#507954"), true, -1.0, true)
+			draw_circle(pos + Vector2(-1.0, -1.0), scale * 0.31, Color("#91b678"), true, -1.0, true)
+		var plaza := PackedVector2Array([_world_to_map(22.3, 21.95), _world_to_map(29.4, 17.6), _world_to_map(28.9, 25.0)])
+		draw_colored_polygon(plaza, Color("#e6eee0"))
+		plaza.append(plaza[0])
+		draw_polyline(plaza, Color("#64916f"), 1.4, true)
+
+	func _draw_building(building: Dictionary) -> void:
+		var pos: Vector2 = building.get("pos", Vector2.ZERO)
+		var footprint: Vector2 = building.get("size", Vector2(8.0, 6.0))
+		var label := str(building.get("label", ""))
+		var is_home := label.to_upper().contains("TRỌ") or label.to_upper().contains("APT")
+		var accent: Color = MAP_HOME if is_home else building.get("color", MAP_ROUTE)
+		var corner := pos - footprint * 0.5
+		var bounds := Rect2(_world_to_map(corner.x, corner.y), footprint * _get_scale())
+		draw_rect(Rect2(bounds.position + Vector2(2.0, 4.0), bounds.size), Color(0.20, 0.20, 0.22, 0.23))
+		draw_rect(bounds, accent.lerp(MAP_PAPER, 0.23 if is_home else 0.39))
+		draw_rect(Rect2(bounds.position, Vector2(bounds.size.x, 5.0)), accent.lightened(0.30))
+		draw_rect(bounds, accent.darkened(0.23), false, 1.6)
+		if label != "" and hud.font_bold != null:
+			var width := hud.font_bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			var plate := Rect2(bounds.get_center() - Vector2(width * 0.5 + 5.0, 8.0), Vector2(width + 10.0, 17.0))
+			draw_rect(plate, MAP_PAPER)
+			draw_string(hud.font_bold, plate.position + Vector2(5.0, 12.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MAP_INK)
+
+	func _draw_orientation() -> void:
+		var compass := Vector2(24.0, 25.0)
+		draw_circle(compass, 16.0, MAP_PAPER, true, -1.0, true)
+		draw_arc(compass, 16.0, 0.0, TAU, 28, MAP_INK, 1.3, true)
+		draw_colored_polygon(PackedVector2Array([compass + Vector2(0, -10), compass + Vector2(5, 1), compass + Vector2(-5, 1)]), MAP_HOME)
 		if hud.font_bold != null:
-			var nsz: Vector2 = hud.font_bold.get_string_size("N", HORIZONTAL_ALIGNMENT_CENTER, -1, 12)
-			draw_string(hud.font_bold, nc + Vector2(-nsz.x * 0.5, 4.5), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#ffffff"))
+			draw_string(hud.font_bold, compass + Vector2(-4.0, 10.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MAP_INK)
+			var start := Vector2(18.0, size.y - 12.0)
+			var end := start + Vector2(10.0 * _get_scale(), 0.0)
+			draw_line(start, end, MAP_INK, 1.2, true)
+			for tick in [start, end]:
+				draw_line(tick - Vector2(0.0, 3.0), tick + Vector2(0.0, 3.0), MAP_INK, 1.2, true)
+			draw_string(hud.font_bold, end + Vector2(6.0, 4.0), "10 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MAP_INK)
 
-	func _draw_exit_badge(pos: Vector2, txt: String) -> void:
+	func _draw_exit_badge(pos: Vector2, txt: String, accent: Color) -> void:
 		if hud == null or hud.font_bold == null:
 			return
 		var sz: Vector2 = hud.font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
 		var r := Rect2(pos - Vector2(sz.x * 0.5 + 7.0, 9.0), Vector2(sz.x + 14.0, 18.0))
-		draw_rect(r, Color(0.08, 0.25, 0.17, 0.92))
-		draw_rect(r, Color("#4ade80"), false, 1.2)
-		draw_string(hud.font_bold, r.position + Vector2(7.0, 13.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ecfdf5"))
+		draw_rect(r, accent)
+		draw_rect(r, MAP_PAPER, false, 1.0)
+		draw_string(hud.font_bold, r.position + Vector2(7, 12), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MAP_PAPER)

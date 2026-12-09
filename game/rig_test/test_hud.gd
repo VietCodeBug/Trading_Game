@@ -311,12 +311,6 @@ func _build_tab_controls() -> VBoxContainer:
 	)
 	vb.add_child(btn_gym)
 
-	var btn_apt := _make_button("Phòng trọ của Ian (apartment.tscn)")
-	btn_apt.pressed.connect(func() -> void:
-		player.release_mouse()
-		get_tree().change_scene_to_file("res://game/apartment.tscn")
-	)
-	vb.add_child(btn_apt)
 	return vb
 
 func _build_tab_anims() -> VBoxContainer:
