@@ -1,0 +1,3471 @@
+class_name DistrictAWorld
+extends Node3D
+
+# District A ("KHU VỰC A — MARGIN BAY") Commercial-Grade 3D Urban World
+# Systems:
+# 1. Physical Pickupable & Throwable World Items (RigidBody3D: broom, bucket, scanner, mug, parcel, food_bag)
+# 2. Online Order -> Bưu Cục Pickup -> Carry Home -> Throw into Room 101 to Unbox Furniture + VFX
+# 3. Full Room 101 Customization (Move/Rotate/Sit Furniture + Wall/Floor Paint Themes + JSON persistence)
+# 4. Continuously Moving Urban Traffic (7.5 m/s, zero deadlock, tight yield cone, glowing night headlights)
+# 5. 4 Enterable Dedicated Shop Interiors at Y = -42m (hidden until entered, smooth screen fade)
+# 6. Living Animated NPCs with Subtitle + Interactive Choice Dialogue (warm indie blips, NO robotic TTS)
+# 7. Drivable Rental Motorbike + Dynamic Weather & Day/Night Cycle
+
+signal interact_target_changed(prompt_text: String, target_id: String)
+
+const ASSET_DIR := "res://game/assets/district_a/"
+const TEX_DIR := "res://game/assets/district_a/textures/"
+const SKY_SHADER_PATH := "res://game/assets/district_a/sky_district_a.gdshader"
+const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
+
+const GLB_APT := "res://game/assets/district_a/apt_a_building.glb"
+const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
+const GLB_TREES := "res://game/assets/district_a/trees_foliage.glb"
+const GLB_VEHICLES := "res://game/assets/district_a/vehicles.glb"
+const GLB_PROPS := "res://game/assets/district_a/street_props.glb"
+const GLB_RENTAL_BIKE := "res://game/assets/district_a/rental_motorbike.glb"
+const GLB_FURNITURE := "res://game/assets/district_a/furniture_pack.glb"
+
+const ROOM101_SAVE_PATH := "user://room101_layout.json"
+
+const SIDEWALK_Y := 0.14
+const APT_POS := Vector3(-14.0, SIDEWALK_Y, -14.0)
+const BUU_CUC_PALLET_POS := Vector3(-7.6, 0.75, -8.5)
+const INTERIOR_Y := -42.0
+
+const FURN_CATALOG := {
+	"FurnBed": {
+		"name": "Giường ngủ",
+		"col": Vector3(1.60, 0.95, 2.15),
+		"interact_id": "apt_bed",
+		"prompt": "[E] Nghỉ ngơi trên Giường (+25 Cảm xúc)   |   [F] Di chuyển",
+		"interact_off": Vector3(1.15, 0.0, 0.0),
+		"radius": 2.35,
+		"is_rug": false,
+	},
+	"FurnDeskPC": {
+		"name": "Bàn Trading PC",
+		"col": Vector3(1.85, 1.25, 0.95),
+		"interact_id": "apt_pc",
+		"prompt": "[E] Ngồi vào bàn Trading PC   |   [F] Di chuyển",
+		"interact_off": Vector3(0.0, 0.0, 1.05),
+		"radius": 2.30,
+		"is_rug": false,
+	},
+	"FurnFridge": {
+		"name": "Tủ lạnh Mini",
+		"col": Vector3(0.76, 1.55, 0.76),
+		"interact_id": "apt_fridge",
+		"prompt": "[E] Ăn mì & uống nước mát (+28 Đói, +24 Khát)   |   [F] Di chuyển",
+		"interact_off": Vector3(0.0, 0.0, 0.95),
+		"radius": 2.25,
+		"is_rug": false,
+	},
+	"FurnSofa": {
+		"name": "Ghế Sofa",
+		"col": Vector3(1.75, 0.88, 0.88),
+		"interact_id": "apt_sofa",
+		"prompt": "[E] Ngồi thư giãn trên Sofa   |   [F] Di chuyển",
+		"interact_off": Vector3(0.0, 0.0, 0.95),
+		"radius": 2.25,
+		"is_rug": false,
+	},
+	"FurnTVStand": {
+		"name": "Kệ & TV",
+		"col": Vector3(1.65, 1.25, 0.55),
+		"interact_id": "apt_tv",
+		"prompt": "[E] Xem bản tin Tài chính trên TV (+8 Cảm xúc)   |   [F] Di chuyển",
+		"interact_off": Vector3(0.0, 0.0, 1.0),
+		"radius": 2.25,
+		"is_rug": false,
+	},
+	"FurnBookshelf": {
+		"name": "Kệ sách",
+		"col": Vector3(1.15, 1.80, 0.45),
+		"interact_id": "",
+		"prompt": "",
+		"interact_off": Vector3.ZERO,
+		"radius": 0.0,
+		"is_rug": false,
+	},
+	"FurnPlantPot": {
+		"name": "Cây cảnh",
+		"col": Vector3(0.58, 1.15, 0.58),
+		"interact_id": "",
+		"prompt": "",
+		"interact_off": Vector3.ZERO,
+		"radius": 0.0,
+		"is_rug": false,
+	},
+	"FurnRug": {
+		"name": "Thảm trải sàn",
+		"col": Vector3(2.20, 0.04, 1.50),
+		"interact_id": "",
+		"prompt": "",
+		"interact_off": Vector3.ZERO,
+		"radius": 0.0,
+		"is_rug": true,
+	},
+}
+
+const ROOM101_WALL_THEMES := {
+	"cream": {"name": "Kem ấm", "wall": Color("#efe7d8"), "dado": Color("#738882"), "ceil": Color("#f4f1ea")},
+	"mint": {"name": "Xanh Mint", "wall": Color("#cfece2"), "dado": Color("#3d786d"), "ceil": Color("#ebf8f4")},
+	"slate": {"name": "Xám Hiện đại", "wall": Color("#c8d3e0"), "dado": Color("#475569"), "ceil": Color("#e2e8f0")},
+	"warm_gold": {"name": "Vàng Nắng", "wall": Color("#f7e0a8"), "dado": Color("#b47236"), "ceil": Color("#fdf5e2")},
+}
+
+const ROOM101_FLOOR_THEMES := {
+	"wood_warm": {"name": "Sàn gỗ nâu", "color": Color("#b98e64"), "rough": 0.52, "metal": 0.02, "use_wood_tex": true},
+	"tile_white": {"name": "Gạch trắng sáng", "color": Color("#eef2f6"), "rough": 0.24, "metal": 0.05, "use_wood_tex": false},
+	"wood_dark": {"name": "Gỗ tối sang", "color": Color("#5c402c"), "rough": 0.42, "metal": 0.03, "use_wood_tex": true},
+}
+
+const WORLD_ITEM_DEFAULTS := {
+	"broom": "Chổi quét",
+	"bucket": "Xô nước Greenbound",
+	"scanner": "Máy Scan 3D",
+	"mug": "Cốc cà phê",
+	"parcel": "Kiện hàng giao tận nơi",
+	"food_bag": "Túi đồ ăn nóng",
+}
+
+var vehicle_yaw_offset_deg: float = 0.0
+
+var interactables: Array[Dictionary] = []
+var minimap_landmarks: Array[Dictionary] = []
+var minimap_buildings: Array[Dictionary] = []
+var npcs: Array[NpcResident] = []
+
+var seat_anchor: Node3D
+var prop_pedestals: Dictionary = {}
+var nearest_target_id: String = ""
+var nearest_prompt: String = ""
+
+# Pulsing 3D GPS Waypoint Beacon
+var waypoint_beacon: Node3D
+var beacon_beam: MeshInstance3D
+var beacon_ring: MeshInstance3D
+var beacon_label: Label3D
+var beacon_time: float = 0.0
+var _tracked_player: Node3D
+var _hud: CanvasLayer
+
+# Cached parsed GLB root nodes
+var _glb_templates: Dictionary = {}
+var _action_cooldowns: Dictionary = {}
+
+# Sky, Lighting, Weather & Day/Night Cycle
+var _world_env: WorldEnvironment
+var _sky_mat: ShaderMaterial
+var _sun_light: DirectionalLight3D
+var _fill_light: DirectionalLight3D
+var _asphalt_mat: StandardMaterial3D
+var _street_lights: Array[OmniLight3D] = []
+var _interior_lights: Array[OmniLight3D] = []
+var weather_mode: String = "clear" # "clear", "cloudy", "rain"
+var _rain_particles: GPUParticles3D
+
+# Live Urban Traffic
+var _traffic_cars: Array[Dictionary] = []
+var _traffic_headlights: Array[Light3D] = []
+
+# Rental Motorbike
+var rental_bike_node: Node3D
+var _rental_bike_spawn := Vector3(-3.3, 0.0, -7.8)
+
+# Customizable Room 101 Furniture & Wall/Floor Themes
+var _apt_root: Node3D
+var _apt_glb_node: Node3D
+var _room101_shell_mesh: MeshInstance3D
+var _room101_orig_floor_tex: Texture2D
+var room101_wall_theme: String = "cream"
+var room101_floor_theme: String = "wood_warm"
+var _placed_furniture: Array[Dictionary] = []
+var _furn_uid_seq: int = 1
+var _furniture_preview_node: Node3D
+var _furniture_preview_id: String = ""
+var _preview_local_pos := Vector3.ZERO
+var _preview_valid: bool = false
+var _moving_furniture_backup: Dictionary = {}
+
+# Physical Pickupable & Throwable World Items
+var _world_items: Array[Dictionary] = []
+var _world_item_uid_seq: int = 1
+var _unbox_vfx_list: Array[Dictionary] = []
+var _order_stagger_idx: int = 0
+
+# 4 Enterable Dedicated Shop Interiors at Y = -42m (hidden until entered)
+var _shop_interiors: Dictionary = {} # shop_id -> Dictionary
+var active_interior_id: String = ""
+var _shop_transitioning: bool = false
+var _interior_npcs: Array[NpcResident] = []
+var _active_dialogue_npc: NpcResident = null
+
+func _ready() -> void:
+	_setup_sky_and_lighting()
+	_build_roads_and_sidewalks()
+	_build_apartment_a_walkable()
+	_build_nw_services()
+	_build_ne_commercial_block()
+	_build_sw_food_and_tech_block()
+	_build_se_warehouse_and_jobs()
+	_build_urban_street_details()
+	_build_live_traffic()
+	_build_rental_motorbike()
+	_build_rain_system()
+	_build_district_archways_and_skyline()
+	_build_shop_interiors()
+	_spawn_startup_world_items()
+	_build_waypoint_beacon()
+	_register_minimap_data()
+
+	var sm := _get_sound_manager()
+	if sm and sm.has_method("set_city_ambient"):
+		sm.call("set_city_ambient", true)
+
+func _exit_tree() -> void:
+	for key in _glb_templates.keys():
+		var tpl: Node = _glb_templates[key]
+		if tpl and is_instance_valid(tpl):
+			tpl.free()
+	_glb_templates.clear()
+
+func bind_hud(target_hud: CanvasLayer) -> void:
+	_hud = target_hud
+
+func _get_hud() -> CanvasLayer:
+	if _hud and is_instance_valid(_hud):
+		return _hud
+	var parent := get_parent()
+	if parent:
+		for ch in parent.get_children():
+			if ch is CanvasLayer and (ch.has_method("open_dialogue") or ch.has_method("push_phone_sms")):
+				_hud = ch
+				return _hud
+	return null
+
+func _physics_process(delta: float) -> void:
+	_update_traffic(delta)
+	_update_world_items(delta)
+
+func _process(delta: float) -> void:
+	beacon_time += delta
+	for k in _action_cooldowns.keys():
+		_action_cooldowns[k] = maxf(0.0, float(_action_cooldowns[k]) - delta)
+
+	_update_day_night_and_weather(delta)
+	_update_unbox_vfx(delta)
+
+	# Clear active NPC talking pose automatically when HUD dialogue closes
+	if _active_dialogue_npc and is_instance_valid(_active_dialogue_npc):
+		var hud := _get_hud()
+		if hud and hud.has_method("is_dialogue_open") and not bool(hud.call("is_dialogue_open")):
+			_active_dialogue_npc.set_talking(false)
+			_active_dialogue_npc = null
+
+	if beacon_beam and is_instance_valid(beacon_beam):
+		var show_beam := (active_interior_id == "")
+		if show_beam and _tracked_player and is_instance_valid(_tracked_player) and waypoint_beacon:
+			var dist_wp := Vector2(_tracked_player.global_position.x - waypoint_beacon.global_position.x, _tracked_player.global_position.z - waypoint_beacon.global_position.z).length()
+			show_beam = dist_wp > 5.0
+		beacon_beam.visible = show_beam
+		if beacon_label and is_instance_valid(beacon_label):
+			beacon_label.visible = show_beam
+		var pulse := 0.88 + 0.20 * sin(beacon_time * 3.0)
+		beacon_beam.scale = Vector3(pulse, 1.0, pulse)
+	if beacon_ring and is_instance_valid(beacon_ring):
+		beacon_ring.visible = (active_interior_id == "")
+		var rp := 0.92 + 0.14 * sin(beacon_time * 3.8)
+		beacon_ring.scale = Vector3(rp, 1.0, rp)
+		beacon_ring.rotation.y += delta * 0.9
+
+# ==============================================================================
+# SoundManager Helper
+# ==============================================================================
+func _get_sound_manager() -> Node:
+	if not ResourceLoader.exists(SOUND_MANAGER_PATH):
+		return null
+	var sm_script: GDScript = load(SOUND_MANAGER_PATH)
+	if sm_script and sm_script.has_method("get_or_create"):
+		return sm_script.call("get_or_create", self)
+	return null
+
+func _play_sfx(sfx_name: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
+	var sm := _get_sound_manager()
+	if sm and sm.has_method("play_sfx"):
+		sm.call("play_sfx", sfx_name, vol_db, pitch)
+
+func _play_npc_blip(blip_key: String) -> void:
+	var sm := _get_sound_manager()
+	if sm:
+		if sm.has_method("play_npc_blip"):
+			sm.call("play_npc_blip", blip_key)
+		elif sm.has_method("play_sfx"):
+			sm.call("play_sfx", "blip_" + blip_key, -5.0, randf_range(0.95, 1.06))
+
+# ==============================================================================
+# Living Animated NPCs (Exterior + 4 Dedicated Shop Interiors)
+# ==============================================================================
+func spawn_npcs(target_player: Node3D) -> void:
+	_tracked_player = target_player
+	for old_npc in npcs:
+		if is_instance_valid(old_npc):
+			old_npc.queue_free()
+	npcs.clear()
+
+	# 1. MINA — Chủ Siêu thị (outside Mina Noodles Mart sidewalk)
+	var mina := NpcResident.new()
+	mina.name = "NpcMina"
+	mina.position = Vector3(9.8, SIDEWALK_Y, -8.4)
+	add_child(mina)
+	mina.setup("MINA", "MINA — Chủ Siêu thị", Color("#6ee7b7"), target_player, -10.0, [], [], "mina", "mina")
+	npcs.append(mina)
+
+	# 2. NPC 1 — Nhân viên Ship & Café (outside Margin Brew Café patio)
+	var npc1 := NpcResident.new()
+	npc1.name = "NpcShipCafe"
+	npc1.position = Vector3(21.4, SIDEWALK_Y, -8.4)
+	add_child(npc1)
+	var p1: Array[Vector3] = [
+		Vector3(21.0, SIDEWALK_Y, -8.4),
+		Vector3(24.6, SIDEWALK_Y, -8.4),
+	]
+	npc1.setup("NPC 1", "NPC 1 — Barista & Shipper", Color("#7dd3fc"), target_player, -15.0, p1, [], "npc1", "npc1")
+	npcs.append(npc1)
+
+	# 3. NPC 2 — Chủ Quán Phở (SW Diner sidewalk patrol)
+	var npc2 := NpcResident.new()
+	npc2.name = "NpcPhoOwner"
+	npc2.position = Vector3(-10.5, SIDEWALK_Y, 8.4)
+	add_child(npc2)
+	var p2: Array[Vector3] = [
+		Vector3(-10.2, SIDEWALK_Y, 8.4),
+		Vector3(-16.0, SIDEWALK_Y, 8.4),
+	]
+	npc2.setup("NPC 2", "NPC 2 — Chủ Quán Phở", Color("#fcd34d"), target_player, 165.0, p2, [], "npc2", "npc2")
+	npcs.append(npc2)
+
+	# Bind target_player onto interior NPCs as well!
+	_spawn_interior_npcs(target_player)
+
+func _spawn_interior_npcs(target_player: Node3D) -> void:
+	for old_inpc in _interior_npcs:
+		if is_instance_valid(old_inpc):
+			old_inpc.queue_free()
+	_interior_npcs.clear()
+
+	var specs := [
+		{"shop": "mina_mart", "pos": Vector3(-2.6, 0.04, -3.05), "yaw": 12.0, "name": "MINA", "role": "MINA — Chủ Siêu thị", "col": Color("#6ee7b7"), "id": "mina", "blip": "mina"},
+		{"shop": "coffee", "pos": Vector3(0.0, 0.04, -3.25), "yaw": 0.0, "name": "NPC 1", "role": "Barista Margin Brew", "col": Color("#7dd3fc"), "id": "npc1", "blip": "npc1"},
+		{"shop": "diner", "pos": Vector3(0.0, 0.04, -3.35), "yaw": 0.0, "name": "NPC 2", "role": "Chủ Quán Phở Bình Dân", "col": Color("#fcd34d"), "id": "npc2", "blip": "npc2"},
+		{"shop": "tech247", "pos": Vector3(0.0, 0.04, -3.25), "yaw": 0.0, "name": "Tech Clerk", "role": "Kỹ thuật viên Tech 24/7", "col": Color("#38bdf8"), "id": "tech", "blip": "npc1"},
+	]
+	for sp in specs:
+		var shop_id: String = sp.shop
+		if not _shop_interiors.has(shop_id):
+			continue
+		var sdata: Dictionary = _shop_interiors[shop_id]
+		var sroot: Node3D = sdata.root
+		var inpc := NpcResident.new()
+		inpc.name = "InteriorNpc_" + shop_id
+		inpc.position = sp.pos
+		inpc.in_interior = true
+		sroot.add_child(inpc)
+		inpc.setup(sp.name, sp.role, sp.col, target_player, float(sp.yaw), [], [], sp.id, sp.blip)
+		inpc.set_meta("shop_id", shop_id)
+		_interior_npcs.append(inpc)
+		sdata["npc"] = inpc
+
+# ==============================================================================
+# Public Contract for GtaDistrictHUD & RigTestPlayer
+# ==============================================================================
+func get_minimap_landmarks() -> Array[Dictionary]:
+	return minimap_landmarks
+
+func get_minimap_buildings() -> Array[Dictionary]:
+	return minimap_buildings
+
+func get_npc_positions() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for npc in npcs:
+		if is_instance_valid(npc):
+			out.append({
+				"name": npc.npc_name,
+				"pos": npc.get_world_pos(),
+				"color": npc.marker_color,
+			})
+	return out
+
+func get_traffic_positions() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for car in _traffic_cars:
+		var node: Node3D = car.node
+		if is_instance_valid(node):
+			out.append(node.global_position)
+	return out
+
+func get_rental_bike_pos() -> Vector3:
+	if rental_bike_node and is_instance_valid(rental_bike_node):
+		return rental_bike_node.global_position
+	return _rental_bike_spawn
+
+func is_inside_room101(world_pos: Vector3) -> bool:
+	var lp := world_pos - APT_POS
+	return absf(lp.x) <= 5.02 and absf(lp.z) <= 4.44 and lp.y >= -0.20 and lp.y <= 3.15
+
+func is_near_room101(world_pos: Vector3) -> bool:
+	if active_interior_id != "":
+		return false
+	var lp := world_pos - APT_POS
+	return absf(lp.x) <= 6.8 and absf(lp.z) <= 6.8 and absf(lp.y) <= 3.5
+
+func is_inside_building(world_pos: Vector3) -> bool:
+	if active_interior_id != "" or world_pos.y < -10.0:
+		return true
+	return is_inside_room101(world_pos)
+
+func set_weather(mode: String) -> void:
+	var m := mode.to_lower()
+	if m not in ["clear", "cloudy", "rain"]:
+		m = "clear"
+	if m == weather_mode:
+		return
+	weather_mode = m
+	var sm := _get_sound_manager()
+	if sm and sm.has_method("set_weather_rain"):
+		sm.call("set_weather_rain", weather_mode == "rain" and active_interior_id == "")
+
+func get_weather_name() -> String:
+	match weather_mode:
+		"cloudy":
+			return "Nhiều mây"
+		"rain":
+			return "Mưa rào"
+		_:
+			return "Nắng đẹp"
+
+func get_weather_icon() -> String:
+	match weather_mode:
+		"cloudy":
+			return "⛅"
+		"rain":
+			return "🌧️"
+		_:
+			return "☀️"
+
+func set_waypoint_beacon(world_pos: Vector3, label_text: String) -> void:
+	if not waypoint_beacon:
+		return
+	waypoint_beacon.position = Vector3(world_pos.x, maxf(SIDEWALK_Y, world_pos.y), world_pos.z)
+	if beacon_label:
+		beacon_label.text = "📍 %s" % label_text
+
+func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
+	var best_id := ""
+	var best_prompt := ""
+	var best_score := 2.55
+
+	if is_seated:
+		if _tracked_player and is_instance_valid(_tracked_player) and bool(_tracked_player.get("is_riding_bike")):
+			best_id = "exit_bike"
+			best_prompt = "[E] Xuống Xe Máy   |   [W/S] Ga/Phanh · [A/D] Lái   |   [V] Đổi góc nhìn"
+		else:
+			best_id = "stand_up"
+			best_prompt = "[E] Đứng dậy   |   [V] Đổi góc nhìn"
+	else:
+		# 1. Physical Pickupable World Items (broom, bucket, scanner, mug, parcel, food_bag)
+		for entry in _world_items:
+			if bool(entry.get("unboxed", false)):
+				continue
+			var body: RigidBody3D = entry.body
+			if not is_instance_valid(body) or not body.is_visible_in_tree():
+				continue
+			var ipos := body.global_position
+			if absf(player_pos.y - ipos.y) > 2.4:
+				continue
+			var d := Vector2(player_pos.x - ipos.x, player_pos.z - ipos.z).length()
+			var radius := 2.75 if String(entry.item_id) in ["parcel", "food_bag"] else 2.45
+			# Prefer grabbing physical parcels/tools right in front of the player
+			var score := d * 0.72
+			if d < radius and score < best_score:
+				best_score = score
+				best_id = "world_item:%d" % int(entry.uid)
+				best_prompt = "[E] Nhặt: %s" % String(entry.label)
+
+		# 2. Fixed & Dynamic Room 101 / Shop Doors / Shop Interior Interactables
+		for item in interactables:
+			var shop_filter: String = String(item.get("interior_id", ""))
+			if shop_filter != active_interior_id:
+				continue
+			var pos: Vector3 = item.pos
+			if absf(player_pos.y - pos.y) > 2.6:
+				continue
+			var radius: float = float(item.get("radius", 2.35))
+			var d := Vector2(player_pos.x - pos.x, player_pos.z - pos.z).length()
+			if d < radius and d < best_score:
+				best_score = d
+				best_id = String(item.id)
+				best_prompt = String(item.prompt)
+
+		# 3. Rental Motorbike (when outside and not currently riding)
+		if active_interior_id == "":
+			var riding := false
+			if _tracked_player and is_instance_valid(_tracked_player):
+				riding = bool(_tracked_player.get("is_riding_bike"))
+			if not riding and rental_bike_node and is_instance_valid(rental_bike_node):
+				var bp := rental_bike_node.global_position
+				var db := Vector2(player_pos.x - bp.x, player_pos.z - bp.z).length()
+				if absf(player_pos.y - bp.y) < 2.2 and db < 2.6 and db < best_score:
+					best_score = db
+					best_id = "rental_bike"
+					best_prompt = "[E] Lái Xe Máy Thuê ($1 / 18m)"
+
+		# 4. Living NPCs (Exterior when outside, Interior NPC when inside a shop)
+		var npc_pool: Array[NpcResident] = npcs if active_interior_id == "" else _interior_npcs
+		for i in npc_pool.size():
+			var npc := npc_pool[i]
+			if not is_instance_valid(npc) or not npc.is_visible_in_tree():
+				continue
+			var np := npc.get_world_pos()
+			if absf(player_pos.y - np.y) > 2.6:
+				continue
+			var dn := Vector2(player_pos.x - np.x, player_pos.z - np.z).length()
+			var talk_r := 2.85 if active_interior_id != "" else 2.40
+			if dn < talk_r and dn < best_score:
+				best_score = dn
+				best_id = ("inpc_talk:%d" if active_interior_id != "" else "npc_talk:%d") % i
+				best_prompt = "[E] Nói chuyện với %s" % npc.npc_name
+
+	if best_id != nearest_target_id or best_prompt != nearest_prompt:
+		nearest_target_id = best_id
+		nearest_prompt = best_prompt
+		interact_target_changed.emit(nearest_prompt, nearest_target_id)
+
+func get_nearest_target_id() -> String:
+	return nearest_target_id
+
+func get_seat_transform() -> Transform3D:
+	return seat_anchor.global_transform if seat_anchor else Transform3D.IDENTITY
+
+func set_prop_visible_on_table(prop_id: String, shown: bool) -> void:
+	for key in prop_pedestals.keys():
+		var node: Node3D = prop_pedestals[key]
+		if is_instance_valid(node):
+			if key == prop_id:
+				node.visible = shown
+			elif not shown:
+				node.visible = true
+
+func show_all_table_props() -> void:
+	for key in prop_pedestals.keys():
+		var node: Node3D = prop_pedestals[key]
+		if is_instance_valid(node):
+			node.visible = true
+
+func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
+	# 1. Pick up Physical World Item
+	if target_id.begins_with("world_item:"):
+		var uid := int(target_id.substr(11))
+		return _pickup_world_item_by_uid(uid, player)
+
+	# 2. Enter Dedicated Shop Interior
+	if target_id.begins_with("enter_shop:"):
+		var shop_id := target_id.substr(11)
+		enter_shop_interior(shop_id, player, false)
+		return true
+
+	# 3. Exit Dedicated Shop Interior
+	if target_id.begins_with("exit_shop:"):
+		exit_shop_interior(player, false)
+		return true
+
+	# 4. Sit at Interior Café / Diner Seat
+	if target_id.begins_with("sit_spot:"):
+		for item in interactables:
+			if String(item.id) == target_id:
+				var sxf: Transform3D = item.get("seat_xf", Transform3D.IDENTITY)
+				var slbl: String = String(item.get("seat_label", "Ghế ngồi"))
+				_sit_player_at(player, sxf, slbl, false)
+				return true
+		return false
+
+	# 5. Dynamic Room 101 Furniture Interactables (supports multiple sofas/desks/beds!)
+	if target_id.begins_with("furn:"):
+		var fuid := int(target_id.substr(5))
+		for entry in _placed_furniture:
+			if int(entry.get("uid", -1)) == fuid:
+				return _handle_furniture_interact(entry, player)
+		return false
+
+	# 6. Exterior & Interior Living NPC Dialogue
+	if target_id.begins_with("npc_talk:"):
+		var idx := int(target_id.substr(9))
+		if idx >= 0 and idx < npcs.size() and is_instance_valid(npcs[idx]):
+			open_npc_dialogue(npcs[idx], player)
+			return true
+	if target_id.begins_with("inpc_talk:"):
+		var idx := int(target_id.substr(10))
+		if idx >= 0 and idx < _interior_npcs.size() and is_instance_valid(_interior_npcs[idx]):
+			open_npc_dialogue(_interior_npcs[idx], player)
+			return true
+
+	match target_id:
+		"rental_bike":
+			if rental_bike_node and is_instance_valid(rental_bike_node) and player.has_method("enter_motorbike"):
+				_play_sfx("ui_open", -4.0, 1.05)
+				player.call("enter_motorbike", rental_bike_node)
+				return true
+
+		"apt_wc":
+			if player.bladder < 5.0:
+				player.toast_requested.emit("🚽 Bạn đang rất thoải mái rồi, chưa cần đi vệ sinh!", Color("#94a3b8"))
+			else:
+				var stand_pos := APT_POS + Vector3(-3.62, 0.06, 1.72)
+				var bowl_pos := APT_POS + Vector3(-4.34, 0.36, 1.72)
+				if player.has_method("start_toilet_sequence"):
+					player.call("start_toilet_sequence", stand_pos, bowl_pos)
+				else:
+					_play_sfx("wc_flush", -3.0, 1.0)
+					player.modify_stats(0.0, 0.0, -player.bladder, 14.0, 0, "🚽 Nhẹ cả người! Buồn ỉa về 0%, Cảm xúc +14%")
+			return true
+
+		"apt_bed":
+			_play_sfx("ui_open", -5.0, 0.9)
+			player.modify_stats(-5.0, -6.0, 6.0, 25.0, 0, "🛏️ Nghỉ ngơi trên Giường Phòng 101 — Cảm xúc +25% (+45 phút)")
+			player.advance_time(45.0)
+			return true
+
+		"apt_fridge":
+			_play_sfx("eat_crunch", -4.0, 1.0)
+			player.modify_stats(28.0, 24.0, 10.0, 6.0, 0, "🍜 Ăn mì & uống nước mát — Đói +28%, Khát +24%")
+			return true
+
+		"apt_pc":
+			_play_sfx("ui_click", -5.0, 1.0)
+			_sit_player_at(player, get_seat_transform(), "Bàn Trading PC", true)
+			return true
+
+		"apt_sofa":
+			for entry in _placed_furniture:
+				if String(entry.id) == "FurnSofa":
+					return _handle_furniture_interact(entry, player)
+			_play_sfx("ui_open", -6.0, 0.95)
+			player.modify_stats(-1.0, -1.0, 1.0, 10.0, 0, "🛋️ Thư giãn trên Sofa Phòng 101 — Cảm xúc +10%")
+			return true
+
+		"apt_tv":
+			_play_sfx("ui_click", -5.0, 1.1)
+			player.modify_stats(-1.0, -1.0, 1.0, 8.0, 0, "📺 Xem bản tin Thị trường Tài chính — Cảm xúc +8%")
+			return true
+
+		"shipping_station":
+			if float(_action_cooldowns.get("shipping", 0.0)) > 0.0:
+				player.toast_requested.emit("📦 Chờ đợt bưu phẩm tiếp theo vài giây nhé!", Color("#fbbf24"))
+			else:
+				_action_cooldowns["shipping"] = 5.0
+				_play_sfx("cash_register", -3.5, 1.0)
+				player.modify_stats(8.0, 6.0, 4.0, 8.0, 15, "📦 Xử lý đơn hàng tại Bưu Cục Khu A! +$15")
+			return true
+
+		"trash_zone":
+			if float(_action_cooldowns.get("trash", 0.0)) > 0.0:
+				player.toast_requested.emit("🗑️ Khu thùng rác đang sạch bong rồi!", Color("#94a3b8"))
+			else:
+				_action_cooldowns["trash"] = 5.0
+				_play_sfx("cash_register", -4.0, 1.05)
+				player.modify_stats(-3.0, -4.0, 0.0, 6.0, 8, "🗑️ Dọn & vứt rác gọn gàng! +$8, Cảm xúc +6%")
+			return true
+
+		"mina_mart":
+			if player.cash < 10:
+				player.toast_requested.emit("💸 Không đủ $10! Hãy làm việc hoặc nhận ship để kiếm tiền!", Color("#ef4444"))
+			else:
+				_play_sfx("cash_register", -3.5, 1.0)
+				_play_sfx("eat_crunch", -5.0, 1.0)
+				player.modify_stats(45.0, 35.0, 12.0, 8.0, -10, "🛒 Mua combo đồ ăn & nước Mina Mart (-$10, +45 Đói, +35 Khát)")
+			return true
+
+		"shop_coffee":
+			if player.cash < 5:
+				player.toast_requested.emit("💸 Không đủ $5 mua Cà phê đá!", Color("#ef4444"))
+			else:
+				_play_sfx("cash_register", -4.0, 1.05)
+				_play_sfx("drink_gulp", -4.0, 1.0)
+				player.modify_stats(4.0, 45.0, 18.0, 15.0, -5, "☕ Uống Cà phê đá Margin Brew (-$5, +45 Khát, +15 Cảm xúc)")
+			return true
+
+		"shop_diner":
+			if player.cash < 8:
+				player.toast_requested.emit("💸 Không đủ $8 ăn Phở bò đặc biệt!", Color("#ef4444"))
+			else:
+				_play_sfx("cash_register", -4.0, 0.98)
+				_play_sfx("eat_crunch", -4.0, 0.95)
+				player.modify_stats(55.0, 25.0, 14.0, 18.0, -8, "🍜 Ăn Phở bò đặc biệt nóng hổi (-$8, +55 Đói, +18 Cảm xúc)")
+			return true
+
+		"vending_machine":
+			if player.cash < 3:
+				player.toast_requested.emit("💸 Không đủ $3 mua nước lon!", Color("#ef4444"))
+			else:
+				_play_sfx("cash_register", -4.5, 1.15)
+				_play_sfx("drink_gulp", -4.0, 1.05)
+				player.modify_stats(0.0, 32.0, 14.0, 5.0, -3, "🥤 Mua nước lon mát lạnh (-$3, +32 Khát)")
+			return true
+
+		"warehouse_job":
+			if float(_action_cooldowns.get("warehouse", 0.0)) > 0.0:
+				player.toast_requested.emit("🏭 Đang sắp kiện hàng mới, chờ một lát!", Color("#fbbf24"))
+			else:
+				_action_cooldowns["warehouse"] = 6.0
+				_play_sfx("cash_register", -3.0, 0.95)
+				player.modify_stats(-10.0, -12.0, 4.0, -2.0, 22, "🏭 Hoàn thành ca bốc vác kho hàng! +$22")
+			return true
+
+	return false
+
+func _sit_player_at(player: RigTestPlayer, seat_xf: Transform3D, seat_label: String, is_pc_desk: bool) -> void:
+	_play_sfx("ui_open", -5.5, 0.96)
+	if player.has_method("sit_at_spot"):
+		player.call("sit_at_spot", seat_xf, seat_label, is_pc_desk)
+	elif is_pc_desk and player.has_method("sit_at_desk"):
+		player.call("sit_at_desk")
+		player.toast_requested.emit("💻 Ngồi vào %s — Bấm [E] để đứng dậy" % seat_label, Color("#38bdf8"))
+	else:
+		player.modify_stats(-1.0, -1.0, 1.0, 10.0, 0, "🛋️ Thư giãn tại %s — Cảm xúc +10%" % seat_label)
+
+func _handle_furniture_interact(entry: Dictionary, player: RigTestPlayer) -> bool:
+	var fid: String = String(entry.id)
+	var node: Node3D = entry.node
+	if not is_instance_valid(node):
+		return false
+	match fid:
+		"FurnSofa":
+			# FurnSofa faces local +Z; place rider cleanly on front edge of seat cushion so shins & sneakers rest on the floor in front of the sofa (ZERO clipping!)
+			var sofa_origin: Vector3 = node.global_transform * Vector3(0.0, 0.04, 0.44)
+			var sofa_basis := Basis(Vector3.UP, node.global_rotation.y + PI)
+			_sit_player_at(player, Transform3D(sofa_basis, sofa_origin), "Sofa Phòng 101", false)
+			return true
+		"FurnDeskPC":
+			# FurnDeskPC has chair at local +Z facing -Z monitors (matches node.global_rotation.y directly!)
+			var desk_origin: Vector3 = node.global_transform * Vector3(0.0, 0.0, 0.62)
+			var desk_basis := Basis(Vector3.UP, node.global_rotation.y)
+			if seat_anchor:
+				seat_anchor.global_transform = Transform3D(desk_basis, desk_origin)
+			_sit_player_at(player, Transform3D(desk_basis, desk_origin), "Bàn Trading PC", true)
+			return true
+		"FurnBed":
+			_play_sfx("ui_open", -5.0, 0.9)
+			player.modify_stats(-5.0, -6.0, 6.0, 25.0, 0, "🛏️ Nghỉ ngơi trên Giường Phòng 101 — Cảm xúc +25% (+45 phút)")
+			player.advance_time(45.0)
+			return true
+		"FurnFridge":
+			_play_sfx("eat_crunch", -4.0, 1.0)
+			player.modify_stats(28.0, 24.0, 10.0, 6.0, 0, "🍜 Ăn mì & uống nước mát — Đói +28%, Khát +24%")
+			return true
+		"FurnTVStand":
+			_play_sfx("ui_click", -5.0, 1.1)
+			player.modify_stats(-1.0, -1.0, 1.0, 8.0, 0, "📺 Xem bản tin Tài chính trên TV — Cảm xúc +8%")
+			return true
+	return false
+
+# ==============================================================================
+# Interactive NPC Dialogue with Subtitles & Choices (NO Robotic TTS!)
+# ==============================================================================
+func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
+	if not is_instance_valid(npc):
+		return
+	npc.interact_talk()
+	var hud := _get_hud()
+	if not hud or not hud.has_method("open_dialogue"):
+		player.toast_requested.emit("💬 %s chào bạn!" % npc.npc_name, npc.marker_color)
+		return
+
+	if _active_dialogue_npc and is_instance_valid(_active_dialogue_npc):
+		_active_dialogue_npc.set_talking(false)
+	_active_dialogue_npc = npc
+	npc.set_talking(true)
+
+	var title := npc.role_label if npc.role_label != "" else npc.npc_name
+	var col := npc.marker_color
+	var choices: Array[Dictionary] = []
+	var subtitle := ""
+
+	match npc.npc_id:
+		"mina":
+			subtitle = "Chào bạn nha! Hôm nay thị trường nến xanh hay nến đỏ vậy? Ghé Mina Mart làm gói mì nóng với chai nước lấy sức cày tiếp đi!"
+			choices = [
+				{
+					"label": "🛒 Mua Combo Mì & Nước ($10 · +45 Đói, +35 Khát)",
+					"callback": _dlg_buy_consumable.bind(npc, player, 10, 45.0, 35.0, 12.0, 10.0, "eat_crunch", "🛒 Mina: Cảm ơn bạn! Combo Mì & Nước ngon tuyệt (-$10)", "💸 Không đủ $10! Ra Kho Việc Làm hoặc Bưu Cục kiếm thêm nhé."),
+				},
+				{
+					"label": "📦 Hỏi thăm Khu vực A & cách mua đồ trang trí Trọ",
+					"callback": _dlg_show_followup.bind(
+						npc, hud, title, col,
+						"Bạn mở Điện thoại Android [P] vào ShopZone đặt Sofa, TV hay PC nha! Hàng sẽ về Bưu Cục cạnh Trọ, bạn nhặt [E] mang về rồi ném [G] vào Phòng 101 là tự bung đồ luôn đó!",
+						"👍 Cảm ơn Mina! Mình hiểu rồi"
+					),
+				},
+				{
+					"label": "👋 Chào Mina, mình đi dạo tiếp nhé",
+					"callback": _close_npc_dialogue.bind(npc),
+				},
+			]
+
+		"npc1":
+			subtitle = "Ê trader! Làm ly Cà phê đá Margin Brew tỉnh táo soi biểu đồ không? Hạt rang mộc mới pha thơm nức cả phố luôn!"
+			choices = [
+				{
+					"label": "☕ Mua Cà phê đá Margin Brew ($5 · +45 Khát, +15 Vui)",
+					"callback": _dlg_buy_consumable.bind(npc, player, 5, 4.0, 45.0, 18.0, 15.0, "drink_gulp", "☕ Cà phê đá Margin Brew cực tỉnh táo (-$5, +45 Khát)", "💸 Không đủ $5 mua Cà phê đá!"),
+				},
+				{
+					"label": "🏍️ Hỏi về Trạm Xe Máy Thuê & việc giao hàng",
+					"callback": _dlg_show_followup.bind(
+						npc, hud, title, col,
+						"Chiếc xe máy xanh đậu ngay cạnh Bưu Cục chỉ $1 mỗi 18 mét thôi! Lái bằng WASD cực mượt. Còn thiếu tiền thì qua Kho Hàng phía Nam làm ca bốc vác +$22/lượt nhé!",
+						"👌 Quá xịn, cảm ơn bạn!"
+					),
+				},
+				{
+					"label": "👋 Để lát mình ghé lại nha",
+					"callback": _close_npc_dialogue.bind(npc),
+				},
+			]
+
+		"npc2":
+			subtitle = "Vào đây cháu ơi! Nồi nước dùng Phở bò hầm xương từ 4 giờ sáng ngọt lịm, ăn một bát nóng hổi là có sức trade tới tối!"
+			choices = [
+				{
+					"label": "🍜 Gọi Phở Bò Đặc Biệt ($8 · +55 Đói, +25 Khát, +18 Vui)",
+					"callback": _dlg_buy_consumable.bind(npc, player, 8, 55.0, 25.0, 14.0, 18.0, "eat_crunch", "🍜 Bát Phở bò đặc biệt thơm ngon ấm bụng (-$8, +55 Đói)", "💸 Không đủ $8 ăn Phở bò!"),
+				},
+				{
+					"label": "🏙️ Hỏi chuyện phố xá Khu vực A",
+					"callback": _dlg_show_followup.bind(
+						npc, hud, title, col,
+						"Khu A dạo này nhộn nhịp lắm cháu! Cả 4 quán đều mở cửa cho vào tận trong ngồi ăn uống. Nhớ đặt GrabBite trên điện thoại nếu bận quá nhé, hàng giao tới ngay Bưu Cục!",
+						"🙏 Cháu cảm ơn bác nhiều!"
+					),
+				},
+				{
+					"label": "👋 Cháu chào bác, lát cháu quay lại",
+					"callback": _close_npc_dialogue.bind(npc),
+				},
+			]
+
+		_:
+			subtitle = "Yo! Chào mừng tới Tech 24/7! Cần nước tăng lực cày biểu đồ đêm hay hỏi mẹo setup góc Trading Phòng 101 không?"
+			choices = [
+				{
+					"label": "🥤 Mua Nước tăng lực Coder ($4 · +40 Khát, +12 Vui)",
+					"callback": _dlg_buy_consumable.bind(npc, player, 4, 0.0, 40.0, 16.0, 12.0, "drink_gulp", "⚡ Nước tăng lực Tech 24/7 (-$4, +40 Khát, +12 Vui)", "💸 Không đủ $4 mua nước tăng lực!"),
+				},
+				{
+					"label": "🎨 Hỏi cách sơn tường & đổi sàn Phòng 101",
+					"callback": _dlg_show_followup.bind(
+						npc, hud, title, col,
+						"Mở app ShopZone trên điện thoại [P], kéo xuống mục Tuỳ biến Phòng Trọ là đổi màu sơn tường & sàn gỗ/gạch ngay tức thì! Còn muốn dịch chuyển đồ đã đặt thì nhìn vào đồ rồi bấm [F] nhé!",
+						"✨ Quá đã, thử liền!"
+					),
+				},
+				{
+					"label": "👋 Cảm ơn bạn, hẹn gặp lại!",
+					"callback": _close_npc_dialogue.bind(npc),
+				},
+			]
+
+	hud.call("open_dialogue", title, col, subtitle, choices, npc.blip_key)
+
+func _dlg_buy_consumable(
+	npc: NpcResident,
+	player: RigTestPlayer,
+	cost: int,
+	d_hunger: float,
+	d_thirst: float,
+	d_bladder: float,
+	d_mood: float,
+	consume_sfx: String,
+	ok_msg: String,
+	fail_msg: String
+) -> void:
+	_close_npc_dialogue(npc)
+	if not is_instance_valid(player):
+		return
+	if player.cash < cost:
+		player.toast_requested.emit(fail_msg, Color("#ef4444"))
+	else:
+		_play_sfx("cash_register", -3.5, 1.0)
+		if consume_sfx != "":
+			_play_sfx(consume_sfx, -4.5, 1.0)
+		player.modify_stats(d_hunger, d_thirst, d_bladder, d_mood, -cost, ok_msg)
+
+func _dlg_show_followup(
+	npc: NpcResident,
+	hud: CanvasLayer,
+	title: String,
+	col: Color,
+	body_text: String,
+	ack_label: String
+) -> void:
+	if is_instance_valid(npc):
+		npc.interact_talk()
+	if not is_instance_valid(hud) or not hud.has_method("open_dialogue"):
+		return
+	var follow_choices: Array[Dictionary] = [
+		{
+			"label": ack_label,
+			"callback": _close_npc_dialogue.bind(npc),
+		}
+	]
+	hud.call("open_dialogue", title, col, body_text, follow_choices, npc.blip_key if is_instance_valid(npc) else "mina")
+
+func _close_npc_dialogue(npc: NpcResident) -> void:
+	if is_instance_valid(npc):
+		npc.set_talking(false)
+	if _active_dialogue_npc == npc:
+		_active_dialogue_npc = null
+	var hud := _get_hud()
+	if hud and hud.has_method("close_dialogue"):
+		hud.call("close_dialogue")
+
+# ==============================================================================
+# Physical Pickupable & Throwable World Items + Parcel Unbox Magic
+# ==============================================================================
+func _spawn_startup_world_items() -> void:
+	# 1. Chổi quét outside Trọ Khu A & outside Kho Việc Làm (leaning visibly!)
+	spawn_world_item("broom", Vector3(-16.2, SIDEWALK_Y + 0.68, -9.2), "Chổi quét", {}, true, Vector3(12.0, 22.0, -14.0))
+	spawn_world_item("broom", Vector3(12.2, SIDEWALK_Y + 0.68, 8.8), "Chổi quét", {}, true, Vector3(-12.0, -155.0, 14.0))
+
+	# 2. Xô nước Greenbound right beside Sand Pouring Patch
+	spawn_world_item("bucket", Vector3(10.5, SIDEWALK_Y + 0.25, 8.2), "Xô nước Greenbound", {}, true, Vector3.ZERO)
+
+	# 3. Máy Scan 3D sitting on Mina Mart checkout stand
+	spawn_world_item("scanner", Vector3(13.8, 1.15, -8.2), "Máy Scan 3D", {}, true, Vector3(0.0, 32.0, 0.0))
+
+	# 4. Cốc cà phê on Margin Brew Café patio table
+	spawn_world_item("mug", Vector3(23.5, SIDEWALK_Y + 0.78, -7.2), "Cốc cà phê Margin Brew", {}, true, Vector3(0.0, 25.0, 0.0))
+
+func spawn_world_item(
+	item_id: String,
+	world_pos: Vector3,
+	label: String = "",
+	meta: Dictionary = {},
+	freeze_initial: bool = false,
+	rot_deg: Vector3 = Vector3.ZERO,
+	custom_tag: String = ""
+) -> RigidBody3D:
+	var disp_label := label if label != "" else String(WORLD_ITEM_DEFAULTS.get(item_id, item_id))
+	var uid := _world_item_uid_seq
+	_world_item_uid_seq += 1
+
+	var body := RigidBody3D.new()
+	body.name = "WorldItem_%s_%d" % [item_id, uid]
+	body.collision_layer = 4
+	body.collision_mask = 1
+	body.continuous_cd = true
+	body.contact_monitor = true
+	body.max_contacts_reported = 4
+	body.linear_damp = 0.35
+	body.angular_damp = 0.65
+	body.mass = 1.65 if item_id == "parcel" else 0.85
+	body.freeze = freeze_initial
+	body.position = world_pos
+	body.rotation_degrees = rot_deg
+	add_child(body)
+
+	var col := CollisionShape3D.new()
+	col.name = "ItemCollider"
+	match item_id:
+		"broom":
+			var cap := CapsuleShape3D.new()
+			cap.radius = 0.06
+			cap.height = 1.28
+			col.shape = cap
+		"bucket":
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.16
+			cyl.height = 0.30
+			col.shape = cyl
+		"scanner":
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(0.14, 0.22, 0.18)
+			col.shape = bx
+		"mug":
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.055
+			cyl.height = 0.12
+			col.shape = cyl
+		"food_bag":
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(0.28, 0.32, 0.18)
+			col.shape = bx
+		_:
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(0.46, 0.34, 0.40)
+			col.shape = bx
+	body.add_child(col)
+
+	var vis := _create_world_item_mesh(item_id, meta)
+	body.add_child(vis)
+
+	# Upright floating tag managed as sibling on world root so spinning RigidBody never flips text upside down
+	var tag := _label3d(
+		custom_tag if custom_tag != "" else ("📦 " + disp_label if item_id == "parcel" else disp_label),
+		24 if item_id in ["parcel", "food_bag"] else 20,
+		Color("#fde047") if item_id == "parcel" else (Color("#fb923c") if item_id == "food_bag" else Color("#e0f2fe")),
+		true
+	)
+	tag.pixel_size = 0.0032
+	tag.outline_size = 8
+	tag.position = world_pos + Vector3(0.0, 0.50, 0.0)
+	add_child(tag)
+
+	var entry := {
+		"uid": uid,
+		"body": body,
+		"item_id": item_id,
+		"label": disp_label,
+		"meta": meta.duplicate(true),
+		"tag": tag,
+		"tag_always_far": (item_id in ["parcel", "food_bag"]),
+		"thrown": not freeze_initial,
+		"landed_sfx_played": freeze_initial,
+		"room101_timer": 0.0,
+		"age": 0.0,
+		"unboxed": false,
+	}
+	_world_items.append(entry)
+	return body
+
+func spawn_thrown_item(item_id: String, spawn_pos: Vector3, throw_vel: Vector3, meta: Dictionary = {}) -> RigidBody3D:
+	var label := String(meta.get("label", meta.get("item_name", WORLD_ITEM_DEFAULTS.get(item_id, item_id))))
+	if item_id == "parcel" and not label.begins_with("Kiện hàng") and meta.has("item_name"):
+		label = "Kiện hàng: %s" % String(meta.item_name)
+	var custom_tag := ("📦 %s [E] Nhặt" % String(meta.get("item_name", label))) if item_id == "parcel" else ""
+	var body := spawn_world_item(item_id, spawn_pos, label, meta, false, Vector3.ZERO, custom_tag)
+	body.linear_velocity = throw_vel
+	body.angular_velocity = Vector3(
+		randf_range(-2.8, 2.8),
+		randf_range(-3.8, 3.8),
+		randf_range(-2.8, 2.8)
+	)
+	return body
+
+func _create_world_item_mesh(item_id: String, _meta: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ItemVisual"
+	match item_id:
+		"broom":
+			var m := RigTestArena.create_prop_mesh("broom")
+			root.add_child(m)
+		"scanner":
+			var m := RigTestArena.create_prop_mesh("scanner")
+			m.position = Vector3(0.0, -0.09, 0.0)
+			root.add_child(m)
+		"mug":
+			var m := RigTestArena.create_prop_mesh("mug")
+			m.position = Vector3(0.0, -0.055, 0.0)
+			root.add_child(m)
+		"bucket":
+			var wall_m := _mat(Color("#2d76b8"), 0.36, 0.22)
+			var rim_m := _mat(Color("#cbd5e1"), 0.25, 0.85)
+			var water_m := _mat(Color(0.24, 0.72, 0.96, 0.86), 0.08, 0.05, Color("#38bdf8"), 0.28)
+			water_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var body_mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.155
+			cm.bottom_radius = 0.115
+			cm.height = 0.28
+			body_mi.mesh = cm
+			body_mi.material_override = wall_m
+			root.add_child(body_mi)
+
+			var rim_mi := MeshInstance3D.new()
+			var tor := TorusMesh.new()
+			tor.inner_radius = 0.145
+			tor.outer_radius = 0.165
+			rim_mi.mesh = tor
+			rim_mi.position = Vector3(0.0, 0.135, 0.0)
+			rim_mi.material_override = rim_m
+			root.add_child(rim_mi)
+
+			var water_mi := MeshInstance3D.new()
+			var wc := CylinderMesh.new()
+			wc.top_radius = 0.142
+			wc.bottom_radius = 0.142
+			wc.height = 0.02
+			water_mi.mesh = wc
+			water_mi.position = Vector3(0.0, 0.095, 0.0)
+			water_mi.material_override = water_m
+			root.add_child(water_mi)
+		"food_bag":
+			var kraft := _mat(Color("#d2a679"), 0.82, 0.0)
+			var stripe := _mat(Color("#ea580c"), 0.45, 0.05, Color("#f97316"), 0.25)
+			var fold := _mat(Color("#b7885a"), 0.85, 0.0)
+			_box(root, "BagBody", Vector3(0.0, -0.02, 0.0), Vector3(0.26, 0.28, 0.16), kraft, false)
+			_box(root, "BagFold", Vector3(0.0, 0.125, 0.0), Vector3(0.265, 0.045, 0.11), fold, false)
+			_box(root, "BagBrandA", Vector3(0.0, 0.0, 0.083), Vector3(0.18, 0.09, 0.006), stripe, false)
+			_box(root, "BagBrandB", Vector3(0.0, 0.0, -0.083), Vector3(0.18, 0.09, 0.006), stripe, false)
+		_:
+			# Crisp shipping parcel cardboard box with cross tape & white barcode sticker
+			var card := _mat(Color("#c4935f"), 0.84, 0.0)
+			var tape := _mat(Color("#ebd7aa"), 0.52, 0.02)
+			var label_m := _mat(Color("#f8fafc"), 0.45, 0.0, Color("#ffffff"), 0.12)
+			var barcode := _mat(Color("#1e293b"), 0.65, 0.0)
+			var accent := _mat(Color("#0ea5e9"), 0.4, 0.05, Color("#38bdf8"), 0.35)
+			_box(root, "ParcelBox", Vector3.ZERO, Vector3(0.46, 0.34, 0.40), card, false)
+			_box(root, "TapeTopX", Vector3(0.0, 0.172, 0.0), Vector3(0.466, 0.008, 0.068), tape, false)
+			_box(root, "TapeTopZ", Vector3(0.0, 0.172, 0.0), Vector3(0.068, 0.008, 0.406), tape, false)
+			_box(root, "ShipLabel", Vector3(0.11, 0.174, 0.10), Vector3(0.16, 0.004, 0.11), label_m, false)
+			_box(root, "Barcode", Vector3(0.11, 0.177, 0.11), Vector3(0.11, 0.003, 0.032), barcode, false)
+			_box(root, "SideSticker", Vector3(0.0, 0.04, 0.203), Vector3(0.18, 0.10, 0.006), label_m, false)
+			_box(root, "SideStripe", Vector3(0.0, 0.08, 0.205), Vector3(0.18, 0.022, 0.006), accent, false)
+	return root
+
+func _pickup_world_item_by_uid(uid: int, player: RigTestPlayer) -> bool:
+	for i in _world_items.size():
+		var entry: Dictionary = _world_items[i]
+		if int(entry.uid) != uid:
+			continue
+		var item_id: String = String(entry.item_id)
+		var label: String = String(entry.label)
+		var meta: Dictionary = entry.meta
+		var picked_ok := true
+		if player.has_method("pickup_world_item"):
+			picked_ok = bool(player.call("pickup_world_item", item_id, label, meta))
+		elif player.has_method("equip_prop"):
+			player.call("equip_prop", item_id)
+		if not picked_ok:
+			return false
+
+		_play_sfx("ui_click", -4.5, 1.12)
+		var body: RigidBody3D = entry.body
+		var tag: Label3D = entry.tag
+		if is_instance_valid(body):
+			body.queue_free()
+		if is_instance_valid(tag):
+			tag.queue_free()
+		_world_items.remove_at(i)
+
+		if item_id == "parcel":
+			var wp := Vector3(-14.0, SIDEWALK_Y, -9.4)
+			if player.has_method("set_waypoint"):
+				player.call("set_waypoint", wp, "Trọ Khu A — Ném [G] vào Phòng 101")
+			set_waypoint_beacon(wp, "Phòng 101 — Ném [G] mở hộp!")
+			player.toast_requested.emit("📦 Đang ôm %s! Mang về Phòng 101 rồi bấm [G] để ném mở hộp!" % label, Color("#38bdf8"))
+		elif item_id == "food_bag":
+			player.toast_requested.emit("🍔 Đang cầm %s! Bấm Chuột trái để ăn hoặc [G] để ném." % label, Color("#fb923c"))
+		else:
+			player.toast_requested.emit("✋ Đã nhặt: %s (Chuột trái: Dùng | [G] Ném)" % label, Color("#4ade80"))
+		return true
+	return false
+
+func _update_world_items(delta: float) -> void:
+	var to_unbox: Array[Dictionary] = []
+	for i in range(_world_items.size() - 1, -1, -1):
+		var entry: Dictionary = _world_items[i]
+		var body: RigidBody3D = entry.body
+		var tag: Label3D = entry.tag
+		if not is_instance_valid(body):
+			if is_instance_valid(tag):
+				tag.queue_free()
+			_world_items.remove_at(i)
+			continue
+
+		entry.age = float(entry.age) + delta
+
+		# Safety clamp so thrown items never fall into void
+		if body.global_position.y < -60.0:
+			body.global_position = Vector3(body.global_position.x, SIDEWALK_Y + 0.6, body.global_position.z)
+			body.linear_velocity = Vector3.ZERO
+
+		# Keep floating label neatly above the RigidBody without tumbling upside-down
+		if is_instance_valid(tag):
+			var y_off := (0.85 if String(entry.item_id) == "broom" else 0.44) + float(body.get_meta("tag_y_extra", 0.0))
+			tag.global_position = body.global_position + Vector3(0.0, y_off, 0.0)
+			if _tracked_player and is_instance_valid(_tracked_player):
+				var dp := _tracked_player.global_position.distance_to(body.global_position)
+				var max_vis := 20.0 if bool(entry.get("tag_always_far", false)) else 7.2
+				tag.visible = body.is_visible_in_tree() and dp < max_vis
+			else:
+				tag.visible = body.is_visible_in_tree()
+
+		# Play crisp box_drop SFX when a thrown physical object lands
+		if bool(entry.thrown) and not bool(entry.landed_sfx_played) and float(entry.age) > 0.10:
+			if body.get_contact_count() > 0 or (float(entry.age) > 0.40 and body.linear_velocity.length() < 0.75):
+				entry.landed_sfx_played = true
+				_play_sfx("box_drop", -4.5, randf_range(0.92, 1.08))
+
+		# PARCEL UNBOX MAGIC: thrown or landed parcel inside Room 101 pops open into actual 3D furniture!
+		if String(entry.item_id) == "parcel" and not bool(entry.unboxed):
+			if is_inside_room101(body.global_position):
+				var near_floor := body.global_position.y <= APT_POS.y + 0.95
+				var settled := (body.get_contact_count() > 0 or body.linear_velocity.length() < 2.2 or float(entry.age) > 0.35)
+				if near_floor and settled:
+					entry.room101_timer = float(entry.room101_timer) + delta
+					if float(entry.room101_timer) >= 0.45:
+						entry.unboxed = true
+						to_unbox.append(entry)
+			else:
+				entry.room101_timer = 0.0
+
+	for u_entry in to_unbox:
+		_unbox_parcel_in_room101(u_entry)
+
+func _find_safe_unbox_pos(raw_local: Vector3) -> Vector3:
+	var lx := clampf(raw_local.x, -4.15, 4.15)
+	var lz := clampf(raw_local.z, -3.65, 3.45)
+	# Keep clear of WC stall corner (X < -1.95 and Z > 0.60)
+	if lx < -1.75 and lz > 0.45:
+		lx = -1.35
+	# Keep clear of front doorway entry corridor (abs(X) < 1.10 and Z > 2.85)
+	if absf(lx) < 1.15 and lz > 2.65:
+		lz = 2.40
+	return Vector3(lx, 0.04, lz)
+
+func _unbox_parcel_in_room101(entry: Dictionary) -> void:
+	var body: RigidBody3D = entry.body
+	var tag: Label3D = entry.tag
+	var world_land := body.global_position if is_instance_valid(body) else (APT_POS + Vector3(0.0, 0.04, 0.0))
+	var meta: Dictionary = entry.meta
+	var furn_id: String = String(meta.get("furn_id", "FurnSofa"))
+	if not FURN_CATALOG.has(furn_id):
+		furn_id = "FurnSofa"
+
+	var safe_local := _find_safe_unbox_pos(world_land - APT_POS)
+	# Aim furniture cleanly toward Room 101 center in tidy 90-degree increments
+	var to_center := Vector2(-safe_local.x, -safe_local.z)
+	var rot_deg := 0.0
+	if to_center.length() > 0.5:
+		rot_deg = snappedf(rad_to_deg(atan2(to_center.x, to_center.y)), 90.0)
+
+	_spawn_room_furniture_item(furn_id, safe_local, rot_deg)
+	_save_room101_layout()
+	_play_sfx("box_unbox", -2.5, 1.0)
+	_spawn_unbox_burst_vfx(APT_POS + safe_local + Vector3(0.0, 0.20, 0.0))
+
+	if _tracked_player and is_instance_valid(_tracked_player):
+		_tracked_player.toast_requested.emit("📦 Đã mở kiện hàng! Bấm [F] hoặc [B] để xoay/sắp xếp đồ!", Color("#4ade80"))
+
+	if is_instance_valid(body):
+		body.queue_free()
+	if is_instance_valid(tag):
+		tag.queue_free()
+	_world_items.erase(entry)
+
+func _spawn_unbox_burst_vfx(world_pos: Vector3) -> void:
+	var ring := MeshInstance3D.new()
+	ring.name = "UnboxBurstRing"
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.25
+	tor.outer_radius = 0.36
+	tor.rings = 28
+	tor.ring_segments = 10
+	ring.mesh = tor
+	ring.position = world_pos
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.90, 0.35, 0.92)
+	mat.emission_enabled = true
+	mat.emission = Color("#fde047")
+	mat.emission_energy_multiplier = 3.2
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = mat
+	add_child(ring)
+
+	_unbox_vfx_list.append({
+		"node": ring,
+		"mat": mat,
+		"t": 0.0,
+		"dur": 0.65,
+	})
+
+func _update_unbox_vfx(delta: float) -> void:
+	for i in range(_unbox_vfx_list.size() - 1, -1, -1):
+		var fx: Dictionary = _unbox_vfx_list[i]
+		fx.t = float(fx.t) + delta
+		var p := clampf(float(fx.t) / float(fx.dur), 0.0, 1.0)
+		var node: MeshInstance3D = fx.node
+		var mat: StandardMaterial3D = fx.mat
+		if is_instance_valid(node):
+			var sc := lerpf(0.65, 3.6, 1.0 - pow(1.0 - p, 2.0))
+			node.scale = Vector3(sc, sc * 0.5, sc)
+			node.position.y += delta * 0.65
+			mat.albedo_color.a = (1.0 - p) * 0.90
+			mat.emission_energy_multiplier = (1.0 - p) * 3.2
+		if p >= 1.0:
+			if is_instance_valid(node):
+				node.queue_free()
+			_unbox_vfx_list.remove_at(i)
+
+# ==============================================================================
+# Online Order -> Bưu Cục Pickup Loop (called by Android Phone ShopZone & GrabBite)
+# ==============================================================================
+func order_online_item(category: String, item_id: String, price: int, item_name: String) -> bool:
+	var player := _tracked_player as RigTestPlayer
+	if not player or not is_instance_valid(player):
+		return false
+	if player.cash < price:
+		_play_sfx("ui_click", -5.0, 0.72)
+		player.toast_requested.emit("💸 Không đủ $%d để đặt '%s'!" % [price, item_name], Color("#ef4444"))
+		return false
+
+	_play_sfx("cash_register", -3.5, 1.04)
+	_play_sfx("sms_notify", -3.0, 1.0)
+	player.modify_stats(0.0, 0.0, 0.0, 3.0, -price, "📱 Đã đặt '%s' (-$%d)! Hàng đã tới Bưu Cục Khu A!" % [item_name, price])
+
+	# Stagger neatly across Bưu Cục pickup pallet with generous spacing so labels never overlap
+	var slot_offsets := [
+		Vector3(0.76, 0.0, 0.06),
+		Vector3(-0.78, 0.0, 0.08),
+		Vector3(0.0, 0.0, -0.18),
+		Vector3(-0.42, 0.0, -0.22),
+		Vector3(0.42, 0.0, -0.22),
+	]
+	var off: Vector3 = slot_offsets[_order_stagger_idx % slot_offsets.size()]
+	var tag_y_extra := 0.16 if (_order_stagger_idx % 2 == 1) else 0.0
+	_order_stagger_idx += 1
+	var spawn_pos := BUU_CUC_PALLET_POS + off
+
+	var is_food := (category == "food")
+	var w_item_id := "food_bag" if is_food else "parcel"
+	var w_label := ("Túi đồ ăn: %s" % item_name) if is_food else ("Kiện hàng: %s" % item_name)
+	var float_tag := ("🍔 %s [E] Lấy" % item_name) if is_food else ("📦 %s [E] Lấy" % item_name)
+	var meta := {
+		"category": category,
+		"item_id": item_id,
+		"item_name": item_name,
+		"label": w_label,
+	}
+	if is_food:
+		meta["food_id"] = item_id
+	else:
+		meta["furn_id"] = item_id
+
+	var body := spawn_world_item(w_item_id, spawn_pos, w_label, meta, false, Vector3(0.0, randf_range(-18.0, 18.0), 0.0), float_tag)
+	body.set_meta("tag_y_extra", tag_y_extra)
+	body.linear_velocity = Vector3(0.0, -0.4, 0.0)
+
+	# Push SMS to Android Phone + update GPS waypoint to Bưu Cục
+	var hud := _get_hud()
+	if hud and hud.has_method("push_phone_sms"):
+		var sms_body := (
+			"Đơn GrabBite '%s' đã tới Bưu Cục Khu A! Ra lấy [E] rồi bấm Chuột trái thưởng thức ngay nhé." % item_name
+			if is_food else
+			"Kiện hàng '%s' đã tới Bưu cục! Ra Khu Nhận Đồ Ship lấy rồi đem về ném vào Phòng 101 nhé." % item_name
+		)
+		hud.call("push_phone_sms", "Bưu Cục Khu A", sms_body)
+
+	var wp_pos := Vector3(-7.6, SIDEWALK_Y, -8.35)
+	if player.has_method("set_waypoint"):
+		player.call("set_waypoint", wp_pos, "Bưu Cục — %s" % item_name)
+	set_waypoint_beacon(wp_pos, "Bưu Cục — %s" % item_name)
+	return true
+
+# ==============================================================================
+# 1. Sky Shader, Dynamic Day/Night Cycle & Weather
+# ==============================================================================
+func _setup_sky_and_lighting() -> void:
+	var sky := Sky.new()
+	if ResourceLoader.exists(SKY_SHADER_PATH):
+		var sh: Shader = load(SKY_SHADER_PATH)
+		if sh:
+			_sky_mat = ShaderMaterial.new()
+			_sky_mat.shader = sh
+			sky.sky_material = _sky_mat
+	if sky.sky_material == null:
+		var psky := ProceduralSkyMaterial.new()
+		psky.sky_top_color = Color("#2e62a3")
+		psky.sky_horizon_color = Color("#f2cba0")
+		psky.ground_bottom_color = Color("#3e4754")
+		psky.ground_horizon_color = Color("#c8b69e")
+		psky.sun_angle_max = 18.0
+		sky.sky_material = psky
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.72
+	env.ambient_light_energy = 0.68
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.88
+	env.ssao_enabled = true
+	env.ssao_radius = 0.55
+	env.ssao_intensity = 1.55
+	env.glow_enabled = true
+	env.glow_intensity = 0.28
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.12
+	env.fog_enabled = true
+	env.fog_light_color = Color("#e3ccb4")
+	env.fog_sun_scatter = 0.30
+	env.fog_density = 0.0020
+	env.fog_sky_affect = 0.12
+
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "DistrictAEnvironment"
+	_world_env.environment = env
+	add_child(_world_env)
+
+	_sun_light = DirectionalLight3D.new()
+	_sun_light.name = "GoldenHourSun"
+	_sun_light.light_color = Color("#ffe0b5")
+	_sun_light.light_energy = 1.42
+	_sun_light.shadow_enabled = true
+	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun_light.directional_shadow_max_distance = 85.0
+	_sun_light.shadow_bias = 0.025
+	_sun_light.shadow_normal_bias = 1.15
+	_sun_light.position = Vector3(26.0, 26.0, 24.0)
+	add_child(_sun_light)
+	_sun_light.look_at(Vector3.ZERO, Vector3.UP)
+
+	_fill_light = DirectionalLight3D.new()
+	_fill_light.name = "UrbanSkyFill"
+	_fill_light.light_color = Color("#9bc4f2")
+	_fill_light.light_energy = 0.34
+	_fill_light.shadow_enabled = false
+	_fill_light.position = Vector3(-24.0, 16.0, -22.0)
+	add_child(_fill_light)
+	_fill_light.look_at(Vector3.ZERO, Vector3.UP)
+
+func _build_rain_system() -> void:
+	_rain_particles = GPUParticles3D.new()
+	_rain_particles.name = "DistrictRainParticles"
+	_rain_particles.amount = 900
+	_rain_particles.lifetime = 0.80
+	_rain_particles.emitting = false
+	_rain_particles.visibility_aabb = AABB(Vector3(-20, -16, -20), Vector3(40, 20, 40))
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(15.0, 0.8, 15.0)
+	pmat.direction = Vector3(0.06, -1.0, 0.03)
+	pmat.spread = 3.5
+	pmat.initial_velocity_min = 17.0
+	pmat.initial_velocity_max = 21.0
+	pmat.gravity = Vector3(0.0, -9.8, 0.0)
+	_rain_particles.process_material = pmat
+
+	var streak := BoxMesh.new()
+	streak.size = Vector3(0.016, 0.58, 0.016)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.75, 0.88, 1.0, 0.48)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	streak.material = smat
+	_rain_particles.draw_pass_1 = streak
+
+	_rain_particles.position = Vector3(0.0, 12.0, 0.0)
+	add_child(_rain_particles)
+
+func _update_day_night_and_weather(_delta: float) -> void:
+	if not _world_env or not _world_env.environment:
+		return
+	var env := _world_env.environment
+	var minutes := 990.0
+	if _tracked_player and is_instance_valid(_tracked_player):
+		minutes = float(_tracked_player.get("game_minutes"))
+
+	# Compute normalized sun height (-1 midnight .. +1 noon)
+	var hour := fposmod(minutes / 60.0, 24.0)
+	var sun_angle := ((hour - 6.0) / 12.0) * PI
+	var sun_elev := sin(sun_angle)
+	var day_factor := clampf((sun_elev + 0.14) / 0.42, 0.0, 1.0)
+	var golden_factor := clampf(1.0 - absf(sun_elev - 0.24) / 0.34, 0.0, 1.0) * day_factor
+	var night_factor := 1.0 - day_factor
+
+	if _sun_light:
+		var az := deg_to_rad(35.0 + (hour - 6.0) * 10.0)
+		var elev_clamp := maxf(0.12, absf(sun_elev))
+		var dir_vec := Vector3(cos(az) * cos(elev_clamp), sin(elev_clamp), sin(az) * cos(elev_clamp)).normalized()
+		if sun_elev < 0.0:
+			_sun_light.position = Vector3(-18.0, 24.0, -18.0)
+			_sun_light.light_color = Color("#7ea6dc")
+			_sun_light.light_energy = 0.26
+		else:
+			_sun_light.position = dir_vec * 32.0
+			var noon_col := Color("#fff5e6")
+			var gold_col := Color("#ffbe78")
+			_sun_light.light_color = noon_col.lerp(gold_col, golden_factor)
+			_sun_light.light_energy = lerpf(0.35, 1.50, clampf(sun_elev + 0.25, 0.0, 1.0))
+		_sun_light.look_at(Vector3.ZERO, Vector3.UP)
+
+	if _fill_light:
+		_fill_light.light_color = Color("#9bc4f2").lerp(Color("#2a3f66"), night_factor)
+		_fill_light.light_energy = lerpf(0.36, 0.16, night_factor)
+
+	var cloud_cov := 0.50
+	var weather_dim := 1.0
+	var extra_fog := 0.0
+	if weather_mode == "cloudy":
+		cloud_cov = 0.80
+		weather_dim = 0.68
+		extra_fog = 0.0012
+	elif weather_mode == "rain":
+		cloud_cov = 0.94
+		weather_dim = 0.44
+		extra_fog = 0.0038
+
+	if _sun_light:
+		_sun_light.light_energy *= weather_dim
+
+	# Inside a dedicated shop interior: keep ambient clean & disable outdoor fog!
+	if active_interior_id != "":
+		env.ambient_light_energy = 0.52
+		env.tonemap_exposure = 0.92
+		env.fog_enabled = false
+	else:
+		env.fog_enabled = true
+		env.ambient_light_energy = lerpf(0.70, 0.24, night_factor) * lerpf(1.0, 0.75, 1.0 - weather_dim)
+		env.tonemap_exposure = lerpf(0.90, 0.78, night_factor * 0.6)
+		var day_fog := Color("#e3ccb4").lerp(Color("#9aa8b8"), 1.0 - weather_dim)
+		var night_fog := Color("#162033")
+		env.fog_light_color = day_fog.lerp(night_fog, night_factor)
+		env.fog_density = lerpf(0.0018, 0.0032, night_factor) + extra_fog
+
+	if _sky_mat:
+		var day_fog_c := Color("#e3ccb4").lerp(Color("#9aa8b8"), 1.0 - weather_dim)
+		var night_fog_c := Color("#162033")
+		var z_day := Color(0.14, 0.36, 0.72).lerp(Color(0.24, 0.30, 0.40), 1.0 - weather_dim)
+		var z_night := Color(0.02, 0.04, 0.10)
+		var h_day := Color(0.78, 0.86, 0.95).lerp(Color(0.98, 0.72, 0.47), golden_factor)
+		h_day = h_day.lerp(Color(0.55, 0.62, 0.70), 1.0 - weather_dim)
+		var h_night := Color(0.07, 0.10, 0.18)
+
+		_sky_mat.set_shader_parameter("zenith_color", z_day.lerp(z_night, night_factor))
+		_sky_mat.set_shader_parameter("mid_sky_color", Color(0.32, 0.56, 0.84).lerp(Color(0.04, 0.07, 0.15), night_factor))
+		_sky_mat.set_shader_parameter("horizon_color", h_day.lerp(h_night, night_factor))
+		_sky_mat.set_shader_parameter("anti_sun_horizon_color", Color(0.68, 0.72, 0.82).lerp(Color(0.05, 0.08, 0.14), night_factor))
+		_sky_mat.set_shader_parameter("horizon_mist_color", day_fog_c.lerp(night_fog_c, night_factor))
+		_sky_mat.set_shader_parameter("cloud_coverage", cloud_cov)
+		_sky_mat.set_shader_parameter("cloud_lit_color", Color(1.0, 0.94, 0.86).lerp(Color(0.18, 0.22, 0.32), night_factor))
+		_sky_mat.set_shader_parameter("cloud_underside_color", Color(0.96, 0.70, 0.48).lerp(Color(0.12, 0.15, 0.22), night_factor))
+		_sky_mat.set_shader_parameter("cloud_shadow_color", Color(0.45, 0.49, 0.64).lerp(Color(0.06, 0.08, 0.13), night_factor))
+		_sky_mat.set_shader_parameter("sun_energy", lerpf(11.0, 0.5, night_factor) * weather_dim)
+		_sky_mat.set_shader_parameter("exposure_scale", lerpf(1.08, 0.75, night_factor))
+
+	var lamp_power := clampf(night_factor * 1.45 + (0.45 if weather_mode == "rain" else 0.0), 0.15, 2.2)
+	for sl in _street_lights:
+		if is_instance_valid(sl):
+			sl.light_energy = lamp_power
+
+	var headlight_energy := clampf(night_factor * 2.5 + (0.6 if weather_mode == "rain" else 0.12), 0.12, 2.8)
+	for hl in _traffic_headlights:
+		if is_instance_valid(hl):
+			hl.light_energy = headlight_energy
+
+	if _asphalt_mat:
+		if weather_mode == "rain":
+			_asphalt_mat.roughness = 0.24
+			_asphalt_mat.albedo_color = Color(0.58, 0.62, 0.68)
+		else:
+			_asphalt_mat.roughness = 0.86
+			_asphalt_mat.albedo_color = Color(0.96, 0.96, 0.96)
+
+	if _rain_particles:
+		_rain_particles.emitting = (weather_mode == "rain" and active_interior_id == "")
+		if _rain_particles.emitting and _tracked_player and is_instance_valid(_tracked_player):
+			_rain_particles.global_position = _tracked_player.global_position + Vector3(0.0, 11.5, 0.0)
+
+# ==============================================================================
+# 2. Textured Roads, Sidewalks, Curbs & Crosswalks
+# ==============================================================================
+func _build_roads_and_sidewalks() -> void:
+	_asphalt_mat = _textured_mat(TEX_DIR + "asphalt_albedo.png", Color("#3a404a"), 0.86, 0.02, Vector3(0.24, 0.24, 0.24))
+	var sidewalk_mat := _textured_mat(TEX_DIR + "sidewalk_albedo.png", Color("#c6c1b7"), 0.84, 0.02, Vector3(0.42, 0.42, 0.42))
+	var curb_mat := _mat(Color("#9a978f"), 0.82, 0.02)
+	var white_paint := _mat(Color("#ebe7dd"), 0.72, 0.0)
+	var yellow_paint := _mat(Color("#ebb834"), 0.68, 0.0)
+	var perimeter_mat := _mat(Color("#47515e"), 0.78, 0.12)
+
+	_box(self, "RoadAsphaltBase", Vector3(0.0, -0.25, 0.0), Vector3(150.0, 0.50, 150.0), _asphalt_mat, true)
+
+	var quads := [
+		{"name": "NW", "x0": -36.0, "x1": -4.72, "z0": -30.0, "z1": -4.72, "cx": -4.61, "cz": -4.61},
+		{"name": "NE", "x0": 4.72, "x1": 36.0, "z0": -30.0, "z1": -4.72, "cx": 4.61, "cz": -4.61},
+		{"name": "SW", "x0": -36.0, "x1": -4.72, "z0": 4.72, "z1": 30.0, "cx": -4.61, "cz": 4.61},
+		{"name": "SE", "x0": 4.72, "x1": 36.0, "z0": 4.72, "z1": 30.0, "cx": 4.61, "cz": 4.61},
+	]
+	for q in quads:
+		var x0: float = q.x0
+		var x1: float = q.x1
+		var z0: float = q.z0
+		var z1: float = q.z1
+		var w := x1 - x0
+		var d := z1 - z0
+		var center_x := (x0 + x1) * 0.5
+		var center_z := (z0 + z1) * 0.5
+		_box(self, "Sidewalk_%s" % q.name, Vector3(center_x, SIDEWALK_Y * 0.5, center_z), Vector3(w, SIDEWALK_Y, d), sidewalk_mat, true)
+
+		var cx: float = q.cx
+		var cz: float = q.cz
+		_box(self, "CurbNS_%s" % q.name, Vector3(cx, 0.075, center_z), Vector3(0.22, 0.15, d + 0.22), curb_mat, true)
+		_box(self, "CurbEW_%s" % q.name, Vector3(center_x, 0.075, cz), Vector3(w, 0.15, 0.22), curb_mat, true)
+
+	_box(self, "OuterPadN", Vector3(0.0, 0.07, -46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
+	_box(self, "OuterPadS", Vector3(0.0, 0.07, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
+	_box(self, "OuterPadW", Vector3(-52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
+	_box(self, "OuterPadE", Vector3(52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
+
+	for side in [-6.0, 6.0]:
+		for i in range(-3, 4):
+			_box(self, "CrossX_%d_%d" % [int(side), i], Vector3(side, 0.008, float(i) * 1.05), Vector3(2.2, 0.008, 0.48), white_paint, false)
+			_box(self, "CrossZ_%d_%d" % [int(side), i], Vector3(float(i) * 1.05, 0.008, side), Vector3(0.48, 0.008, 2.2), white_paint, false)
+		_box(self, "StopX_%d" % int(side), Vector3(side * 1.30, 0.008, 0.0), Vector3(0.28, 0.008, 8.2), white_paint, false)
+		_box(self, "StopZ_%d" % int(side), Vector3(0.0, 0.008, side * 1.30), Vector3(8.2, 0.008, 0.28), white_paint, false)
+
+	for sgn in [-1.0, 1.0]:
+		for offset in [-0.14, 0.14]:
+			_box(self, "YellowEW", Vector3(sgn * 28.0, 0.008, offset), Vector3(38.0, 0.008, 0.11), yellow_paint, false)
+			_box(self, "YellowNS", Vector3(offset, 0.008, sgn * 25.0), Vector3(0.11, 0.008, 32.0), yellow_paint, false)
+
+	_add_invisible_wall("BoundNorth", Vector3(0.0, 2.0, -30.5), Vector3(74.0, 4.0, 0.6))
+	_add_invisible_wall("BoundSouth", Vector3(0.0, 2.0, 30.5), Vector3(74.0, 4.0, 0.6))
+	_add_invisible_wall("BoundWest", Vector3(-36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
+	_add_invisible_wall("BoundEast", Vector3(36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
+
+	for bx in [-3.2, -1.6, 0.0, 1.6, 3.2]:
+		_cyl(self, "ExitBollardN", Vector3(bx, 0.42, -29.8), 0.10, 0.84, perimeter_mat, true)
+		_cyl(self, "ExitBollardS", Vector3(bx, 0.42, 29.8), 0.10, 0.84, perimeter_mat, true)
+	for bz in [-3.2, -1.6, 0.0, 1.6, 3.2]:
+		_cyl(self, "ExitBollardW", Vector3(-35.4, 0.42, bz), 0.10, 0.84, perimeter_mat, true)
+		_cyl(self, "ExitBollardE", Vector3(35.4, 0.42, bz), 0.10, 0.84, perimeter_mat, true)
+
+# ==============================================================================
+# 3. NW Block — TRỌ KHU A (WALKABLE FLOOR 1 — CUSTOMIZABLE ROOM 101!)
+# ==============================================================================
+func _build_apartment_a_walkable() -> void:
+	_apt_root = Node3D.new()
+	_apt_root.name = "AptA_Root"
+	_apt_root.position = APT_POS
+	add_child(_apt_root)
+
+	_apt_glb_node = _spawn_glb_object(GLB_APT, "AptABuilding", _apt_root, Vector3.ZERO, 0.0)
+	if _apt_glb_node:
+		for baked_name in ["AptA_Room101_Bed", "AptA_Room101_TradingDesk", "AptA_Room101_Kitchenette"]:
+			var baked := _apt_glb_node.find_child(baked_name, true, false)
+			if baked and baked is Node3D:
+				(baked as Node3D).visible = false
+		var shell_node := _apt_glb_node.find_child("AptA_Room101_Shell", true, false)
+		if shell_node is MeshInstance3D:
+			_room101_shell_mesh = shell_node as MeshInstance3D
+			_cache_room101_shell_textures()
+	else:
+		_build_apt_fallback(_apt_root)
+
+	# Room 101 Structural Colliders (Front Doorway X[-0.85, +0.85] wide open!)
+	_add_collider_box(_apt_root, "Room101_FloorCol", Vector3(0.0, 0.01, 0.0), Vector3(10.0, 0.06, 8.8))
+	_add_collider_box(_apt_root, "Room101_BackWallCol", Vector3(0.0, 1.60, -4.49), Vector3(10.40, 3.20, 0.22))
+	_add_collider_box(_apt_root, "Room101_LeftWallCol", Vector3(-5.09, 1.60, 0.0), Vector3(0.22, 3.20, 9.20))
+	_add_collider_box(_apt_root, "Room101_RightWallCol", Vector3(5.09, 1.60, 0.0), Vector3(0.22, 3.20, 9.20))
+	_add_collider_box(_apt_root, "Room101_FrontLeftCol", Vector3(-3.025, 1.60, 4.49), Vector3(4.35, 3.20, 0.22))
+	_add_collider_box(_apt_root, "Room101_FrontRightCol", Vector3(3.025, 1.60, 4.49), Vector3(4.35, 3.20, 0.22))
+	_add_collider_box(_apt_root, "Room101_DoorLintelCol", Vector3(0.0, 2.79, 4.49), Vector3(1.70, 0.82, 0.22))
+	_add_collider_box(_apt_root, "AptA_UpperFloorsCol", Vector3(0.0, 8.225, 0.0), Vector3(10.40, 10.35, 9.20))
+
+	# Fixed WC Partition Walls & Toilet in front-left corner
+	_add_collider_box(_apt_root, "Room101_WCSouthCol", Vector3(-3.59, 1.40, 0.85), Vector3(2.78, 2.80, 0.14))
+	_add_collider_box(_apt_root, "Room101_WCEastPierA", Vector3(-2.27, 1.40, 1.165), Vector3(0.14, 2.80, 0.77))
+	_add_collider_box(_apt_root, "Room101_WCEastPierB", Vector3(-2.27, 1.40, 3.515), Vector3(0.14, 2.80, 1.73))
+	_add_collider_box(_apt_root, "Room101_WCToiletCol", Vector3(-4.42, 0.45, 1.72), Vector3(0.76, 0.90, 0.72))
+
+	_interior_lights.append(_add_omni_light(_apt_root, "Room101CeilingLight", Vector3(0.2, 2.82, -0.3), Color("#ffebd0"), 1.85, 10.0))
+	_interior_lights.append(_add_omni_light(_apt_root, "Room101WCLight", Vector3(-3.3, 2.55, 2.1), Color("#e6f4ff"), 0.95, 4.8))
+	_street_lights.append(_add_omni_light(_apt_root, "AptAPorchLight", Vector3(0.0, 2.65, 5.20), Color("#ffd899"), 1.35, 6.2))
+
+	var apt_sign_lbl := _label3d("NHÀ TRỌ KHU A — PHÒNG 101\nTRỌ CỦA BẠN · ĐI THẲNG VÀO", 42, Color("#fef08a"), false)
+	apt_sign_lbl.pixel_size = 0.0040
+	apt_sign_lbl.outline_size = 10
+	apt_sign_lbl.position = Vector3(0.0, 2.99, 4.86)
+	_apt_root.add_child(apt_sign_lbl)
+
+	var door_lbl := _label3d("PHÒNG 101 · NÉM KIỆN HÀNG [G] ĐỂ MỞ · [F] XẾP ĐỒ", 20, Color("#7dd3fc"), false)
+	door_lbl.pixel_size = 0.0032
+	door_lbl.outline_size = 7
+	door_lbl.position = Vector3(0.0, 2.52, 4.68)
+	_apt_root.add_child(door_lbl)
+
+	_add_floating_tag(_apt_root, "WC PHÒNG 101 [E]", Vector3(-3.30, 1.65, 2.00), Color("#fef08a"))
+
+	seat_anchor = Node3D.new()
+	seat_anchor.name = "Room101SeatAnchor"
+	seat_anchor.position = Vector3(2.20, 0.04, -1.75)
+	_apt_root.add_child(seat_anchor)
+
+	# Fixed WC interactable
+	interactables.append({
+		"id": "apt_wc",
+		"pos": APT_POS + Vector3(-3.30, 0.06, 2.00),
+		"radius": 2.25,
+		"prompt": "[E] Đi vệ sinh (Xả Buồn ỉa)",
+		"interior_id": "",
+	})
+
+	_load_room101_layout()
+
+func _cache_room101_shell_textures() -> void:
+	if not _room101_shell_mesh or not _room101_shell_mesh.mesh:
+		return
+	var mesh := _room101_shell_mesh.mesh
+	for s_idx in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(s_idx)
+		if mat is StandardMaterial3D:
+			var sm := mat as StandardMaterial3D
+			if sm.resource_name.contains("Floor") and sm.albedo_texture:
+				_room101_orig_floor_tex = sm.albedo_texture
+				break
+
+func get_room101_theme() -> Dictionary:
+	return {"wall": room101_wall_theme, "floor": room101_floor_theme}
+
+func set_room101_theme(wall_key: String, floor_key: String, silent: bool = false) -> void:
+	if wall_key != "" and ROOM101_WALL_THEMES.has(wall_key):
+		room101_wall_theme = wall_key
+	if floor_key != "" and ROOM101_FLOOR_THEMES.has(floor_key):
+		room101_floor_theme = floor_key
+	_apply_room101_theme_materials()
+	_save_room101_layout()
+	if not silent:
+		_play_sfx("ui_open", -4.5, 1.15)
+		if _tracked_player and is_instance_valid(_tracked_player):
+			var wname: String = String(ROOM101_WALL_THEMES[room101_wall_theme].name)
+			var fname: String = String(ROOM101_FLOOR_THEMES[room101_floor_theme].name)
+			_tracked_player.toast_requested.emit("🎨 Phòng 101: Tường %s · %s" % [wname, fname], Color("#a78bfa"))
+
+func _apply_room101_theme_materials() -> void:
+	var wcfg: Dictionary = ROOM101_WALL_THEMES.get(room101_wall_theme, ROOM101_WALL_THEMES["cream"])
+	var fcfg: Dictionary = ROOM101_FLOOR_THEMES.get(room101_floor_theme, ROOM101_FLOOR_THEMES["wood_warm"])
+
+	var wall_mat := _mat(wcfg.wall, 0.80, 0.02)
+	var dado_mat := _mat(wcfg.dado, 0.72, 0.03)
+	var ceil_mat := _mat(wcfg.ceil, 0.85, 0.0)
+
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.roughness = float(fcfg.rough)
+	floor_mat.metallic = float(fcfg.metal)
+	if bool(fcfg.use_wood_tex):
+		var wood_tex: Texture2D = _room101_orig_floor_tex
+		if not wood_tex and ResourceLoader.exists(TEX_DIR + "wood_albedo.png"):
+			wood_tex = load(TEX_DIR + "wood_albedo.png")
+		if wood_tex:
+			floor_mat.albedo_texture = wood_tex
+			floor_mat.albedo_color = (fcfg.color as Color).lightened(0.28)
+		else:
+			floor_mat.albedo_color = fcfg.color
+	else:
+		floor_mat.albedo_color = fcfg.color
+
+	if _room101_shell_mesh and is_instance_valid(_room101_shell_mesh) and _room101_shell_mesh.mesh:
+		var mesh := _room101_shell_mesh.mesh
+		for s_idx in mesh.get_surface_count():
+			var base_mat := mesh.surface_get_material(s_idx)
+			var mname := base_mat.resource_name if base_mat else ""
+			if mname.contains("Room101Wall"):
+				_room101_shell_mesh.set_surface_override_material(s_idx, wall_mat)
+			elif mname.contains("Room101Dado"):
+				_room101_shell_mesh.set_surface_override_material(s_idx, dado_mat)
+			elif mname.contains("Room101Ceiling"):
+				_room101_shell_mesh.set_surface_override_material(s_idx, ceil_mat)
+			elif mname.contains("Room101Floor"):
+				_room101_shell_mesh.set_surface_override_material(s_idx, floor_mat)
+	elif _apt_root and is_instance_valid(_apt_root):
+		# Fallback room meshes
+		var fb_fl := _apt_root.find_child("FB_Floor", false, false)
+		if fb_fl is MeshInstance3D:
+			(fb_fl as MeshInstance3D).material_override = floor_mat
+		for wn in ["FB_BackWall", "FB_LeftWall", "FB_RightWall", "FB_FrontL", "FB_FrontR", "FB_Lintel"]:
+			var wm := _apt_root.find_child(wn, false, false)
+			if wm is MeshInstance3D:
+				(wm as MeshInstance3D).material_override = wall_mat
+
+# ==============================================================================
+# Customizable Room 101 Furniture Placement API
+# ==============================================================================
+func _load_room101_layout() -> void:
+	var loaded := false
+	if FileAccess.file_exists(ROOM101_SAVE_PATH):
+		var txt := FileAccess.get_file_as_string(ROOM101_SAVE_PATH)
+		var parsed = JSON.parse_string(txt)
+		var furn_list: Array = []
+		if parsed is Dictionary:
+			var pdict := parsed as Dictionary
+			furn_list = pdict.get("furniture", [])
+			var th: Dictionary = pdict.get("theme", {})
+			if th.has("wall") and ROOM101_WALL_THEMES.has(String(th.wall)):
+				room101_wall_theme = String(th.wall)
+			if th.has("floor") and ROOM101_FLOOR_THEMES.has(String(th.floor)):
+				room101_floor_theme = String(th.floor)
+		elif parsed is Array:
+			furn_list = parsed as Array
+
+		for item in furn_list:
+			if item is Dictionary:
+				var fid: String = String(item.get("id", ""))
+				var pos_arr: Array = item.get("pos", [0.0, 0.04, 0.0])
+				var rot_d: float = float(item.get("rot", 0.0))
+				if pos_arr.size() >= 3 and FURN_CATALOG.has(fid):
+					_spawn_room_furniture_item(fid, Vector3(float(pos_arr[0]), 0.04, float(pos_arr[2])), rot_d)
+					loaded = true
+
+	if not loaded:
+		# Neat starter Room 101 layout (leaving wide center clear for unboxing new ordered parcels!)
+		_spawn_room_furniture_item("FurnBed", Vector3(-3.2, 0.04, -2.1), 0.0)
+		_spawn_room_furniture_item("FurnDeskPC", Vector3(2.2, 0.04, -2.9), 0.0)
+		_spawn_room_furniture_item("FurnFridge", Vector3(4.3, 0.04, 1.0), -90.0)
+		_spawn_room_furniture_item("FurnRug", Vector3(0.0, 0.04, 0.3), 0.0)
+		_spawn_room_furniture_item("FurnPlantPot", Vector3(4.2, 0.04, 3.6), 0.0)
+		_save_room101_layout()
+
+	_apply_room101_theme_materials()
+
+func _save_room101_layout() -> void:
+	var arr: Array[Dictionary] = []
+	for item in _placed_furniture:
+		var node: Node3D = item.node
+		if is_instance_valid(node):
+			arr.append({
+				"id": item.id,
+				"pos": [snappedf(node.position.x, 0.01), 0.04, snappedf(node.position.z, 0.01)],
+				"rot": snappedf(item.rot, 1.0),
+			})
+	var payload := {
+		"theme": {
+			"wall": room101_wall_theme,
+			"floor": room101_floor_theme,
+		},
+		"furniture": arr,
+	}
+	var f := FileAccess.open(ROOM101_SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(payload, "\t"))
+		f.close()
+
+func _spawn_room_furniture_item(furn_id: String, local_pos: Vector3, rot_deg: float) -> Dictionary:
+	if not _apt_root or not FURN_CATALOG.has(furn_id):
+		return {}
+	var meta: Dictionary = FURN_CATALOG[furn_id]
+	var uid := _furn_uid_seq
+	_furn_uid_seq += 1
+
+	var holder := _spawn_glb_object(GLB_FURNITURE, furn_id, _apt_root, local_pos, rot_deg)
+	if not holder:
+		holder = Node3D.new()
+		holder.name = "%s_Inst_%d" % [furn_id, uid]
+		holder.position = local_pos
+		holder.rotation_degrees.y = rot_deg
+		_apt_root.add_child(holder)
+		var sz: Vector3 = meta.col
+		_box(holder, "FallbackMesh", Vector3(0.0, sz.y * 0.5, 0.0), sz, _mat(Color("#8c6b4f"), 0.7, 0.1), false)
+
+	var col_body: StaticBody3D = null
+	if not bool(meta.get("is_rug", false)):
+		var csz: Vector3 = meta.col
+		col_body = _add_collider_box(holder, "FurnCol", Vector3(0.0, csz.y * 0.5, 0.0), csz)
+
+	var inter_dict: Dictionary = {}
+	var iid: String = String(meta.get("interact_id", ""))
+	if iid != "":
+		var off: Vector3 = (meta.interact_off as Vector3).rotated(Vector3.UP, deg_to_rad(rot_deg))
+		inter_dict = {
+			"id": "furn:%d" % uid,
+			"pos": APT_POS + local_pos + off,
+			"radius": float(meta.get("radius", 2.25)),
+			"prompt": String(meta.get("prompt", "")),
+			"owner_node": holder,
+			"interior_id": "",
+		}
+		interactables.append(inter_dict)
+		if iid == "apt_pc" and seat_anchor:
+			seat_anchor.position = local_pos + off
+			seat_anchor.rotation_degrees.y = rot_deg
+
+	var entry := {
+		"uid": uid,
+		"id": furn_id,
+		"node": holder,
+		"col": col_body,
+		"rot": rot_deg,
+		"interact": inter_dict,
+	}
+	_placed_furniture.append(entry)
+	return entry
+
+func _clamp_room101_local(local_pos: Vector3) -> Dictionary:
+	var clamped := Vector3(
+		clampf(local_pos.x, -4.35, 4.35),
+		0.04,
+		clampf(local_pos.z, -3.85, 3.85)
+	)
+	var valid := true
+	if clamped.x < -1.95 and clamped.z > 0.60:
+		valid = false
+	if absf(clamped.x) < 1.05 and clamped.z > 3.0:
+		valid = false
+	return {"pos": clamped, "valid": valid}
+
+func update_furniture_preview(ray_origin: Vector3, ray_dir: Vector3, furn_id: String, rot_deg: float) -> bool:
+	if not _apt_root or not FURN_CATALOG.has(furn_id):
+		clear_furniture_preview()
+		return false
+	if absf(ray_dir.y) < 0.02:
+		return false
+	var floor_y := APT_POS.y + 0.04
+	var t := (floor_y - ray_origin.y) / ray_dir.y
+	if t < 0.5 or t > 14.0:
+		return false
+	var hit_world := ray_origin + ray_dir * t
+	var local_raw := hit_world - APT_POS
+	var check := _clamp_room101_local(local_raw)
+	_preview_local_pos = check.pos
+	_preview_valid = check.valid
+
+	if _furniture_preview_id != furn_id or not is_instance_valid(_furniture_preview_node):
+		_clear_preview_node_only()
+		_furniture_preview_id = furn_id
+		_furniture_preview_node = _spawn_glb_object(GLB_FURNITURE, furn_id, _apt_root, _preview_local_pos, rot_deg)
+		if not _furniture_preview_node:
+			_furniture_preview_node = Node3D.new()
+			_apt_root.add_child(_furniture_preview_node)
+			var sz: Vector3 = FURN_CATALOG[furn_id].col
+			_box(_furniture_preview_node, "PreviewBox", Vector3(0.0, sz.y * 0.5, 0.0), sz, _mat(Color("#38bdf8"), 0.4, 0.0), false)
+		_tint_preview_recursive(_furniture_preview_node, Color(0.25, 0.88, 1.0, 0.55))
+
+	_furniture_preview_node.position = _preview_local_pos
+	_furniture_preview_node.rotation_degrees.y = rot_deg
+	_tint_preview_recursive(
+		_furniture_preview_node,
+		Color(0.25, 0.92, 0.55, 0.55) if _preview_valid else Color(0.96, 0.25, 0.25, 0.55)
+	)
+	return _preview_valid
+
+func _tint_preview_recursive(n: Node, col: Color) -> void:
+	if n is MeshInstance3D:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.emission_enabled = true
+		m.emission = Color(col.r, col.g, col.b)
+		m.emission_energy_multiplier = 0.65
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		(n as MeshInstance3D).material_override = m
+	for ch in n.get_children():
+		_tint_preview_recursive(ch, col)
+
+func _clear_preview_node_only() -> void:
+	_furniture_preview_id = ""
+	if _furniture_preview_node and is_instance_valid(_furniture_preview_node):
+		_furniture_preview_node.queue_free()
+	_furniture_preview_node = null
+
+func clear_furniture_preview() -> void:
+	_clear_preview_node_only()
+	# If player canceled while repositioning an existing piece with [F], restore it cleanly!
+	if not _moving_furniture_backup.is_empty():
+		var bk := _moving_furniture_backup
+		_moving_furniture_backup = {}
+		_spawn_room_furniture_item(String(bk.id), bk.pos as Vector3, float(bk.rot))
+		_save_room101_layout()
+
+func confirm_furniture_place(furn_id: String, rot_deg: float) -> bool:
+	if not _preview_valid or not FURN_CATALOG.has(furn_id):
+		return false
+	_moving_furniture_backup = {}
+	_spawn_room_furniture_item(furn_id, _preview_local_pos, rot_deg)
+	_save_room101_layout()
+	_play_sfx("ui_click", -3.0, 1.08)
+	_clear_preview_node_only()
+	return true
+
+func _find_aimed_furniture_index(ray_origin: Vector3, ray_dir: Vector3) -> int:
+	var dir_n := ray_dir.normalized()
+	var best_idx := -1
+	var best_score := 1.55
+
+	# Check both ray proximity to furniture bounding center AND floor hit proximity
+	var has_floor_hit := false
+	var floor_local := Vector3.ZERO
+	if absf(dir_n.y) >= 0.02:
+		var t_fl := (APT_POS.y + 0.04 - ray_origin.y) / dir_n.y
+		if t_fl > 0.35 and t_fl < 12.0:
+			has_floor_hit = true
+			floor_local = (ray_origin + dir_n * t_fl) - APT_POS
+
+	for i in _placed_furniture.size():
+		var entry: Dictionary = _placed_furniture[i]
+		var node: Node3D = entry.node
+		if not is_instance_valid(node):
+			continue
+		var meta: Dictionary = FURN_CATALOG.get(String(entry.id), {})
+		var h: float = float((meta.get("col", Vector3.ONE) as Vector3).y)
+		var center_w := APT_POS + node.position + Vector3(0.0, h * 0.45, 0.0)
+		var to_c := center_w - ray_origin
+		var proj := to_c.dot(dir_n)
+		if proj > 0.35 and proj < 9.0:
+			var perp := (to_c - dir_n * proj).length()
+			if perp < 0.95 and perp < best_score:
+				best_score = perp
+				best_idx = i
+		if has_floor_hit:
+			var df := Vector2(node.position.x - floor_local.x, node.position.z - floor_local.z).length()
+			if df < 1.35 and df < best_score:
+				best_score = df
+				best_idx = i
+	return best_idx
+
+func pickup_aimed_furniture(ray_origin: Vector3, ray_dir: Vector3, player: RigTestPlayer = null) -> bool:
+	var p := player if player else (_tracked_player as RigTestPlayer)
+	if p and is_instance_valid(p) and not is_near_room101(p.global_position):
+		return false
+	var picked := pickup_aimed_furniture_for_move(ray_origin, ray_dir)
+	if picked.is_empty():
+		return false
+	if p and is_instance_valid(p):
+		if p.has_method("start_furniture_placement"):
+			p.call("start_furniture_placement", String(picked.id))
+			p.set("pending_furniture_rot", float(picked.rot))
+		var fname: String = String(FURN_CATALOG[String(picked.id)].name)
+		p.toast_requested.emit("🛠️ Di chuyển %s — [R] Xoay | [Chuột trái] Đặt | [Chuột phải] Huỷ" % fname, Color("#38bdf8"))
+	return true
+
+func pickup_aimed_furniture_for_move(ray_origin: Vector3, ray_dir: Vector3) -> Dictionary:
+	var idx := _find_aimed_furniture_index(ray_origin, ray_dir)
+	if idx < 0:
+		return {}
+	var removed: Dictionary = _placed_furniture[idx]
+	var rnode: Node3D = removed.node
+	var backup := {
+		"id": String(removed.id),
+		"pos": rnode.position if is_instance_valid(rnode) else Vector3(0.0, 0.04, 0.0),
+		"rot": float(removed.rot),
+	}
+	var rinter: Dictionary = removed.interact
+	if not rinter.is_empty():
+		interactables.erase(rinter)
+	if is_instance_valid(rnode):
+		rnode.queue_free()
+	_placed_furniture.remove_at(idx)
+	_moving_furniture_backup = backup
+	_play_sfx("ui_open", -4.5, 1.05)
+	return backup
+
+func remove_aimed_furniture(ray_origin: Vector3, ray_dir: Vector3) -> bool:
+	var best_idx := _find_aimed_furniture_index(ray_origin, ray_dir)
+	if best_idx < 0:
+		return false
+	var removed: Dictionary = _placed_furniture[best_idx]
+	var rnode: Node3D = removed.node
+	var rinter: Dictionary = removed.interact
+	if not rinter.is_empty():
+		interactables.erase(rinter)
+	if is_instance_valid(rnode):
+		rnode.queue_free()
+	_placed_furniture.remove_at(best_idx)
+	_save_room101_layout()
+	_play_sfx("ui_click", -4.0, 0.78)
+	return true
+
+func buy_and_place_furniture(furn_id: String, price: int, player: RigTestPlayer) -> bool:
+	if not FURN_CATALOG.has(furn_id):
+		return false
+	var fname: String = String(FURN_CATALOG[furn_id].name)
+	return order_online_item("furniture", furn_id, price, fname)
+
+# ==============================================================================
+# 4. NW Sidewalk Services — Bưu Cục / Shipping Drop-off Pallet & Trash Zone
+# ==============================================================================
+func _build_nw_services() -> void:
+	var ship_pos := Vector3(-7.8, SIDEWALK_Y, -8.8)
+	var ship_node := _spawn_glb_object(GLB_PROPS, "ShippingStation", self, ship_pos, 0.0)
+	if not ship_node:
+		_box(self, "ShippingFallback", ship_pos + Vector3(0, 1.2, 0), Vector3(3.4, 2.4, 2.0), _mat(Color("#2d5a7b"), 0.6, 0.2), false)
+	# Back kiosk collider stays behind Z = -8.95 so the front Bưu Cục Pickup Pallet at (-7.6, 0.42, -8.5) is 100% collision-clear!
+	_add_collider_box(self, "ShippingStationBackCol", Vector3(-7.8, SIDEWALK_Y + 1.3, -9.45), Vector3(3.6, 2.6, 0.90))
+
+	# Dedicated wooden Bưu Cục Pickup Pallet right at (-7.6, SIDEWALK_Y, -8.45)
+	var pallet_wood := _mat(Color("#9e7346"), 0.78, 0.02)
+	var pallet_trim := _mat(Color("#facc15"), 0.50, 0.05, Color("#eab308"), 0.22)
+	_box(self, "BuuCucPalletBase", Vector3(-7.6, SIDEWALK_Y + 0.14, -8.45), Vector3(2.40, 0.28, 1.05), pallet_wood, true)
+	_box(self, "BuuCucPalletStripe", Vector3(-7.6, SIDEWALK_Y + 0.285, -7.94), Vector3(2.42, 0.02, 0.06), pallet_trim, false)
+
+	_add_glowing_sign(
+		self,
+		"BƯU CỤC — KHU NHẬN ĐỒ SHIP KHU A",
+		ship_pos + Vector3(0.0, 2.66, 1.14),
+		Vector2(4.2, 0.58),
+		Color("#0c1e30"),
+		Color("#e0f2fe"),
+		34,
+		0.0
+	)
+	interactables.append({
+		"id": "shipping_station",
+		"pos": ship_pos + Vector3(-1.55, 0.0, 1.85),
+		"radius": 1.95,
+		"prompt": "[E] Làm ca phân loại bưu phẩm (+$15)",
+		"interior_id": "",
+	})
+
+	var trash_pos := Vector3(-21.2, SIDEWALK_Y, -9.5)
+	var trash_node := _spawn_glb_object(GLB_PROPS, "TrashZone", self, trash_pos, 0.0)
+	if not trash_node:
+		_box(self, "TrashFallback", trash_pos + Vector3(0, 0.7, 0), Vector3(3.0, 1.4, 1.4), _mat(Color("#2e6645"), 0.7, 0.2), false)
+	_add_collider_box(self, "TrashZoneCol", trash_pos + Vector3(0.0, 0.75, 0.0), Vector3(3.1, 1.5, 1.45))
+	var sign_post_mat := _mat(Color("#2b333f"), 0.45, 0.72)
+	_cyl(self, "TrashSignPostL", trash_pos + Vector3(-1.45, 1.0, -0.52), 0.04, 2.0, sign_post_mat, false)
+	_cyl(self, "TrashSignPostR", trash_pos + Vector3(1.45, 1.0, -0.52), 0.04, 2.0, sign_post_mat, false)
+	_add_glowing_sign(
+		self,
+		"KHU THÙNG RÁC — DỌN VỆ SINH",
+		trash_pos + Vector3(0.0, 1.98, -0.46),
+		Vector2(3.2, 0.50),
+		Color("#13261d"),
+		Color("#4ade80"),
+		22,
+		0.0
+	)
+	interactables.append({
+		"id": "trash_zone",
+		"pos": trash_pos + Vector3(0.0, 0.0, 1.65),
+		"radius": 2.5,
+		"prompt": "[E] Dọn & vứt rác (+$8, +6 Cảm xúc)",
+		"interior_id": "",
+	})
+
+	_spawn_glb_object(GLB_PROPS, "TrashZone", self, Vector3(24.5, SIDEWALK_Y, 10.5), 180.0, Vector3(0.82, 0.82, 0.82))
+	_add_collider_box(self, "ExtraTrashCol", Vector3(24.5, SIDEWALK_Y + 0.6, 10.5), Vector3(2.4, 1.2, 1.2))
+
+# ==============================================================================
+# 5. NE Block — Phố Cửa Hàng (Mina Noodles Mart + Margin Brew Café)
+# ==============================================================================
+func _build_ne_commercial_block() -> void:
+	var mart_pos := Vector3(13.5, SIDEWALK_Y, -14.0)
+	var mart_node := _spawn_glb_object(GLB_SHOPS, "ShopMinaMart", self, mart_pos, 0.0)
+	if not mart_node:
+		_box(self, "MinaMartFallback", mart_pos + Vector3(0, 3.0, 0), Vector3(11.4, 6.0, 8.4), _mat(Color("#2e7d52"), 0.7, 0.1), false)
+	_add_collider_box(self, "ShopMinaMartCol", mart_pos + Vector3(0.0, 3.1, 0.0), Vector3(11.6, 6.2, 8.6))
+	_add_glowing_sign(
+		self,
+		"MINA NOODLES MART — SIÊU THỊ KHU A",
+		mart_pos + Vector3(0.0, 4.70, 4.74),
+		Vector2(9.2, 0.96),
+		Color("#0b3622"),
+		Color("#fef08a"),
+		54,
+		0.0
+	)
+	_add_floating_tag(self, "🚪 [E] VÀO MINA MART", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
+	interactables.append({
+		"id": "enter_shop:mina_mart",
+		"pos": Vector3(11.6, SIDEWALK_Y, -9.15),
+		"radius": 2.4,
+		"prompt": "[E] Vào trong Mina Noodles Mart",
+		"interior_id": "",
+	})
+
+	# Outdoor Mina Checkout Stand (holds physical pickupable 3D Scanner at (13.8, 1.15, -8.2))
+	var counter_pos := Vector3(14.8, SIDEWALK_Y, -8.3)
+	var counter_mat := _mat(Color("#2a3947"), 0.58, 0.22)
+	var counter_top_mat := _mat(Color("#c49664"), 0.52, 0.05)
+	var counter_strip_mat := _mat(Color("#228855"), 0.45, 0.12)
+	_box(self, "MinaCheckoutCounter", counter_pos + Vector3(0.0, 0.43, 0.0), Vector3(2.8, 0.86, 0.76), counter_mat, true)
+	_box(self, "MinaCheckoutTop", counter_pos + Vector3(0.0, 0.88, 0.0), Vector3(2.90, 0.05, 0.84), counter_top_mat, false)
+	_box(self, "MinaCheckoutStripe", counter_pos + Vector3(0.0, 0.52, 0.39), Vector3(2.76, 0.18, 0.02), counter_strip_mat, false)
+
+	var cup_disp := RigTestArena.create_prop_mesh("mug")
+	cup_disp.position = counter_pos + Vector3(0.25, 0.91, 0.0)
+	add_child(cup_disp)
+	var box_disp := RigTestArena.create_prop_mesh("box")
+	box_disp.position = counter_pos + Vector3(0.90, 0.91, 0.0)
+	add_child(box_disp)
+
+	interactables.append({
+		"id": "mina_mart",
+		"pos": counter_pos + Vector3(0.55, 0.0, 1.35),
+		"radius": 2.2,
+		"prompt": "[E] Mua nhanh đồ ăn & nước Mina Mart (-$10)",
+		"interior_id": "",
+	})
+
+	var cafe_pos := Vector3(26.0, SIDEWALK_Y, -14.0)
+	var cafe_node := _spawn_glb_object(GLB_SHOPS, "ShopCoffee", self, cafe_pos, 0.0)
+	if not cafe_node:
+		_box(self, "CoffeeFallback", cafe_pos + Vector3(0, 2.8, 0), Vector3(8.0, 5.6, 7.6), _mat(Color("#5c3d2e"), 0.75, 0.1), false)
+	_add_collider_box(self, "ShopCoffeeCol", cafe_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.2, 5.6, 7.6))
+	var cafe_lbl := _label3d("MARGIN BREW CAFÉ — CÀ PHÊ ĐÁ $5", 32, Color("#fde68a"), false)
+	cafe_lbl.position = cafe_pos + Vector3(0.0, 4.23, 4.02)
+	add_child(cafe_lbl)
+	_add_floating_tag(self, "🚪 [E] VÀO MARGIN BREW CAFÉ", cafe_pos + Vector3(0.0, 2.45, 4.45), Color("#fde68a"))
+	interactables.append({
+		"id": "enter_shop:coffee",
+		"pos": cafe_pos + Vector3(0.0, 0.0, 4.75),
+		"radius": 2.6,
+		"prompt": "[E] Vào trong Margin Brew Café",
+		"interior_id": "",
+	})
+
+	_spawn_glb_object(GLB_PROPS, "BistroTableSet", self, Vector3(23.5, SIDEWALK_Y, -7.2), 18.0)
+	_add_collider_box(self, "CafeBistroCol1", Vector3(23.5, SIDEWALK_Y + 0.38, -7.2), Vector3(0.95, 0.76, 0.95))
+	_spawn_glb_object(GLB_PROPS, "BistroTableSet", self, Vector3(28.5, SIDEWALK_Y, -7.2), -24.0)
+	_add_collider_box(self, "CafeBistroCol2", Vector3(28.5, SIDEWALK_Y + 0.38, -7.2), Vector3(0.95, 0.76, 0.95))
+
+# ==============================================================================
+# 6. SW Block — Phố Ẩm Thực & Tiện Lợi (Quán Phở + Tech 24/7)
+# ==============================================================================
+func _build_sw_food_and_tech_block() -> void:
+	var diner_pos := Vector3(-13.5, SIDEWALK_Y, 14.0)
+	var diner_node := _spawn_glb_object(GLB_SHOPS, "ShopDiner", self, diner_pos, 180.0)
+	if not diner_node:
+		_box(self, "DinerFallback", diner_pos + Vector3(0, 2.8, 0), Vector3(10.2, 5.6, 8.0), _mat(Color("#c94336"), 0.7, 0.1), false)
+	_add_collider_box(self, "ShopDinerCol", diner_pos + Vector3(0.0, 2.9, 0.0), Vector3(10.4, 5.8, 8.2))
+	var diner_lbl := _label3d("QUÁN PHỞ BÒ & CƠM BÌNH DÂN — $8", 34, Color("#fde68a"), false)
+	diner_lbl.position = diner_pos + Vector3(0.0, 4.58, -4.34)
+	diner_lbl.rotation_degrees.y = 180.0
+	add_child(diner_lbl)
+	_add_floating_tag(self, "🚪 [E] VÀO QUÁN PHỞ", diner_pos + Vector3(0.0, 2.45, -4.65), Color("#fbbf24"))
+	interactables.append({
+		"id": "enter_shop:diner",
+		"pos": diner_pos + Vector3(0.0, 0.0, -4.95),
+		"radius": 2.7,
+		"prompt": "[E] Vào trong Quán Phở Bình Dân",
+		"interior_id": "",
+	})
+
+	_spawn_glb_object(GLB_PROPS, "BistroTableSet", self, Vector3(-10.2, SIDEWALK_Y, 7.2), 155.0)
+	_add_collider_box(self, "DinerBistroCol1", Vector3(-10.2, SIDEWALK_Y + 0.5, 7.2), Vector3(1.4, 1.0, 1.4))
+	_spawn_glb_object(GLB_PROPS, "BistroTableSet", self, Vector3(-16.8, SIDEWALK_Y, 7.2), 205.0)
+	_add_collider_box(self, "DinerBistroCol2", Vector3(-16.8, SIDEWALK_Y + 0.5, 7.2), Vector3(1.4, 1.0, 1.4))
+
+	var tech_pos := Vector3(-26.0, SIDEWALK_Y, 14.0)
+	var tech_node := _spawn_glb_object(GLB_SHOPS, "ShopTech247", self, tech_pos, 180.0)
+	if not tech_node:
+		_box(self, "TechFallback", tech_pos + Vector3(0, 2.8, 0), Vector3(8.4, 5.6, 7.6), _mat(Color("#22497a"), 0.65, 0.2), false)
+	_add_collider_box(self, "ShopTech247Col", tech_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.6, 5.6, 7.6))
+	var tech_lbl := _label3d("TECH 24/7 — TIỆN LỢI & SỬA PC", 30, Color("#7dd3fc"), false)
+	tech_lbl.position = tech_pos + Vector3(0.0, 3.75, -4.84)
+	tech_lbl.rotation_degrees.y = 180.0
+	add_child(tech_lbl)
+	_add_floating_tag(self, "🚪 [E] VÀO TECH 24/7", tech_pos + Vector3(0.0, 2.45, -4.45), Color("#38bdf8"))
+	interactables.append({
+		"id": "enter_shop:tech247",
+		"pos": tech_pos + Vector3(0.0, 0.0, -4.75),
+		"radius": 2.6,
+		"prompt": "[E] Vào trong Tech 24/7",
+		"interior_id": "",
+	})
+
+	var vend_pos := Vector3(-21.2, SIDEWALK_Y, 10.1)
+	_spawn_glb_object(GLB_PROPS, "VendingMachine", self, vend_pos, 180.0)
+	_add_collider_box(self, "VendingCol", vend_pos + Vector3(0.0, 1.0, 0.0), Vector3(1.2, 2.05, 0.95))
+	interactables.append({
+		"id": "vending_machine",
+		"pos": vend_pos + Vector3(0.0, 0.0, -1.35),
+		"radius": 2.2,
+		"prompt": "[E] Mua nước lon máy bán tự động (-$3, +32 Khát)",
+		"interior_id": "",
+	})
+
+# ==============================================================================
+# 7. SE Block — Kho Hàng, Việc Làm & Greenbound Sand Pouring Test Patch
+# ==============================================================================
+func _build_se_warehouse_and_jobs() -> void:
+	var ware_pos := Vector3(15.0, SIDEWALK_Y, 15.0)
+	var ware_node := _spawn_glb_object(GLB_SHOPS, "ShopWarehouse", self, ware_pos, 180.0)
+	if not ware_node:
+		_box(self, "WarehouseFallback", ware_pos + Vector3(0, 3.2, 0), Vector3(11.6, 6.4, 8.4), _mat(Color("#4c5b6e"), 0.65, 0.35), false)
+	_add_collider_box(self, "ShopWarehouseCol", ware_pos + Vector3(0.0, 3.3, 0.0), Vector3(11.8, 6.6, 8.6))
+	_add_glowing_sign(
+		self,
+		"KHO HÀNG & VIỆC LÀM KHU A (+$22/CA)",
+		ware_pos + Vector3(0.0, 5.25, -4.65),
+		Vector2(7.8, 0.90),
+		Color("#1f2733"),
+		Color("#fbbf24"),
+		32,
+		180.0
+	)
+	interactables.append({
+		"id": "warehouse_job",
+		"pos": ware_pos + Vector3(0.0, 0.0, -5.6),
+		"radius": 2.8,
+		"prompt": "[E] Bốc xếp kiện hàng kho (+$22)",
+		"interior_id": "",
+	})
+
+	var sand_pos := Vector3(10.5, SIDEWALK_Y, 7.8)
+	var sand_mat := _mat(Color("#b59465"), 0.94, 0.0)
+	var rim_mat := _mat(Color("#6b5c4d"), 0.85, 0.05)
+	_box(self, "SandPatchRim", sand_pos + Vector3(0.0, 0.03, 0.0), Vector3(4.8, 0.06, 3.8), rim_mat, true)
+	_box(self, "SandPourPatch", sand_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.5, 0.06, 3.5), sand_mat, true)
+	var sand_lbl := _label3d("KHU TƯỚI NƯỚC GREENBOUND\nNhặt [E] Xô nước · Giữ Chuột trái để tưới!", 20, Color("#7dd3fc"), true)
+	sand_lbl.position = sand_pos + Vector3(0.0, 1.35, 0.0)
+	add_child(sand_lbl)
+
+	var jb := Node3D.new()
+	jb.name = "DistrictJobBoard"
+	jb.position = Vector3(6.6, SIDEWALK_Y, 6.8)
+	jb.rotation_degrees.y = -135.0
+	add_child(jb)
+	var post_m := _mat(Color("#323b47"), 0.45, 0.72)
+	var board_m := _mat(Color("#b88d5e"), 0.84, 0.0)
+	_box(jb, "PostL", Vector3(-0.98, 1.15, 0), Vector3(0.10, 2.3, 0.10), post_m, true)
+	_box(jb, "PostR", Vector3(0.98, 1.15, 0), Vector3(0.10, 2.3, 0.10), post_m, true)
+	_box(jb, "Board", Vector3(0, 1.55, 0), Vector3(2.05, 1.28, 0.12), board_m, true)
+	var jb_lbl := _label3d("BẢNG VIỆC LÀM KHU A\n• Phân loại Bưu cục (+$15)\n• Dọn khu thùng rác (+$8)\n• Bốc xếp kho hàng (+$22)\n• Đặt đồ online qua Phone [P]", 18, Color("#fff8e1"), false)
+	jb_lbl.position = Vector3(0.0, 1.58, 0.10)
+	jb.add_child(jb_lbl)
+
+# ==============================================================================
+# 8. Living Urban Details: Trees, Parked Cars, Streetlamps, Traffic Lights
+# ==============================================================================
+func _build_urban_street_details() -> void:
+	var tree_placements := [
+		["TreeUrbanOak", Vector3(-18.6, SIDEWALK_Y, -5.6), 15.0],
+		["TreeUrbanAutumn", Vector3(-25.8, SIDEWALK_Y, -6.2), 70.0],
+		["TreeUrbanOak", Vector3(-6.2, SIDEWALK_Y, -16.5), -35.0],
+		["TreeUrbanAutumn", Vector3(-6.2, SIDEWALK_Y, -24.0), 110.0],
+		["TreeUrbanOak", Vector3(6.2, SIDEWALK_Y, -6.2), 25.0],
+		["TreeUrbanAutumn", Vector3(19.8, SIDEWALK_Y, -5.8), 140.0],
+		["TreeUrbanOak", Vector3(31.8, SIDEWALK_Y, -6.2), -50.0],
+		["TreeUrbanOak", Vector3(6.2, SIDEWALK_Y, -19.5), 40.0],
+		["TreeUrbanAutumn", Vector3(-6.6, SIDEWALK_Y, 6.0), 85.0],
+		["TreeUrbanOak", Vector3(-19.6, SIDEWALK_Y, 6.0), -15.0],
+		["TreeUrbanAutumn", Vector3(-31.5, SIDEWALK_Y, 6.2), 160.0],
+		["TreeUrbanOak", Vector3(-6.2, SIDEWALK_Y, 19.5), -90.0],
+		["TreeUrbanOak", Vector3(17.5, SIDEWALK_Y, 6.0), 30.0],
+		["TreeUrbanAutumn", Vector3(28.5, SIDEWALK_Y, 6.2), 125.0],
+		["TreeUrbanOak", Vector3(6.2, SIDEWALK_Y, 19.5), 60.0],
+	]
+	for i in tree_placements.size():
+		var td: Array = tree_placements[i]
+		var tname: String = td[0]
+		var tpos: Vector3 = td[1]
+		var trot: float = td[2]
+		_spawn_glb_object(GLB_TREES, tname, self, tpos, trot)
+		_add_collider_box(self, "TreeCol_%d" % i, tpos + Vector3(0.0, 1.1, 0.0), Vector3(1.56, 2.2, 1.56))
+
+	var bush_spots := [
+		Vector3(-10.2, SIDEWALK_Y, -9.2),
+		Vector3(-17.8, SIDEWALK_Y, -9.2),
+		Vector3(9.0, SIDEWALK_Y, -9.2),
+		Vector3(19.8, SIDEWALK_Y, -9.2),
+		Vector3(-8.4, SIDEWALK_Y, 9.2),
+		Vector3(-23.2, SIDEWALK_Y, 9.2),
+		Vector3(9.2, SIDEWALK_Y, 11.2),
+		Vector3(21.8, SIDEWALK_Y, 11.2),
+	]
+	for i in bush_spots.size():
+		var bp: Vector3 = bush_spots[i]
+		_spawn_glb_object(GLB_TREES, "StreetPlanterBush", self, bp, 0.0 if bp.z < 0.0 else 180.0)
+		_add_collider_box(self, "BushCol_%d" % i, bp + Vector3(0.0, 0.45, 0.0), Vector3(1.2, 0.9, 0.85))
+
+	# Curb-parked vehicles tucked neatly at ±3.42 so moving traffic lanes at ±1.45 stay 100% clear!
+	var vehicle_placements := [
+		["CarSedanBlue", Vector3(-16.2, 0.0, -3.42), -90.0, Vector3(4.4, 1.5, 2.05)],
+		["CarSedanRed", Vector3(16.8, 0.0, -3.42), -90.0, Vector3(4.3, 1.5, 2.05)],
+		["VanDelivery", Vector3(-3.35, 0.0, -16.5), 180.0, Vector3(2.38, 2.55, 5.2)],
+		["CarSedanBlue", Vector3(-17.5, 0.0, 3.42), 90.0, Vector3(4.4, 1.5, 2.05)],
+		["ScooterDelivery", Vector3(-5.8, SIDEWALK_Y, -7.8), 160.0, Vector3(0.95, 1.28, 1.95)],
+		["ScooterDelivery", Vector3(-8.4, SIDEWALK_Y, 8.6), -25.0, Vector3(0.95, 1.28, 1.95)],
+	]
+	for i in vehicle_placements.size():
+		var vd: Array = vehicle_placements[i]
+		var vname: String = vd[0]
+		var vpos: Vector3 = vd[1]
+		var vrot: float = float(vd[2]) + vehicle_yaw_offset_deg
+		var vcol: Vector3 = vd[3]
+		_spawn_glb_object(GLB_VEHICLES, vname, self, vpos, vrot)
+		_add_collider_box(self, "VehCol_%d" % i, vpos + Vector3(0.0, vcol.y * 0.5, 0.0), vcol)
+
+	var lamp_placements := [
+		[Vector3(-10.5, SIDEWALK_Y, -5.0), 0.0, true],
+		[Vector3(-22.5, SIDEWALK_Y, -5.0), 0.0, true],
+		[Vector3(11.5, SIDEWALK_Y, -5.0), 0.0, true],
+		[Vector3(24.0, SIDEWALK_Y, -5.0), 0.0, true],
+		[Vector3(-11.5, SIDEWALK_Y, 5.0), 180.0, true],
+		[Vector3(-24.0, SIDEWALK_Y, 5.0), 180.0, false],
+		[Vector3(12.5, SIDEWALK_Y, 5.0), 180.0, true],
+		[Vector3(24.0, SIDEWALK_Y, 5.0), 180.0, false],
+		[Vector3(-5.0, SIDEWALK_Y, -13.5), 90.0, true],
+		[Vector3(5.0, SIDEWALK_Y, -13.5), -90.0, false],
+		[Vector3(-5.0, SIDEWALK_Y, 13.5), 90.0, false],
+		[Vector3(5.0, SIDEWALK_Y, 13.5), -90.0, true],
+	]
+	for i in lamp_placements.size():
+		var ld: Array = lamp_placements[i]
+		var lp: Vector3 = ld[0]
+		var lrot: float = ld[1]
+		var add_light: bool = ld[2]
+		_spawn_glb_object(GLB_PROPS, "StreetLampModern", self, lp, lrot)
+		_add_collider_box(self, "LampCol_%d" % i, lp + Vector3(0.0, 1.5, 0.0), Vector3(0.36, 3.0, 0.36))
+		if add_light:
+			var arm_off := Vector3(0.0, 4.55, 1.24).rotated(Vector3.UP, deg_to_rad(lrot))
+			_street_lights.append(_add_omni_light(self, "StreetLampLight_%d" % i, lp + arm_off, Color("#ffd99e"), 0.85, 13.5))
+
+	var tl_placements := [
+		[Vector3(-5.1, SIDEWALK_Y, -5.1), 0.0],
+		[Vector3(5.1, SIDEWALK_Y, -5.1), -90.0],
+		[Vector3(5.1, SIDEWALK_Y, 5.1), 180.0],
+		[Vector3(-5.1, SIDEWALK_Y, 5.1), 90.0],
+	]
+	for i in tl_placements.size():
+		var td: Array = tl_placements[i]
+		var tp: Vector3 = td[0]
+		_spawn_glb_object(GLB_PROPS, "TrafficLightPole", self, tp, float(td[1]))
+		_add_collider_box(self, "TrafficLightCol_%d" % i, tp + Vector3(0.0, 1.5, 0.0), Vector3(0.35, 3.0, 0.35))
+
+	var benches := [
+		[Vector3(-15.8, SIDEWALK_Y, -5.6), 0.0],
+		[Vector3(16.6, SIDEWALK_Y, -5.6), 0.0],
+		[Vector3(-13.8, SIDEWALK_Y, 5.6), 180.0],
+		[Vector3(14.5, SIDEWALK_Y, 5.6), 180.0],
+	]
+	for i in benches.size():
+		var bd: Array = benches[i]
+		var bp: Vector3 = bd[0]
+		_spawn_glb_object(GLB_PROPS, "ParkBench", self, bp, float(bd[1]))
+		_add_collider_box(self, "BenchCol_%d" % i, bp + Vector3(0.0, 0.45, 0.0), Vector3(1.8, 0.9, 0.72))
+
+	var hydrants := [
+		Vector3(-5.3, SIDEWALK_Y, -10.8),
+		Vector3(5.3, SIDEWALK_Y, -9.8),
+		Vector3(-5.3, SIDEWALK_Y, 10.6),
+		Vector3(5.3, SIDEWALK_Y, 10.6),
+	]
+	for i in hydrants.size():
+		_spawn_glb_object(GLB_PROPS, "FireHydrant", self, hydrants[i], 0.0)
+
+	_spawn_glb_object(GLB_PROPS, "ACUnitWall", self, APT_POS + Vector3(5.25, 2.2, -1.5), 90.0)
+	_spawn_glb_object(GLB_PROPS, "ACUnitWall", self, Vector3(19.3, SIDEWALK_Y + 2.5, -14.0), 90.0)
+	_spawn_glb_object(GLB_PROPS, "ACUnitWall", self, Vector3(-18.8, SIDEWALK_Y + 2.4, 14.0), -90.0)
+
+# ==============================================================================
+# 8B. Live Continuously Moving Urban Traffic (7.5 m/s, Zero Deadlock, Headlights!)
+# ==============================================================================
+func _build_live_traffic() -> void:
+	_traffic_cars.clear()
+	_traffic_headlights.clear()
+	# 4 continuously moving vehicles: CarSedanBlue, CarSedanRed, and VanDelivery x 2
+	var specs := [
+		{"model": "CarSedanBlue", "axis": "ew", "s": 8.0, "speed": 7.5, "col": Vector3(2.00, 1.50, 4.30), "front_z": -2.18},
+		{"model": "CarSedanRed", "axis": "ew", "s": 63.5, "speed": 7.5, "col": Vector3(2.00, 1.50, 4.25), "front_z": -2.15},
+		{"model": "VanDelivery", "axis": "ns", "s": 14.0, "speed": 7.5, "col": Vector3(2.25, 2.45, 5.05), "front_z": -2.55},
+		{"model": "VanDelivery", "axis": "ns", "s": 61.5, "speed": 7.5, "col": Vector3(2.25, 2.45, 5.05), "front_z": -2.55},
+	]
+	var head_glow_mat := _mat(Color("#fff9d6"), 0.12, 0.0, Color("#ffe8a3"), 3.2)
+
+	for i in specs.size():
+		var sp: Dictionary = specs[i]
+		var car_node := _spawn_glb_object(GLB_VEHICLES, sp.model, self, Vector3.ZERO, 0.0)
+		if not car_node:
+			car_node = Node3D.new()
+			car_node.name = "TrafficCar_%d" % i
+			add_child(car_node)
+			_box(car_node, "Body", Vector3(0, 0.75, 0), sp.col, _mat(Color("#3b82f6"), 0.4, 0.5), false)
+		_add_collider_box(car_node, "TrafficCol", Vector3(0.0, sp.col.y * 0.5, 0.0), sp.col)
+
+		# Glowing front headlights + night forward SpotLight3D (vehicles in vehicles.glb face -Z)
+		var fz: float = float(sp.front_z)
+		for hx in [-0.68, 0.68]:
+			_box(car_node, "HeadLens", Vector3(hx, 0.72, fz), Vector3(0.24, 0.12, 0.06), head_glow_mat, false)
+		var spot := SpotLight3D.new()
+		spot.name = "HeadlightBeam"
+		spot.position = Vector3(0.0, 0.78, fz - 0.08)
+		spot.light_color = Color("#fff3c8")
+		spot.light_energy = 0.25
+		spot.spot_range = 14.0
+		spot.spot_angle = 36.0
+		spot.shadow_enabled = false
+		car_node.add_child(spot)
+		_traffic_headlights.append(spot)
+
+		var init_samp := _sample_avenue_loop(String(sp.axis), float(sp.s))
+		var init_dir: Vector3 = init_samp.dir
+		var init_yaw := atan2(-init_dir.x, -init_dir.z) + deg_to_rad(vehicle_yaw_offset_deg)
+		car_node.position = init_samp.pos
+		car_node.rotation.y = init_yaw
+
+		_traffic_cars.append({
+			"node": car_node,
+			"axis": String(sp.axis),
+			"s": float(sp.s),
+			"max_speed": float(sp.speed),
+			"cur_speed": float(sp.speed),
+			"yaw": init_yaw,
+		})
+
+func _sample_avenue_loop(axis: String, s_in: float) -> Dictionary:
+	# Smooth stadium-shaped avenue loop along inner lanes ±1.45m (100% clear of parked cars at ±3.42m!)
+	var half_len := 25.5 if axis == "ew" else 21.5
+	var r := 1.45
+	var straight := half_len * 2.0
+	var arc := PI * r
+	var total := straight * 2.0 + arc * 2.0
+	var s := fposmod(s_in, total)
+
+	var p := Vector2.ZERO
+	var t := Vector2.RIGHT
+	if s < straight:
+		p = Vector2(-half_len + s, r)
+		t = Vector2(1.0, 0.0)
+	elif s < straight + arc:
+		var a := (s - straight) / r
+		p = Vector2(half_len + sin(a) * r, cos(a) * r)
+		t = Vector2(cos(a), -sin(a))
+	elif s < straight * 2.0 + arc:
+		var d := s - (straight + arc)
+		p = Vector2(half_len - d, -r)
+		t = Vector2(-1.0, 0.0)
+	else:
+		var a := (s - (straight * 2.0 + arc)) / r
+		p = Vector2(-half_len - sin(a) * r, -cos(a) * r)
+		t = Vector2(-cos(a), sin(a))
+
+	if axis == "ew":
+		return {"pos": Vector3(p.x, 0.0, p.y), "dir": Vector3(t.x, 0.0, t.y).normalized(), "total": total}
+	else:
+		return {"pos": Vector3(-p.y, 0.0, p.x), "dir": Vector3(-t.y, 0.0, t.x).normalized(), "total": total}
+
+func _update_traffic(delta: float) -> void:
+	# Tight ±28° cone: cos(28°) ≈ 0.883
+	const YIELD_COS := 0.883
+	const YIELD_DIST := 4.5
+	const YIELD_LATERAL := 1.35
+
+	for i in _traffic_cars.size():
+		var car: Dictionary = _traffic_cars[i]
+		var node: Node3D = car.node
+		if not is_instance_valid(node):
+			continue
+
+		var samp := _sample_avenue_loop(String(car.axis), float(car.s))
+		var pos: Vector3 = samp.pos
+		var fwd: Vector3 = samp.dir
+		var blocked := false
+
+		# 1. Yield ONLY if player is on the street right ahead within 4.5m in tight ±28° cone
+		if active_interior_id == "" and _tracked_player and is_instance_valid(_tracked_player):
+			var ppos := _tracked_player.global_position
+			if absf(ppos.y) < 3.0:
+				var to_p := Vector3(ppos.x - pos.x, 0.0, ppos.z - pos.z)
+				var dp := to_p.length()
+				if dp < YIELD_DIST and dp > 0.15:
+					var lat := absf(to_p.cross(fwd).y)
+					if (to_p / dp).dot(fwd) > YIELD_COS and lat < YIELD_LATERAL:
+						blocked = true
+
+		# 2. Yield ONLY if rental bike is directly ahead in the car's lane (ignores curb-parked bike!)
+		if not blocked and rental_bike_node and is_instance_valid(rental_bike_node):
+			var bpos := rental_bike_node.global_position
+			if absf(bpos.y) < 3.0:
+				var to_b := Vector3(bpos.x - pos.x, 0.0, bpos.z - pos.z)
+				var db := to_b.length()
+				if db < YIELD_DIST and db > 0.15:
+					var lat_b := absf(to_b.cross(fwd).y)
+					if (to_b / db).dot(fwd) > YIELD_COS and lat_b < YIELD_LATERAL:
+						blocked = true
+
+		# 3. Unidirectional intersection priority (NS briefly yields only if EW is inside central box -> ZERO deadlock!)
+		if not blocked and String(car.axis) == "ns":
+			var dist_center := Vector2(pos.x, pos.z).length()
+			var heading_to_center := Vector3(-pos.x, 0.0, -pos.z).normalized().dot(fwd) > 0.7
+			if heading_to_center and dist_center > 3.2 and dist_center < 6.8:
+				for j in _traffic_cars.size():
+					if String(_traffic_cars[j].axis) != "ew":
+						continue
+					var onode: Node3D = _traffic_cars[j].node
+					if is_instance_valid(onode):
+						if absf(onode.position.x) < 4.6 and absf(onode.position.z) < 4.6:
+							blocked = true
+							break
+
+		# Clean, guaranteed-positive move_toward acceleration & braking (ZERO runaway/freeze bugs!)
+		var target_spd := 0.0 if blocked else float(car.max_speed)
+		var accel_rate := 16.0 if blocked else 7.5
+		car.cur_speed = move_toward(float(car.cur_speed), target_spd, accel_rate * delta)
+		car.s = fposmod(float(car.s) + float(car.cur_speed) * delta, float(samp.total))
+
+		var next_samp := _sample_avenue_loop(String(car.axis), float(car.s))
+		node.position = next_samp.pos
+		var ndir: Vector3 = next_samp.dir
+		var desired_yaw := atan2(-ndir.x, -ndir.z) + deg_to_rad(vehicle_yaw_offset_deg)
+		car.yaw = lerp_angle(float(car.yaw), desired_yaw, 1.0 - exp(-9.5 * delta))
+		node.rotation.y = float(car.yaw)
+
+# ==============================================================================
+# 8C. Drivable Rental Motorbike Station ("TRẠM XE MÁY THUÊ — KHU A")
+# ==============================================================================
+func _build_rental_motorbike() -> void:
+	var bike_pos := _rental_bike_spawn
+	rental_bike_node = _spawn_glb_object(GLB_RENTAL_BIKE, "RentalMotorbike", self, bike_pos, 180.0)
+	if not rental_bike_node:
+		rental_bike_node = _spawn_glb_object(GLB_VEHICLES, "ScooterDelivery", self, bike_pos, 180.0)
+	if not rental_bike_node:
+		rental_bike_node = Node3D.new()
+		rental_bike_node.name = "RentalMotorbike"
+		rental_bike_node.position = bike_pos
+		rental_bike_node.rotation_degrees.y = 180.0
+		add_child(rental_bike_node)
+		_box(rental_bike_node, "BikeFallback", Vector3(0, 0.55, 0), Vector3(0.7, 1.0, 1.9), _mat(Color("#10b981"), 0.35, 0.6), false)
+
+	var sign_pos := Vector3(-5.25, SIDEWALK_Y, -7.8)
+	var post_m := _mat(Color("#1e293b"), 0.45, 0.72)
+	_cyl(self, "RentalSignPost", sign_pos + Vector3(0.0, 0.95, 0.0), 0.04, 1.9, post_m, false)
+	_add_glowing_sign(
+		self,
+		"TRẠM XE MÁY THUÊ — KHU A\n$1 / 18m · Bấm [E] để lái",
+		sign_pos + Vector3(0.0, 2.02, 0.0),
+		Vector2(2.6, 0.68),
+		Color("#062e24"),
+		Color("#6ee7b7"),
+		24,
+		90.0
+	)
+
+# ==============================================================================
+# 8D. 4 Enterable Dedicated Shop Interiors at Y = -42.0m (Hidden Until Entered!)
+# ==============================================================================
+func _build_shop_interiors() -> void:
+	_shop_interiors.clear()
+	_build_interior_mina_mart(Vector3(0.0, INTERIOR_Y, 0.0))
+	_build_interior_coffee(Vector3(40.0, INTERIOR_Y, 0.0))
+	_build_interior_diner(Vector3(80.0, INTERIOR_Y, 0.0))
+	_build_interior_tech247(Vector3(120.0, INTERIOR_Y, 0.0))
+
+func _make_interior_shell(
+	shop_id: String,
+	root_name: String,
+	origin: Vector3,
+	dims: Vector3,
+	floor_mat: Material,
+	wall_mat: Material,
+	trim_mat: Material,
+	ceil_mat: Material,
+	exit_pos_world: Vector3,
+	exit_yaw: float,
+	enter_yaw: float = 0.0
+) -> Node3D:
+	var root := Node3D.new()
+	root.name = root_name
+	root.position = origin
+	root.visible = false # Hidden until player enters -> ZERO GPU cost on street!
+	add_child(root)
+
+	var w := dims.x
+	var h := dims.y
+	var d := dims.z
+	var hw := w * 0.5
+	var hd := d * 0.5
+
+	# Solid Floor, Ceiling & 4 Enclosed Walls
+	_box(root, "Floor", Vector3(0.0, -0.10, 0.0), Vector3(w + 0.4, 0.20, d + 0.4), floor_mat, true)
+	_box(root, "Ceiling", Vector3(0.0, h + 0.10, 0.0), Vector3(w + 0.4, 0.20, d + 0.4), ceil_mat, true)
+	_box(root, "WallBack", Vector3(0.0, h * 0.5, -hd - 0.12), Vector3(w + 0.4, h, 0.24), wall_mat, true)
+	_box(root, "WallFront", Vector3(0.0, h * 0.5, hd + 0.12), Vector3(w + 0.4, h, 0.24), wall_mat, true)
+	_box(root, "WallLeft", Vector3(-hw - 0.12, h * 0.5, 0.0), Vector3(0.24, h, d + 0.4), wall_mat, true)
+	_box(root, "WallRight", Vector3(hw + 0.12, h * 0.5, 0.0), Vector3(0.24, h, d + 0.4), wall_mat, true)
+
+	# Crisp perimeter baseboard & upper accent stripe
+	_box(root, "BaseBack", Vector3(0.0, 0.10, -hd + 0.02), Vector3(w, 0.20, 0.04), trim_mat, false)
+	_box(root, "BaseLeft", Vector3(-hw + 0.02, 0.10, 0.0), Vector3(0.04, 0.20, d), trim_mat, false)
+	_box(root, "BaseRight", Vector3(hw - 0.02, 0.10, 0.0), Vector3(0.04, 0.20, d), trim_mat, false)
+	_box(root, "StripeBack", Vector3(0.0, h - 0.35, -hd + 0.02), Vector3(w, 0.14, 0.04), trim_mat, false)
+
+	# Stylized Glass Exit Door on Front (+Z) wall
+	var door_frame_m := _mat(Color("#1e293b"), 0.35, 0.70)
+	var door_glass_m := _mat(Color(0.55, 0.80, 0.96, 0.38), 0.08, 0.15, Color("#7dd3fc"), 0.25)
+	door_glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_box(root, "ExitDoorFrameL", Vector3(-0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
+	_box(root, "ExitDoorFrameR", Vector3(0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
+	_box(root, "ExitDoorFrameT", Vector3(0.0, 2.32, hd - 0.04), Vector3(1.74, 0.10, 0.10), door_frame_m, false)
+	_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
+	_add_glowing_sign(
+		root,
+		"EXIT · [E] RA NGOÀI PHỐ KHU A",
+		Vector3(0.0, 2.62, hd - 0.08),
+		Vector2(2.6, 0.36),
+		Color("#052e16"),
+		Color("#4ade80"),
+		22,
+		180.0
+	)
+
+	# Register Exit Door interactable
+	interactables.append({
+		"id": "exit_shop:" + shop_id,
+		"pos": origin + Vector3(0.0, 0.05, hd - 0.65),
+		"radius": 2.35,
+		"prompt": "[E] Ra ngoài Phố Khu A",
+		"interior_id": shop_id,
+	})
+
+	_shop_interiors[shop_id] = {
+		"root": root,
+		"origin": origin,
+		"enter_pos": origin + Vector3(0.0, 0.06, hd - 1.35),
+		"enter_yaw": enter_yaw,
+		"exit_pos": exit_pos_world,
+		"exit_yaw": exit_yaw,
+	}
+	return root
+
+func _build_interior_mina_mart(origin: Vector3) -> void:
+	var floor_m := _mat(Color("#dde6e2"), 0.38, 0.04)
+	var wall_m := _mat(Color("#f1f6f3"), 0.78, 0.02)
+	var trim_m := _mat(Color("#15803d"), 0.45, 0.10)
+	var ceil_m := _mat(Color("#e8eef0"), 0.85, 0.0)
+	var root := _make_interior_shell(
+		"mina_mart",
+		"interior_mina_mart",
+		origin,
+		Vector3(10.0, 3.4, 9.0),
+		floor_m, wall_m, trim_m, ceil_m,
+		Vector3(11.6, SIDEWALK_Y + 0.04, -8.3),
+		0.0
+	)
+
+	# Bright overhead fluorescent panels + warm-clean supermarket OmniLights
+	var fluor_m := _mat(Color("#ffffff"), 0.1, 0.0, Color("#f0fdf4"), 3.2)
+	for lx in [-2.6, 2.6]:
+		for lz in [-2.0, 1.8]:
+			_box(root, "FluorPanel", Vector3(lx, 3.36, lz), Vector3(1.8, 0.06, 0.45), fluor_m, false)
+	_add_omni_light(root, "MartLightA", Vector3(-2.0, 3.0, -1.2), Color("#f8fffc"), 2.1, 11.0)
+	_add_omni_light(root, "MartLightB", Vector3(2.4, 3.0, 0.6), Color("#f8fffc"), 2.0, 11.0)
+	_add_omni_light(root, "MartLightC", Vector3(0.0, 2.9, 2.8), Color("#fffbeb"), 1.4, 8.5)
+
+	# Back Wall Banner
+	_add_glowing_sign(root, "MINA NOODLES MART — SIÊU THỊ KHU A", Vector3(0.0, 2.75, -4.40), Vector2(6.2, 0.62), Color("#0b3622"), Color("#fef08a"), 36, 0.0)
+
+	# Glowing Beverage Coolers along back-right wall with aluminum glass-door mullions, handles & shelves
+	var cooler_frame := _mat(Color("#1e293b"), 0.32, 0.68)
+	var cooler_glow := _mat(Color("#e0f7ff"), 0.14, 0.05, Color("#bae6fd"), 1.35)
+	var cooler_glass := _mat(Color(0.72, 0.90, 1.0, 0.22), 0.06, 0.15)
+	cooler_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var chrome_m := _mat(Color("#cbd5e1"), 0.18, 0.90)
+	var shelf_edge := _mat(Color("#f8fafc"), 0.40, 0.10)
+	var price_tag_m := _mat(Color("#fde047"), 0.45, 0.0)
+	var drink_cols := [Color("#dc2626"), Color("#16a34a"), Color("#0284c7"), Color("#d97706"), Color("#7c3aed")]
+	for ci in 3:
+		var cx := 1.0 + float(ci) * 1.35
+		_box(root, "CoolerBody_%d" % ci, Vector3(cx, 1.08, -4.05), Vector3(1.26, 2.16, 0.68), cooler_frame, true)
+		_box(root, "CoolerBackGlow_%d" % ci, Vector3(cx, 1.14, -3.76), Vector3(1.08, 1.72, 0.04), cooler_glow, false)
+		# Top illuminated cooler header banner
+		_box(root, "CoolerHeader_%d" % ci, Vector3(cx, 2.04, -3.69), Vector3(1.12, 0.16, 0.04), _mat(Color("#0369a1"), 0.25, 0.1, Color("#38bdf8"), 0.9), false)
+		for row in 4:
+			var ry := 0.52 + float(row) * 0.39
+			_box(root, "CoolerShelf", Vector3(cx, ry - 0.12, -3.72), Vector3(1.08, 0.025, 0.42), shelf_edge, false)
+			for bi in 5:
+				var bx := cx - 0.40 + float(bi) * 0.20
+				var dcol: Color = drink_cols[(ci + row + bi) % drink_cols.size()]
+				_cyl(root, "BottleBody", Vector3(bx, ry, -3.66), 0.040, 0.20, _mat(dcol, 0.18, 0.12), false)
+				_cyl(root, "BottleCap", Vector3(bx, ry + 0.11, -3.66), 0.020, 0.035, _mat(Color("#f8fafc"), 0.25, 0.05), false)
+		# Glass door pane + vertical chrome pull handle
+		_box(root, "CoolerDoorGlass", Vector3(cx, 1.12, -3.50), Vector3(1.10, 1.76, 0.02), cooler_glass, false)
+		_cyl(root, "CoolerHandle", Vector3(cx - 0.48, 1.12, -3.45), 0.014, 0.48, chrome_m, false)
+
+	# 2 Stocked Supermarket Product Gondola Shelves in the right/center aisles (realistic packaging + price strips!)
+	var shelf_metal := _mat(Color("#334155"), 0.42, 0.60)
+	var shelf_plank := _mat(Color("#f1f5f9"), 0.48, 0.10)
+	var prod_cols := [
+		Color("#b91c1c"), Color("#d97706"), Color("#15803d"),
+		Color("#1d4ed8"), Color("#be185d"), Color("#ca8a04"), Color("#0e7490")
+	]
+	var label_band_m := _mat(Color("#fef3c7"), 0.55, 0.0)
+	var gondola_xs := [0.65, 3.25]
+	for gi in gondola_xs.size():
+		var gx: float = gondola_xs[gi]
+		_box(root, "GondolaSpine_%d" % gi, Vector3(gx, 0.88, 0.45), Vector3(0.08, 1.74, 3.45), shelf_metal, true)
+		_box(root, "GondolaCapTop_%d" % gi, Vector3(gx, 1.77, 0.45), Vector3(0.92, 0.06, 3.48), _mat(Color("#15803d"), 0.45, 0.1), false)
+		_add_collider_box(root, "GondolaCol_%d" % gi, Vector3(gx, 0.88, 0.45), Vector3(0.95, 1.78, 3.55))
+		for lv in 4:
+			var sy := 0.24 + float(lv) * 0.41
+			_box(root, "GondolaTier", Vector3(gx, sy, 0.45), Vector3(0.88, 0.035, 3.45), shelf_plank, false)
+			# Crisp yellow price rail along shelf edges
+			_box(root, "PriceRailL", Vector3(gx - 0.445, sy, 0.45), Vector3(0.012, 0.038, 3.44), price_tag_m, false)
+			_box(root, "PriceRailR", Vector3(gx + 0.445, sy, 0.45), Vector3(0.012, 0.038, 3.44), price_tag_m, false)
+			for side in [-0.24, 0.24]:
+				for pi in 8:
+					var pz := -1.02 + float(pi) * 0.42
+					var pcol: Color = prod_cols[(gi * 3 + lv * 2 + pi) % prod_cols.size()]
+					var bh := 0.18 + float((pi + lv) % 3) * 0.042
+					_box(root, "ProdBox", Vector3(gx + side, sy + 0.02 + bh * 0.5, pz), Vector3(0.18, bh, 0.25), _mat(pcol, 0.52, 0.04), false)
+					_box(root, "ProdLabel", Vector3(gx + side + (0.092 if side > 0 else -0.092), sy + 0.02 + bh * 0.55, pz), Vector3(0.008, bh * 0.34, 0.18), label_band_m, false)
+
+	# Left Wall Realistic Convenience Store Snack & Instant Noodle Rack (open shelves + dividers + header!)
+	_box(root, "WallRackBack", Vector3(-4.84, 1.05, 0.65), Vector3(0.10, 2.10, 3.90), _mat(Color("#e2e8f0"), 0.60, 0.05), true)
+	_box(root, "WallRackHeader", Vector3(-4.60, 2.12, 0.65), Vector3(0.56, 0.20, 3.92), _mat(Color("#14532d"), 0.45, 0.1), false)
+	_add_collider_box(root, "WallRackCol", Vector3(-4.60, 1.05, 0.65), Vector3(0.62, 2.12, 3.92))
+	for side_z in [-1.29, 2.59]:
+		_box(root, "WallRackSide", Vector3(-4.60, 1.05, side_z), Vector3(0.56, 2.10, 0.06), shelf_metal, false)
+	for lv in 4:
+		var sy := 0.28 + float(lv) * 0.44
+		_box(root, "WallShelfTier", Vector3(-4.60, sy, 0.65), Vector3(0.52, 0.035, 3.84), shelf_plank, false)
+		_box(root, "WallPriceRail", Vector3(-4.335, sy, 0.65), Vector3(0.012, 0.038, 3.84), price_tag_m, false)
+		for pi in 8:
+			var pz := -1.00 + float(pi) * 0.47
+			var pcol: Color = prod_cols[(lv * 2 + pi) % prod_cols.size()]
+			if lv == 1 or lv == 3:
+				# Instant cup noodles cylinders
+				_cyl(root, "CupNoodle", Vector3(-4.52, sy + 0.11, pz), 0.065, 0.17, _mat(pcol, 0.42, 0.04), false)
+				_cyl(root, "CupLid", Vector3(-4.52, sy + 0.20, pz), 0.068, 0.014, label_band_m, false)
+			else:
+				# Snack / cereal boxes with label stripe
+				_box(root, "WallProd", Vector3(-4.54, sy + 0.15, pz), Vector3(0.22, 0.24, 0.30), _mat(pcol, 0.50, 0.04), false)
+				_box(root, "WallProdBand", Vector3(-4.426, sy + 0.16, pz), Vector3(0.008, 0.08, 0.22), label_band_m, false)
+
+	# Checkout Counter with 3D Scanner, POS Monitor & Warm Green Accent Front
+	var cnt_base := _mat(Color("#1e3a34"), 0.55, 0.18)
+	var cnt_top := _mat(Color("#d6a874"), 0.48, 0.04)
+	var cnt_accent := _mat(Color("#22c55e"), 0.40, 0.10, Color("#4ade80"), 0.30)
+	_box(root, "CheckoutBase", Vector3(-2.6, 0.46, -2.05), Vector3(3.1, 0.92, 0.82), cnt_base, true)
+	_box(root, "CheckoutAccent", Vector3(-2.6, 0.52, -1.63), Vector3(3.04, 0.12, 0.02), cnt_accent, false)
+	_box(root, "CheckoutTop", Vector3(-2.6, 0.95, -2.05), Vector3(3.22, 0.06, 0.92), cnt_top, false)
+	# POS Terminal screen
+	_box(root, "POSStand", Vector3(-3.45, 1.12, -2.05), Vector3(0.10, 0.28, 0.10), shelf_metal, false)
+	_box(root, "POSScreen", Vector3(-3.45, 1.32, -2.05), Vector3(0.42, 0.30, 0.05), _mat(Color("#0f172a"), 0.2, 0.3, Color("#38bdf8"), 1.2), false)
+	# 3D Scanner display + snack impulse basket on interior checkout counter
+	var int_scan := RigTestArena.create_prop_mesh("scanner")
+	int_scan.position = Vector3(-2.15, 0.99, -1.95)
+	int_scan.rotation_degrees.y = 25.0
+	root.add_child(int_scan)
+	var int_mug := RigTestArena.create_prop_mesh("mug")
+	int_mug.position = Vector3(-1.45, 0.98, -2.10)
+	root.add_child(int_mug)
+
+func _build_interior_coffee(origin: Vector3) -> void:
+	var floor_m := _mat(Color("#7c5538"), 0.54, 0.04)
+	var wall_m := _mat(Color("#eadcc8"), 0.82, 0.02)
+	var trim_m := _mat(Color("#4a2f1d"), 0.52, 0.05)
+	var ceil_m := _mat(Color("#3b281c"), 0.78, 0.04)
+	var root := _make_interior_shell(
+		"coffee",
+		"interior_coffee",
+		origin,
+		Vector3(9.0, 3.4, 8.5),
+		floor_m, wall_m, trim_m, ceil_m,
+		Vector3(26.0, SIDEWALK_Y + 0.04, -8.5),
+		0.0
+	)
+
+	# Warm hanging pendant lamps
+	var cord_m := _mat(Color("#1f242b"), 0.5, 0.6)
+	var shade_m := _mat(Color("#2c2019"), 0.45, 0.35)
+	var bulb_m := _mat(Color("#fff4d2"), 0.1, 0.0, Color("#ffb85c"), 3.6)
+	for lx in [-2.4, 0.0, 2.4]:
+		_cyl(root, "Cord", Vector3(lx, 2.95, -0.4), 0.015, 0.90, cord_m, false)
+		_cyl(root, "Shade", Vector3(lx, 2.46, -0.4), 0.22, 0.20, shade_m, false)
+		_cyl(root, "Bulb", Vector3(lx, 2.34, -0.4), 0.08, 0.08, bulb_m, false)
+	_add_omni_light(root, "CafeLightA", Vector3(0.0, 2.75, -1.2), Color("#ffd8a6"), 2.1, 10.5)
+	_add_omni_light(root, "CafeLightB", Vector3(-2.4, 2.55, 1.4), Color("#ffe4bd"), 1.4, 8.5)
+	_add_omni_light(root, "CafeLightC", Vector3(2.4, 2.55, 1.4), Color("#ffe4bd"), 1.4, 8.5)
+
+	# Chalkboard Espresso Menu
+	_add_glowing_sign(root, "MARGIN BREW CAFÉ\n☕ Cà phê đá $5  ·  Latte $6  ·  Bánh $4", Vector3(0.0, 2.45, -4.16), Vector2(4.6, 0.95), Color("#1c1917"), Color("#fde68a"), 30, 0.0)
+
+	# Espresso Bar Counter
+	var bar_wood := _mat(Color("#5c3a23"), 0.48, 0.05)
+	var marble := _mat(Color("#ece8e1"), 0.25, 0.08)
+	var chrome := _mat(Color("#d4dde6"), 0.16, 0.92)
+	_box(root, "CafeBarBase", Vector3(0.0, 0.48, -2.35), Vector3(5.6, 0.96, 0.85), bar_wood, true)
+	_box(root, "CafeBarTop", Vector3(0.0, 0.99, -2.35), Vector3(5.76, 0.06, 0.96), marble, false)
+	# Gleaming Espresso Machine
+	_box(root, "EspressoBody", Vector3(-1.35, 1.24, -2.35), Vector3(0.82, 0.46, 0.52), chrome, false)
+	_box(root, "EspressoFront", Vector3(-1.35, 1.28, -2.07), Vector3(0.74, 0.16, 0.05), _mat(Color("#1e293b"), 0.3, 0.6), false)
+	# Pastry Display Case
+	var glass_m := _mat(Color(0.85, 0.94, 1.0, 0.34), 0.06, 0.1)
+	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_box(root, "PastryCase", Vector3(1.45, 1.26, -2.35), Vector3(1.15, 0.48, 0.58), glass_m, false)
+	for pi in 3:
+		_cyl(root, "Pastry_%d" % pi, Vector3(1.12 + float(pi) * 0.33, 1.08, -2.35), 0.10, 0.08, _mat(Color("#d9913b"), 0.72, 0.0), false)
+
+	# 3 Cozy Sit-Down Café Tables with Chairs & Coffee Mugs
+	var tables := [
+		{"pos": Vector3(-2.7, 0.0, 0.8), "seat_off": Vector3(0.0, 0.0, 0.88), "yaw": 0.0},
+		{"pos": Vector3(2.7, 0.0, 0.8), "seat_off": Vector3(0.0, 0.0, 0.88), "yaw": 0.0},
+		{"pos": Vector3(2.7, 0.0, -0.9), "seat_off": Vector3(-0.88, 0.0, 0.0), "yaw": -PI * 0.5},
+	]
+	for ti in tables.size():
+		var tp: Vector3 = tables[ti].pos
+		_cyl(root, "CafeTabLeg_%d" % ti, tp + Vector3(0, 0.37, 0), 0.06, 0.74, cord_m, false)
+		_cyl(root, "CafeTabTop_%d" % ti, tp + Vector3(0, 0.76, 0), 0.52, 0.05, bar_wood, true)
+		var mug := RigTestArena.create_prop_mesh("mug")
+		mug.position = tp + Vector3(0.14, 0.79, -0.08)
+		root.add_child(mug)
+
+		var soff: Vector3 = tables[ti].seat_off
+		var chair_p := tp + soff
+		_box(root, "CafeChair_%d" % ti, chair_p + Vector3(0, 0.23, 0), Vector3(0.46, 0.46, 0.46), trim_m, true)
+		var seat_xf := Transform3D(Basis(Vector3.UP, float(tables[ti].yaw)), origin + chair_p + Vector3(0.0, 0.02, 0.0))
+		interactables.append({
+			"id": "sit_spot:coffee_%d" % ti,
+			"pos": origin + chair_p,
+			"radius": 1.9,
+			"prompt": "[E] Ngồi uống cà phê Margin Brew",
+			"interior_id": "coffee",
+			"seat_xf": seat_xf,
+			"seat_label": "Bàn Margin Brew Café",
+		})
+
+func _build_interior_diner(origin: Vector3) -> void:
+	var floor_m := _mat(Color("#d9c8b4"), 0.52, 0.02)
+	var wall_m := _mat(Color("#f4e8d2"), 0.82, 0.02)
+	var trim_m := _mat(Color("#b91c1c"), 0.48, 0.08)
+	var ceil_m := _mat(Color("#ede2ce"), 0.85, 0.0)
+	var root := _make_interior_shell(
+		"diner",
+		"interior_diner",
+		origin,
+		Vector3(9.6, 3.4, 8.6),
+		floor_m, wall_m, trim_m, ceil_m,
+		Vector3(-13.5, SIDEWALK_Y + 0.04, 8.3),
+		PI
+	)
+
+	# Glowing Red & Gold Hanging Lanterns
+	var lantern_red := _mat(Color("#ef4444"), 0.35, 0.0, Color("#f87171"), 2.2)
+	var lantern_gold := _mat(Color("#f59e0b"), 0.30, 0.2, Color("#fbbf24"), 2.2)
+	for lx in [-3.0, -1.0, 1.0, 3.0]:
+		_cyl(root, "LanternCord", Vector3(lx, 3.05, -0.5), 0.012, 0.65, _mat(Color("#1f2937"), 0.5, 0.5), false)
+		_cyl(root, "LanternBody", Vector3(lx, 2.58, -0.5), 0.18, 0.32, lantern_red if int(absf(lx)) % 2 == 1 else lantern_gold, false)
+	_add_omni_light(root, "DinerLightA", Vector3(0.0, 2.75, -1.5), Color("#ffe0b2"), 2.2, 11.0)
+	_add_omni_light(root, "DinerLightB", Vector3(-2.5, 2.65, 1.5), Color("#ffecd1"), 1.5, 9.0)
+	_add_omni_light(root, "DinerLightC", Vector3(2.5, 2.65, 1.5), Color("#ffecd1"), 1.5, 9.0)
+
+	# Steaming Phở & Cơm Kitchen Counter
+	_add_glowing_sign(root, "QUÁN PHỞ BÒ & CƠM BÌNH DÂN\n🍜 Phở Bò $8  ·  Cơm Tấm $7  ·  Trà Đá $2", Vector3(0.0, 2.52, -4.20), Vector2(5.4, 0.92), Color("#7f1d1d"), Color("#fde047"), 30, 0.0)
+	var steel := _mat(Color("#cbd5e1"), 0.22, 0.88)
+	var counter_wood := _mat(Color("#8c4a2f"), 0.55, 0.04)
+	_box(root, "PhoCounter", Vector3(0.0, 0.46, -2.45), Vector3(6.0, 0.92, 0.88), counter_wood, true)
+	_box(root, "PhoCounterTop", Vector3(0.0, 0.94, -2.45), Vector3(6.14, 0.05, 0.96), steel, false)
+	# Twin Stainless Steel Broth Pots + warm steam glow
+	var steam_m := _mat(Color(1.0, 0.98, 0.92, 0.32), 0.4, 0.0, Color("#fff7ed"), 0.8)
+	steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for px in [-1.45, -0.65]:
+		_cyl(root, "BrothPot", Vector3(px, 1.18, -2.45), 0.26, 0.46, steel, false)
+		_cyl(root, "BrothSteam", Vector3(px, 1.62, -2.45), 0.16, 0.42, steam_m, false)
+	# Glass Noodle & Herb Display Cabinet
+	var cab_glass := _mat(Color(0.88, 0.95, 1.0, 0.35), 0.06, 0.1)
+	cab_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_box(root, "PhoDisplayCab", Vector3(1.55, 1.32, -2.45), Vector3(1.55, 0.72, 0.56), cab_glass, false)
+
+	# 4 Wooden Dining Tables with Phở Bowls & Stools
+	var table_spots := [
+		Vector3(-2.8, 0.0, 0.0),
+		Vector3(2.8, 0.0, 0.0),
+		Vector3(-2.8, 0.0, 2.1),
+		Vector3(2.8, 0.0, 2.1),
+	]
+	var tbl_m := _mat(Color("#a46c3e"), 0.52, 0.03)
+	for ti in table_spots.size():
+		var tp: Vector3 = table_spots[ti]
+		_box(root, "PhoTable_%d" % ti, tp + Vector3(0, 0.73, 0), Vector3(1.30, 0.06, 0.82), tbl_m, true)
+		_box(root, "PhoTabLegL_%d" % ti, tp + Vector3(-0.55, 0.36, 0), Vector3(0.08, 0.72, 0.70), counter_wood, false)
+		_box(root, "PhoTabLegR_%d" % ti, tp + Vector3(0.55, 0.36, 0), Vector3(0.08, 0.72, 0.70), counter_wood, false)
+		var bowl := RigTestArena.create_prop_mesh("bowl")
+		bowl.position = tp + Vector3(0.20, 0.76, 0.0)
+		root.add_child(bowl)
+
+		var stool_p := tp + Vector3(0.0, 0.0, 0.74)
+		_cyl(root, "Stool_%d" % ti, stool_p + Vector3(0, 0.22, 0), 0.19, 0.44, trim_m, true)
+		var seat_xf := Transform3D(Basis(Vector3.UP, 0.0), origin + stool_p + Vector3(0.0, 0.02, 0.0))
+		interactables.append({
+			"id": "sit_spot:diner_%d" % ti,
+			"pos": origin + stool_p,
+			"radius": 1.9,
+			"prompt": "[E] Ngồi ăn Phở Bình Dân",
+			"interior_id": "diner",
+			"seat_xf": seat_xf,
+			"seat_label": "Bàn Quán Phở Bình Dân",
+		})
+
+func _build_interior_tech247(origin: Vector3) -> void:
+	var floor_m := _mat(Color("#1e293b"), 0.34, 0.18)
+	var wall_m := _mat(Color("#0f172a"), 0.65, 0.12)
+	var trim_m := _mat(Color("#0ea5e9"), 0.20, 0.25, Color("#38bdf8"), 2.4)
+	var ceil_m := _mat(Color("#111827"), 0.75, 0.10)
+	var root := _make_interior_shell(
+		"tech247",
+		"interior_tech247",
+		origin,
+		Vector3(9.2, 3.4, 8.6),
+		floor_m, wall_m, trim_m, ceil_m,
+		Vector3(-26.0, SIDEWALK_Y + 0.04, 8.5),
+		PI
+	)
+
+	# Sleek Neon LED Strips + Cool Tech Ceiling Lights
+	var violet_neon := _mat(Color("#a855f7"), 0.18, 0.1, Color("#c084fc"), 2.6)
+	var cool_panel := _mat(Color("#e0f2fe"), 0.10, 0.0, Color("#bae6fd"), 2.8)
+	_box(root, "NeonL", Vector3(-4.52, 2.45, 0.0), Vector3(0.05, 0.08, 7.6), violet_neon, false)
+	_box(root, "NeonR", Vector3(4.52, 2.45, 0.0), Vector3(0.05, 0.08, 7.6), trim_m, false)
+	for lx in [-2.0, 2.0]:
+		_box(root, "TechPanel", Vector3(lx, 3.36, -0.4), Vector3(1.6, 0.06, 2.6), cool_panel, false)
+	_add_omni_light(root, "TechLightA", Vector3(0.0, 2.85, -1.2), Color("#bae6fd"), 2.2, 11.0)
+	_add_omni_light(root, "TechLightB", Vector3(-2.4, 2.65, 1.5), Color("#e9d5ff"), 1.6, 9.5)
+	_add_omni_light(root, "TechLightC", Vector3(2.4, 2.65, 1.5), Color("#cffafe"), 1.6, 9.5)
+
+	_add_glowing_sign(root, "TECH 24/7 — GAMING PC · TRADING RIGS", Vector3(0.0, 2.60, -4.20), Vector2(5.8, 0.68), Color("#082f49"), Color("#38bdf8"), 34, 0.0)
+
+	# Tech Service Counter at back
+	var dark_metal := _mat(Color("#1e293b"), 0.35, 0.65)
+	_box(root, "TechCounter", Vector3(0.0, 0.46, -2.40), Vector3(4.8, 0.92, 0.82), dark_metal, true)
+	_box(root, "TechCounterLED", Vector3(0.0, 0.90, -1.98), Vector3(4.8, 0.05, 0.04), trim_m, false)
+
+	# Demo Gaming Monitors & RGB PC Cases on Left & Right Display Benches
+	var screen_cyan := _mat(Color("#0c1f33"), 0.15, 0.1, Color("#22d3ee"), 2.0)
+	var screen_green := _mat(Color("#0c291e"), 0.15, 0.1, Color("#34d399"), 1.9)
+	for side_x in [-3.85, 3.85]:
+		_box(root, "TechBench", Vector3(side_x, 0.42, 0.2), Vector3(1.05, 0.84, 4.8), dark_metal, true)
+		for mi in 3:
+			var mz := -1.3 + float(mi) * 1.5
+			_box(root, "MonFrame", Vector3(side_x, 1.14, mz), Vector3(0.06, 0.44, 0.72), dark_metal, false)
+			var inward := 0.04 if side_x < 0.0 else -0.04
+			_box(root, "MonScreen", Vector3(side_x + inward, 1.14, mz), Vector3(0.02, 0.38, 0.66), screen_cyan if mi % 2 == 0 else screen_green, false)
+			# RGB PC Tower beside each monitor
+			_box(root, "PCTower", Vector3(side_x, 1.08, mz + 0.55), Vector3(0.42, 0.48, 0.24), dark_metal, false)
+			_box(root, "PCRGB", Vector3(side_x + inward * 5.2, 1.08, mz + 0.55), Vector3(0.02, 0.40, 0.04), violet_neon if mi % 2 == 0 else trim_m, false)
+
+	# Glowing Energy Drinks Cooler near front-right
+	_box(root, "EnergyCooler", Vector3(3.65, 1.05, 3.25), Vector3(1.10, 2.10, 0.75), dark_metal, true)
+	_box(root, "EnergyCoolerGlow", Vector3(3.65, 1.10, 2.86), Vector3(0.92, 1.65, 0.04), screen_cyan, false)
+
+func enter_shop_interior(shop_id: String, player: RigTestPlayer = null, instant: bool = false) -> void:
+	if _shop_transitioning or not _shop_interiors.has(shop_id):
+		return
+	var p := player if player else (_tracked_player as RigTestPlayer)
+	if not p or not is_instance_valid(p):
+		return
+	if bool(p.get("is_riding_bike")) and p.has_method("exit_motorbike"):
+		p.call("exit_motorbike")
+	if bool(p.get("is_seated")) and p.has_method("stand_up_from_desk"):
+		p.call("stand_up_from_desk")
+
+	_play_sfx("door_chime", -3.5, 1.0)
+	var do_enter := func() -> void:
+		for sid in _shop_interiors.keys():
+			var sroot: Node3D = _shop_interiors[sid].root
+			if is_instance_valid(sroot):
+				sroot.visible = (sid == shop_id)
+		active_interior_id = shop_id
+		var sdata: Dictionary = _shop_interiors[shop_id]
+		_teleport_player_clean(p, sdata.enter_pos as Vector3, float(sdata.enter_yaw))
+		var sm := _get_sound_manager()
+		if sm and sm.has_method("set_weather_rain"):
+			sm.call("set_weather_rain", false)
+		_shop_transitioning = false
+
+	var hud := _get_hud()
+	if not instant and hud and hud.has_method("play_screen_fade"):
+		_shop_transitioning = true
+		hud.call("play_screen_fade", do_enter)
+	else:
+		do_enter.call()
+
+func exit_shop_interior(player: RigTestPlayer = null, instant: bool = false) -> void:
+	if _shop_transitioning or active_interior_id == "":
+		return
+	var p := player if player else (_tracked_player as RigTestPlayer)
+	if not p or not is_instance_valid(p):
+		return
+	if bool(p.get("is_seated")) and p.has_method("stand_up_from_desk"):
+		p.call("stand_up_from_desk")
+
+	var cur_id := active_interior_id
+	_play_sfx("door_chime", -4.0, 0.94)
+	var do_exit := func() -> void:
+		var exit_pos := Vector3(11.6, SIDEWALK_Y + 0.04, -8.3)
+		var exit_yaw := 0.0
+		if _shop_interiors.has(cur_id):
+			var sdata: Dictionary = _shop_interiors[cur_id]
+			var sroot: Node3D = sdata.root
+			if is_instance_valid(sroot):
+				sroot.visible = false
+			exit_pos = sdata.exit_pos as Vector3
+			exit_yaw = float(sdata.exit_yaw)
+		active_interior_id = ""
+		_teleport_player_clean(p, exit_pos, exit_yaw)
+		var sm := _get_sound_manager()
+		if sm and sm.has_method("set_weather_rain"):
+			sm.call("set_weather_rain", weather_mode == "rain")
+		_shop_transitioning = false
+
+	var hud := _get_hud()
+	if not instant and hud and hud.has_method("play_screen_fade"):
+		_shop_transitioning = true
+		hud.call("play_screen_fade", do_exit)
+	else:
+		do_exit.call()
+
+func _teleport_player_clean(player: RigTestPlayer, target_pos: Vector3, target_yaw: float) -> void:
+	if player.has_method("teleport_to"):
+		player.call("teleport_to", target_pos, target_yaw)
+	else:
+		player.global_position = target_pos
+		player.velocity = Vector3.ZERO
+		player.yaw = target_yaw
+		player.pitch = -0.04
+		if player.has_method("snap_camera_now"):
+			player.call("snap_camera_now")
+
+# ==============================================================================
+# 9. District Archways & Urban Horizon Skyline
+# ==============================================================================
+func _build_district_archways_and_skyline() -> void:
+	var arches := [
+		[Vector3(33.0, SIDEWALK_Y, 0.0), -90.0, "KHU B →\nTHƯƠNG MẠI", "↑ KHU D", "KHU VỰC A"],
+		[Vector3(-33.0, SIDEWALK_Y, 0.0), 90.0, "← KHU C\nCÔNG NGHIỆP", "KHU VỰC A", "↑ KHU D"],
+		[Vector3(0.0, SIDEWALK_Y, -27.5), 0.0, "↑ KHU D\nPHỐ TÀI CHÍNH", "← KHU C", "KHU B →"],
+		[Vector3(0.0, SIDEWALK_Y, 27.5), 180.0, "KHU VỰC A\nMARGIN BAY", "← KHU B", "KHU C →"],
+	]
+	for i in arches.size():
+		var ad: Array = arches[i]
+		var apos: Vector3 = ad[0]
+		var arot: float = ad[1]
+		var txt_center: String = ad[2]
+		var txt_left: String = ad[3]
+		var txt_right: String = ad[4]
+		var arch_root := Node3D.new()
+		arch_root.name = "DistrictArch_%d" % i
+		arch_root.position = apos
+		arch_root.rotation_degrees.y = arot
+		add_child(arch_root)
+		_spawn_glb_object(GLB_PROPS, "DistrictSignArch", arch_root, Vector3.ZERO, 0.0)
+		var lbl_c := _label3d(txt_center, 44, Color("#ffffff"), false)
+		lbl_c.pixel_size = 0.0046
+		lbl_c.outline_size = 8
+		lbl_c.position = Vector3(0.0, 5.05, 0.48)
+		arch_root.add_child(lbl_c)
+		var lbl_l := _label3d(txt_left, 36, Color("#fde047"), false)
+		lbl_l.pixel_size = 0.0044
+		lbl_l.outline_size = 8
+		lbl_l.position = Vector3(-3.32, 5.05, 0.48)
+		arch_root.add_child(lbl_l)
+		var lbl_r := _label3d(txt_right, 36, Color("#fde047"), false)
+		lbl_r.pixel_size = 0.0044
+		lbl_r.outline_size = 8
+		lbl_r.position = Vector3(3.32, 5.05, 0.48)
+		arch_root.add_child(lbl_r)
+
+	var skyline_specs := [
+		["SkylineTowerB", Vector3(-34.0, 0.14, -44.0), 0.0, Vector3(1.05, 1.08, 1.05)],
+		["SkylineTowerA", Vector3(-16.0, 0.14, -46.0), 90.0, Vector3(1.10, 1.15, 1.10)],
+		["SkylineTowerC", Vector3(6.0, 0.14, -48.0), 180.0, Vector3(1.05, 1.22, 1.05)],
+		["SkylineTowerB", Vector3(26.0, 0.14, -45.0), -90.0, Vector3(1.00, 1.05, 1.00)],
+		["SkylineTowerA", Vector3(44.0, 0.14, -36.0), 0.0, Vector3(1.08, 1.12, 1.08)],
+		["SkylineTowerC", Vector3(50.0, 0.14, -14.0), -90.0, Vector3(1.05, 1.18, 1.05)],
+		["SkylineTowerA", Vector3(50.0, 0.14, 14.0), 90.0, Vector3(1.05, 1.04, 1.05)],
+		["SkylineTowerB", Vector3(44.0, 0.14, 36.0), 180.0, Vector3(1.02, 1.12, 1.02)],
+		["SkylineTowerA", Vector3(20.0, 0.14, 46.0), 180.0, Vector3(1.10, 1.10, 1.10)],
+		["SkylineTowerC", Vector3(-4.0, 0.14, 48.0), 0.0, Vector3(1.08, 1.20, 1.08)],
+		["SkylineTowerB", Vector3(-28.0, 0.14, 45.0), 90.0, Vector3(1.05, 1.08, 1.05)],
+		["SkylineTowerB", Vector3(-50.0, 0.14, 16.0), 90.0, Vector3(1.04, 1.14, 1.04)],
+		["SkylineTowerC", Vector3(-50.0, 0.14, -14.0), -90.0, Vector3(1.08, 1.16, 1.08)],
+		["SkylineTowerA", Vector3(-44.0, 0.14, -34.0), 180.0, Vector3(1.00, 1.05, 1.00)],
+	]
+	for sp in skyline_specs:
+		var tname: String = sp[0]
+		var tpos: Vector3 = sp[1]
+		var trot: float = sp[2]
+		var tscale: Vector3 = sp[3]
+		var node := _spawn_glb_object(GLB_SHOPS, tname, self, tpos, trot, tscale)
+		if not node:
+			_box(self, "SkyFallback_" + tname, tpos + Vector3(0, 10.0, 0), Vector3(11.0, 20.0, 11.0), _mat(Color("#6b7f96"), 0.85, 0.08), false)
+
+# ==============================================================================
+# 10. Glowing 3D GPS Waypoint Beacon
+# ==============================================================================
+func _build_waypoint_beacon() -> void:
+	waypoint_beacon = Node3D.new()
+	waypoint_beacon.name = "WaypointBeacon3D"
+	waypoint_beacon.position = Vector3(-14.0, SIDEWALK_Y, -9.4)
+	add_child(waypoint_beacon)
+
+	beacon_beam = MeshInstance3D.new()
+	beacon_beam.name = "SkyBeam"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.10
+	cyl.bottom_radius = 0.18
+	cyl.height = 34.0
+	cyl.radial_segments = 24
+	beacon_beam.mesh = cyl
+	beacon_beam.position = Vector3(0.0, 21.0, 0.55)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.22, 0.88, 1.0, 0.16)
+	bmat.emission_enabled = true
+	bmat.emission = Color("#38bdf8")
+	bmat.emission_energy_multiplier = 2.2
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beacon_beam.material_override = bmat
+	waypoint_beacon.add_child(beacon_beam)
+
+	beacon_ring = MeshInstance3D.new()
+	beacon_ring.name = "GroundHalo"
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.54
+	tor.outer_radius = 0.64
+	tor.rings = 32
+	tor.ring_segments = 12
+	beacon_ring.mesh = tor
+	beacon_ring.position = Vector3(0.0, 0.04, 0.55)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(1.0, 0.82, 0.25, 0.65)
+	rmat.emission_enabled = true
+	rmat.emission = Color("#fbbf24")
+	rmat.emission_energy_multiplier = 2.2
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon_ring.material_override = rmat
+	waypoint_beacon.add_child(beacon_ring)
+
+	beacon_label = _label3d("📍 TRỌ KHU A (PHÒNG 101)", 30, Color("#fde047"), true)
+	beacon_label.pixel_size = 0.0046
+	beacon_label.outline_size = 9
+	beacon_label.position = Vector3(0.0, 14.5, 0.0)
+	waypoint_beacon.add_child(beacon_label)
+
+# ==============================================================================
+# 11. Radar Minimap Landmarks & Building Footprints
+# ==============================================================================
+func _register_minimap_data() -> void:
+	minimap_buildings = [
+		{"pos": Vector2(-14.0, -14.0), "size": Vector2(10.4, 9.2), "color": Color("#d97742"), "label": "TRỌ KHU A"},
+		{"pos": Vector2(13.5, -14.0), "size": Vector2(11.6, 8.6), "color": Color("#2e8b57"), "label": "MINA MART"},
+		{"pos": Vector2(26.0, -14.0), "size": Vector2(8.2, 7.6), "color": Color("#9a5b3c"), "label": "CAFÉ"},
+		{"pos": Vector2(-13.5, 14.0), "size": Vector2(10.4, 8.2), "color": Color("#dc4c40"), "label": "QUÁN PHỞ"},
+		{"pos": Vector2(-26.0, 14.0), "size": Vector2(8.6, 7.6), "color": Color("#2b6cb0"), "label": "TECH 24/7"},
+		{"pos": Vector2(15.0, 15.0), "size": Vector2(11.8, 8.6), "color": Color("#5b6b7d"), "label": "KHO VIỆC LÀM"},
+	]
+
+	minimap_landmarks = [
+		{"id": "apt_a", "name": "Trọ Khu A (Phòng 101)", "short": "Trọ Khu A", "pos": Vector3(-14.0, SIDEWALK_Y, -9.4), "color": Color("#fbbf24"), "type": "apartment"},
+		{"id": "shipping", "name": "Bưu Cục / Nhận Ship", "short": "Bưu Cục", "pos": Vector3(-7.6, SIDEWALK_Y, -8.4), "color": Color("#38bdf8"), "type": "shipping"},
+		{"id": "rental_bike", "name": "Trạm Xe Máy Thuê", "short": "Xe Thuê", "pos": _rental_bike_spawn, "color": Color("#10b981"), "type": "bike"},
+		{"id": "trash", "name": "Khu Thùng Rác", "short": "Thùng Rác", "pos": Vector3(-21.2, SIDEWALK_Y, -9.5), "color": Color("#a3e635"), "type": "trash"},
+		{"id": "mina_mart", "name": "Mina Noodles Mart", "short": "Mina Mart", "pos": Vector3(11.6, SIDEWALK_Y, -9.1), "color": Color("#34d399"), "type": "shop"},
+		{"id": "coffee", "name": "Margin Brew Café", "short": "Café", "pos": Vector3(26.0, SIDEWALK_Y, -9.2), "color": Color("#fb923c"), "type": "coffee"},
+		{"id": "diner", "name": "Quán Phở Bình Dân", "short": "Quán Phở", "pos": Vector3(-13.5, SIDEWALK_Y, 9.0), "color": Color("#f97316"), "type": "food"},
+		{"id": "tech247", "name": "Tech 24/7", "short": "Tech 24/7", "pos": Vector3(-26.0, SIDEWALK_Y, 9.2), "color": Color("#60a5fa"), "type": "tech"},
+		{"id": "warehouse", "name": "Kho Việc Làm", "short": "Kho Hàng", "pos": Vector3(15.0, SIDEWALK_Y, 9.4), "color": Color("#facc15"), "type": "warehouse"},
+	]
+
+# ==============================================================================
+# Clean GLB Multi-Object Extractor & Geometry Helpers
+# ==============================================================================
+func _load_glb_template(glb_path: String) -> Node3D:
+	if _glb_templates.has(glb_path):
+		return _glb_templates[glb_path]
+	if not ResourceLoader.exists(glb_path):
+		return null
+	var packed: PackedScene = load(glb_path)
+	if not packed:
+		return null
+	var inst: Node = packed.instantiate()
+	if inst is Node3D:
+		_glb_templates[glb_path] = inst
+		return inst
+	inst.free()
+	return null
+
+func _spawn_glb_object(
+	glb_path: String,
+	obj_name: String,
+	parent: Node3D,
+	pos: Vector3,
+	rot_y_deg: float = 0.0,
+	scale_v: Vector3 = Vector3.ONE
+) -> Node3D:
+	var tpl := _load_glb_template(glb_path)
+	if not tpl:
+		return null
+
+	var src: Node = null
+	if obj_name == "" or tpl.name == obj_name:
+		src = tpl
+	else:
+		for ch in tpl.get_children():
+			if ch.name == obj_name:
+				src = ch
+				break
+		if src == null:
+			src = tpl.find_child(obj_name, true, false)
+
+	if src == null or not (src is Node3D):
+		return null
+
+	var holder := Node3D.new()
+	holder.name = obj_name + "_Inst"
+	holder.position = pos
+	holder.rotation_degrees.y = rot_y_deg
+	holder.scale = scale_v
+	parent.add_child(holder)
+
+	var dup: Node3D = src.duplicate()
+	dup.position = Vector3.ZERO
+	holder.add_child(dup)
+	return holder
+
+func _build_apt_fallback(apt_root: Node3D) -> void:
+	var brick := _mat(Color("#b66a50"), 0.84, 0.02)
+	var plaster := _mat(Color("#e8dfd1"), 0.82, 0.02)
+	var floor_m := _mat(Color("#9e8368"), 0.72, 0.04)
+	_box(apt_root, "FB_Floor", Vector3(0, 0.02, 0), Vector3(10.2, 0.04, 9.0), floor_m, false)
+	_box(apt_root, "FB_BackWall", Vector3(0, 1.6, -4.5), Vector3(10.4, 3.2, 0.25), brick, false)
+	_box(apt_root, "FB_LeftWall", Vector3(-5.1, 1.6, 0), Vector3(0.25, 3.2, 9.2), brick, false)
+	_box(apt_root, "FB_RightWall", Vector3(5.1, 1.6, 0), Vector3(0.25, 3.2, 9.2), brick, false)
+	_box(apt_root, "FB_FrontL", Vector3(-3.05, 1.6, 4.5), Vector3(4.3, 3.2, 0.25), brick, false)
+	_box(apt_root, "FB_FrontR", Vector3(3.05, 1.6, 4.5), Vector3(4.3, 3.2, 0.25), brick, false)
+	_box(apt_root, "FB_Lintel", Vector3(0, 2.8, 4.5), Vector3(1.85, 0.8, 0.25), brick, false)
+	_box(apt_root, "FB_Upper", Vector3(0, 7.6, 0), Vector3(10.4, 8.8, 9.2), plaster, false)
+
+func _add_glowing_sign(
+	parent: Node3D,
+	text_val: String,
+	pos: Vector3,
+	panel_size: Vector2,
+	bg_col: Color,
+	text_col: Color,
+	font_sz: int,
+	rot_y_deg: float
+) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees.y = rot_y_deg
+	parent.add_child(holder)
+
+	var frame_mat := _mat(text_col.darkened(0.25), 0.35, 0.35, text_col, 0.45)
+	var bg_mat := _mat(bg_col, 0.45, 0.15, bg_col.lightened(0.15), 0.22)
+	_box(holder, "SignBorder", Vector3(0, 0, -0.02), Vector3(panel_size.x + 0.14, panel_size.y + 0.14, 0.08), frame_mat, false)
+	_box(holder, "SignFace", Vector3(0, 0, 0.01), Vector3(panel_size.x, panel_size.y, 0.06), bg_mat, false)
+
+	var lbl := _label3d(text_val, font_sz, text_col, false)
+	lbl.position = Vector3(0.0, 0.0, 0.06)
+	holder.add_child(lbl)
+
+func _add_floating_tag(parent: Node3D, text_val: String, pos: Vector3, tint: Color) -> void:
+	var lbl := _label3d(text_val, 24, tint, true)
+	lbl.pixel_size = 0.0034
+	lbl.outline_size = 8
+	lbl.position = pos
+	parent.add_child(lbl)
+
+func _add_omni_light(parent: Node3D, nm: String, pos: Vector3, col: Color, energy: float, rng: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.name = nm
+	l.position = pos
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng
+	l.omni_attenuation = 1.4
+	l.shadow_enabled = false
+	parent.add_child(l)
+	return l
+
+func _add_collider_box(parent: Node3D, nm: String, pos: Vector3, dims: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = 1
+	body.position = pos
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = dims
+	col.shape = sh
+	body.add_child(col)
+	parent.add_child(body)
+	return body
+
+func _add_invisible_wall(nm: String, pos: Vector3, dims: Vector3) -> void:
+	_add_collider_box(self, nm, pos, dims)
+
+func _box(parent: Node3D, nm: String, pos: Vector3, dims: Vector3, mat: Material, solid: bool) -> Node3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	var bm := BoxMesh.new()
+	bm.size = dims
+	mi.mesh = bm
+	mi.material_override = mat
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = nm + "_Body"
+		body.collision_layer = 1
+		body.position = pos
+		parent.add_child(body)
+		body.add_child(mi)
+		var col := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = dims
+		col.shape = sh
+		body.add_child(col)
+		return body
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _cyl(parent: Node3D, nm: String, pos: Vector3, radius: float, height: float, mat: Material, solid: bool = false) -> Node3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = height
+	mi.mesh = cm
+	mi.material_override = mat
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = nm + "_Body"
+		body.collision_layer = 1
+		body.position = pos
+		parent.add_child(body)
+		body.add_child(mi)
+		var col := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = radius
+		sh.height = height
+		col.shape = sh
+		body.add_child(col)
+		return body
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _label3d(text_val: String, sz: int, tint: Color, bill: bool) -> Label3D:
+	var l := Label3D.new()
+	l.text = text_val
+	l.font_size = sz
+	l.pixel_size = 0.0040
+	l.modulate = tint
+	l.outline_size = 6
+	l.outline_modulate = Color("#080d14")
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED if bill else BaseMaterial3D.BILLBOARD_DISABLED
+	return l
+
+func _textured_mat(tex_path: String, fallback_col: Color, rough: float, metal: float, uv_sc: Vector3) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.roughness = rough
+	m.metallic = metal
+	if ResourceLoader.exists(tex_path):
+		var tex: Texture2D = load(tex_path)
+		if tex:
+			m.albedo_texture = tex
+			m.albedo_color = Color(0.96, 0.96, 0.96)
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = uv_sc
+			return m
+	m.albedo_color = fallback_col
+	return m
+
+func _mat(albedo: Color, rough: float, metal: float, emit := Color.BLACK, emit_e := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = albedo
+	m.roughness = rough
+	m.metallic = metal
+	if emit_e > 0.0:
+		m.emission_enabled = true
+		m.emission = emit
+		m.emission_energy_multiplier = emit_e
+	return m

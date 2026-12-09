@@ -1,0 +1,30 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/ian/controller.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/ian/ian.glb" id="2"]
+[sub_resource type="CapsuleShape3D" id="Capsule"]
+radius = 0.25
+height = 2.07
+
+[node name="Ian" type="CharacterBody3D"]
+script = ExtResource("1")
+collision_layer = 2
+collision_mask = 1
+floor_snap_length = 0.18
+
+[node name="Collider" type="CollisionShape3D" parent="."]
+position = Vector3(0,1.04,0)
+shape = SubResource("Capsule")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="CameraRig" type="Node3D" parent="."]
+[node name="Boom" type="SpringArm3D" parent="CameraRig"]
+collision_mask = 1
+spring_length = 3.65
+margin = 0.08
+[node name="Camera" type="Camera3D" parent="CameraRig/Boom"]
+current = true
+fov = 45.0
+near = 0.045
+

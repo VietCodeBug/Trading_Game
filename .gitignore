@@ -1,0 +1,13 @@
+.godot/
+.ohmygame/
+preview/
+canvas/
+build/
+__pycache__/
+*.tmp
+*.bak
+*.log
+*.blend1
+.DS_Store
+Thumbs.db
+

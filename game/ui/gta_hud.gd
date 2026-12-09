@@ -1,0 +1,4770 @@
+class_name GtaDistrictHUD
+extends CanvasLayer
+
+# Urban Life Sim HUD for Broke Trader — District A (Margin Bay)
+# Features:
+#  1. Super-Compact Bottom-Left Circular Radar (132px, card 156px wide, <=212px tall) + 4 ultra-slim 6px survival bars
+#  2. Top-Right Cash ($), Day/Clock, Weather Widget, Bike Rental Speedometer & Compact Control Strip
+#  3. Clean 3-Slot Physical Item Hotbar ([1] Tay không, [2] Điện thoại [P], [3] Đang cầm) + [G] Throw hint
+#  4. Authentic Android Smartphone OS (330x610px) with 6 custom PNG icons & 6 functional apps:
+#       - TradeX (Đầu tư), VibeMusic (Nghe nhạc), GrabBite (Đặt đồ ăn),
+#       - ShopZone (Mua đồ + Đổi Tường/Sàn Phòng 101), Messages (Nhắn tin + Live SMS), MarginNews (Đọc báo)
+#  5. Bottom-Center Cinematic NPC Subtitle & Interactive Choice Dialogue Box (typewriter + indie blips + [1-3] keys)
+#  6. Smooth Shop Interior Screen Fade Overlay (play_screen_fade)
+#  7. Full-Screen Interactive District Map & Pause Menu ([M] / [ESC]) + Optional [F2] Anim Studio Drawer
+
+var player: RigTestPlayer
+var world: Node
+
+# Typography (clean Segoe UI with Emoji/Symbol fallback for crisp Vietnamese diacritics)
+var font_regular: Font
+var font_semibold: Font
+var font_bold: Font
+var font_black: Font
+
+# Root & Gameplay Layers
+var hud_root: Control
+var gameplay_layer: Control
+var crosshair_ctrl: CrosshairControl
+var fade_overlay: ColorRect
+var _fade_tween: Tween
+
+# 1. Super-Compact Bottom-Left Circular Radar & 4 Ultra-Slim 6px Survival Bars
+var minimap_dock: PanelContainer
+var lbl_radar_district: Label
+var radar_ctrl: MinimapRadarControl
+var stat_bar_hunger: ProgressBar
+var stat_val_hunger: Label
+var stat_bar_thirst: ProgressBar
+var stat_val_thirst: Label
+var stat_bar_bladder: ProgressBar
+var stat_val_bladder: Label
+var stat_lbl_bladder: Label
+var stat_fill_bladder: StyleBoxFlat
+var stat_bar_mood: ProgressBar
+var stat_val_mood: Label
+var stat_fill_mood: StyleBoxFlat
+
+# 2. Top-Right Status Header (Cash, Clock, Weather, Bike Rental)
+var lbl_cash: Label
+var lbl_cash_delta: Label
+var lbl_day_clock: Label
+var lbl_weather_badge: Label
+var lbl_cam_fps: Label
+var bike_status_pill: PanelContainer
+var lbl_bike_status: Label
+var _last_known_cash: int = -999999
+var _cash_flash_timer: float = 0.0
+
+# 3. Toast Notification Banner (Top-Center)
+var toast_panel: PanelContainer
+var toast_stripe: ColorRect
+var lbl_toast: Label
+var _toast_timer: float = 0.0
+var _toast_duration: float = 3.2
+
+# 4. Center-Bottom Prompts, Water Gauge, Placement Hint & 3-Slot Physical Hotbar
+var prompt_panel: PanelContainer
+var lbl_prompt: Label
+var water_panel: PanelContainer
+var water_bar: ProgressBar
+var lbl_water: Label
+var placement_banner: PanelContainer
+var lbl_placement_hint: Label
+var hotbar_panel: PanelContainer
+var hotbar_buttons: Array[Button] = []
+var hotbar_accent_bars: Array[ColorRect] = []
+var lbl_item_hint: Label
+var _last_carried_signature: String = ""
+
+# 5. Authentic Android Smartphone OS Overlay (PhoneAndroidOverlay)
+var phone_panel: PanelContainer
+var lbl_phone_clock: Label
+var lbl_phone_cash: Label
+var lbl_phone_hero_clock: Label
+var lbl_phone_hero_weather: Label
+var lbl_phone_hero_sub: Label
+var phone_screens: Dictionary = {}
+var phone_icon_rects: Dictionary = {}
+var phone_icon_fallbacks: Dictionary = {}
+var phone_sms_badge: PanelContainer
+var lbl_phone_sms_badge: Label
+var _active_phone_screen: String = "home"
+var _local_phone_open: bool = false
+
+# Android App 1: TradeX (Live-ticking stocks)
+var _stocks: Array[Dictionary] = []
+var _selected_stock_idx: int = 0
+var _stock_tick_acc: float = 0.0
+var tradex_chart_ctrl: TradeXChartControl
+var lbl_tradex_portfolio: Label
+var lbl_tradex_chart_title: Label
+var lbl_tradex_chart_price: Label
+var _stock_ui_rows: Array[Dictionary] = []
+
+# Android App 2: VibeMusic (Lo-Fi Player)
+var music_art_ctrl: AlbumArtControl
+var lbl_music_title: Label
+var lbl_music_artist: Label
+var lbl_music_state: Label
+var btn_music_play: Button
+var sld_music_vol: HSlider
+var lbl_music_vol: Label
+var music_track_buttons: Array[Button] = []
+var _local_music_idx: int = 0
+var _local_music_playing: bool = false
+var _local_music_volume: float = 0.75
+
+# Android App 4: ShopZone (Room 101 Wall & Floor Themes)
+var _selected_wall_key: String = "cream"
+var _selected_floor_key: String = "wood_warm"
+var wall_theme_buttons: Dictionary = {}
+var floor_theme_buttons: Dictionary = {}
+
+# Android App 5: Messages (Live SMS Inbox)
+var _sms_messages: Array[Dictionary] = []
+var _unread_sms_count: int = 2
+var sms_list_box: VBoxContainer
+var lbl_sms_header_count: Label
+
+# Android App 6: MarginNews (Weather + News)
+var lbl_phone_weather_status: Label
+
+# 6. NPC Subtitle & Interactive Choice Dialogue Box
+var dialogue_panel: PanelContainer
+var dialogue_accent_bar: ColorRect
+var dialogue_speaker_dot: ColorRect
+var lbl_dialogue_speaker: Label
+var lbl_dialogue_subtitle: Label
+var dialogue_choices_box: VBoxContainer
+var _dialogue_open: bool = false
+var _dialogue_full_text: String = ""
+var _dialogue_visible_chars: int = 0
+var _dialogue_char_accum: float = 0.0
+var _dialogue_last_blip_char: int = -10
+var _dialogue_blip_key: String = "npc1"
+var _dialogue_choices: Array[Dictionary] = []
+var _dialogue_session_id: int = 0
+
+# 7. Full-Screen Interactive Map & Pause Menu
+var menu_overlay: ColorRect
+var menu_tab_buttons: Array[Button] = []
+var menu_tab_underlines: Array[ColorRect] = []
+var menu_tab_pages: Array[Control] = []
+var lbl_menu_clock_cash: Label
+var full_map_ctrl: FullMapCanvas
+var lbl_map_hover_info: Label
+var fast_pin_box: VBoxContainer
+var fast_pin_buttons: Dictionary = {}
+var district_buttons: Dictionary = {}
+
+# Menu Tab 2: Detailed Survival & Needs widgets
+var detail_hunger_bar: ProgressBar
+var detail_hunger_val: Label
+var detail_hunger_desc: Label
+var detail_thirst_bar: ProgressBar
+var detail_thirst_val: Label
+var detail_thirst_desc: Label
+var detail_bladder_bar: ProgressBar
+var detail_bladder_val: Label
+var detail_bladder_desc: Label
+var detail_bladder_fill: StyleBoxFlat
+var detail_mood_bar: ProgressBar
+var detail_mood_val: Label
+var detail_mood_desc: Label
+var detail_mood_fill: StyleBoxFlat
+var lbl_detail_cash: Label
+var lbl_detail_day: Label
+var lbl_detail_district: Label
+var lbl_detail_waypoint: Label
+var lbl_detail_weather: Label
+
+# Menu Tab 3: Settings & Scene Travel widgets
+var sld_sensitivity: HSlider
+var lbl_sensitivity_val: Label
+var menu_cam_buttons: Array[Button] = []
+var chk_menu_greenbound: CheckBox
+var chk_menu_bones: CheckBox
+var btn_menu_model_swap: Button
+
+# Optional Dev Drawer ([F2] — 85 Studio Animations)
+var dev_drawer: PanelContainer
+var dev_group_buttons: Dictionary = {}
+var dev_anim_buttons: Dictionary = {}
+var dev_anim_list_box: VBoxContainer
+var btn_dev_stop_preview: Button
+var active_anim_group: String = "STUDIO"
+
+# Internal UI Sync State
+var _syncing_ui: bool = false
+var _local_menu_open: bool = false
+var _local_dev_open: bool = false
+var _local_waypoint: Vector3 = Vector3(-14.0, 0.14, -9.4)
+var _local_waypoint_label: String = "Trọ Khu A (Phòng 101)"
+var _active_menu_tab: int = 0
+var _pulse_time: float = 0.0
+var _last_pin_signature: String = ""
+
+const PHONE_ICON_DIR: String = "res://game/assets/ui/phone_icons/"
+
+const PHONE_APPS: Array[Dictionary] = [
+	{"id": "invest", "label": "Đầu tư", "file": "icon_invest.png", "color": Color("#10b981"), "glyph": "📈"},
+	{"id": "music", "label": "Nghe nhạc", "file": "icon_music.png", "color": Color("#a855f7"), "glyph": "🎵"},
+	{"id": "food", "label": "Đặt đồ ăn", "file": "icon_food.png", "color": Color("#f97316"), "glyph": "🍔"},
+	{"id": "shop", "label": "Mua đồ", "file": "icon_shop.png", "color": Color("#0ea5e9"), "glyph": "🛒"},
+	{"id": "chat", "label": "Nhắn tin", "file": "icon_chat.png", "color": Color("#22c55e"), "glyph": "💬"},
+	{"id": "news", "label": "Đọc báo", "file": "icon_news.png", "color": Color("#6366f1"), "glyph": "📰"},
+]
+
+const FALLBACK_MUSIC_TRACKS: Array[Dictionary] = [
+	{"id": "music_lofi_1", "title": "Margin Bay Chill", "artist": "Lo-Fi Trader"},
+	{"id": "music_lofi_2", "title": "Coffee & Candles", "artist": "District A Beats"},
+	{"id": "music_night_drive", "title": "Neon Night Drive", "artist": "Synth City"},
+]
+
+const CARRIED_ITEM_LABELS: Dictionary = {
+	"broom": "Chổi quét",
+	"bucket": "Xô nước",
+	"scanner": "Máy Scan 3D",
+	"mug": "Cốc cà phê",
+	"parcel": "Kiện hàng",
+	"food_bag": "Túi đồ ăn",
+	"box": "Thùng hàng",
+}
+
+const DEFAULT_BUILDINGS: Array[Dictionary] = [
+	{"pos": Vector2(-14.0, -14.0), "size": Vector2(10.4, 8.8), "color": Color("#7c5a3c"), "label": "TRỌ KHU A"},
+	{"pos": Vector2(13.5, -14.0), "size": Vector2(10.6, 8.2), "color": Color("#2d6a4f"), "label": "MINA MART"},
+	{"pos": Vector2(26.0, -14.0), "size": Vector2(8.6, 7.6), "color": Color("#6f4e37"), "label": "CAFÉ"},
+	{"pos": Vector2(-13.5, 14.0), "size": Vector2(10.0, 7.8), "color": Color("#9c3d35"), "label": "QUÁN PHỞ"},
+	{"pos": Vector2(-26.0, 14.0), "size": Vector2(8.6, 7.4), "color": Color("#3b5284"), "label": "TECH 24/7"},
+	{"pos": Vector2(15.0, 15.0), "size": Vector2(12.2, 8.8), "color": Color("#4a5568"), "label": "KHO VIỆC LÀM"},
+]
+
+const DEFAULT_LANDMARKS: Array[Dictionary] = [
+	{"id": "apt_a", "name": "Trọ Khu A (Phòng 101)", "short": "Trọ Khu A", "pos": Vector3(-14.0, 0.14, -9.4), "color": Color("#fbbf24"), "type": "apartment"},
+	{"id": "shipping", "name": "Bưu Cục / Nhận Ship", "short": "Bưu Cục", "pos": Vector3(-7.8, 0.14, -8.8), "color": Color("#38bdf8"), "type": "shipping"},
+	{"id": "mina_mart", "name": "Mina Noodles Mart", "short": "Mina Mart", "pos": Vector3(13.5, 0.14, -9.2), "color": Color("#34d399"), "type": "shop"},
+	{"id": "cafe", "name": "Margin Brew Café", "short": "Café", "pos": Vector3(26.0, 0.14, -9.4), "color": Color("#d97706"), "type": "coffee"},
+	{"id": "diner", "name": "Quán Phở Bình Dân", "short": "Quán Phở", "pos": Vector3(-13.5, 0.14, 9.4), "color": Color("#f97316"), "type": "food"},
+	{"id": "trash", "name": "Khu Thùng Rác", "short": "Thùng Rác", "pos": Vector3(-21.2, 0.14, -9.5), "color": Color("#a3e635"), "type": "trash"},
+	{"id": "warehouse", "name": "Kho Việc Làm", "short": "Kho Hàng", "pos": Vector3(15.0, 0.14, 9.8), "color": Color("#facc15"), "type": "warehouse"},
+]
+
+
+func setup(target_player: RigTestPlayer, target_world: Node) -> void:
+	player = target_player
+	world = target_world
+	layer = 20
+
+	_init_fonts()
+	_init_tradex_stocks()
+	_init_default_sms()
+	_build_ui()
+
+	if player != null:
+		if player.has_signal("state_changed") and not player.is_connected("state_changed", _on_player_state_changed):
+			player.connect("state_changed", _on_player_state_changed)
+		if player.has_signal("stats_changed") and not player.is_connected("stats_changed", _on_player_stats_changed):
+			player.connect("stats_changed", _on_player_stats_changed)
+		if player.has_signal("toast_requested") and not player.is_connected("toast_requested", _on_toast_requested):
+			player.connect("toast_requested", _on_toast_requested)
+		var v_vm: Variant = player.get("fp_viewmodel")
+		if v_vm != null and v_vm is Node:
+			var vm_node: Node = v_vm as Node
+			if vm_node.has_signal("water_level_changed") and not vm_node.is_connected("water_level_changed", _on_water_changed):
+				vm_node.connect("water_level_changed", _on_water_changed)
+		_last_known_cash = _p_int("cash", 420)
+		_local_waypoint = _p_vec3("active_waypoint", _local_waypoint)
+		_local_waypoint_label = _p_str("active_waypoint_label", _local_waypoint_label)
+
+	if world != null and world.has_signal("interact_target_changed"):
+		if not world.is_connected("interact_target_changed", _on_interact_target_changed):
+			world.connect("interact_target_changed", _on_interact_target_changed)
+
+	_rebuild_fast_pin_list()
+	_populate_anim_group("STUDIO")
+	_select_menu_tab(0)
+	_open_phone_screen("home")
+	_refresh_sms_list_ui()
+	_refresh_tradex_ui()
+	_refresh_music_ui()
+	_refresh_all()
+
+
+# ==============================================================================
+# Public API for World / NPCs / Verification
+# ==============================================================================
+func open_dialogue(npc_name: String, accent_color: Color, subtitle: String, choices: Array = [], blip_key: String = "") -> void:
+	_dialogue_session_id += 1
+	_dialogue_open = true
+	_dialogue_full_text = subtitle
+	_dialogue_visible_chars = 1 if subtitle.length() > 0 else 0
+	_dialogue_char_accum = float(_dialogue_visible_chars)
+	_dialogue_last_blip_char = -10
+	_dialogue_blip_key = blip_key if blip_key != "" else _infer_blip_key(npc_name)
+
+	# Close phone if open so dialogue owns focus cleanly
+	if _is_phone_open():
+		_set_phone_open_safe(false)
+
+	# Normalize choices safely (accepts Array or Array[Dictionary])
+	_dialogue_choices.clear()
+	for raw_c: Variant in choices:
+		if raw_c is Dictionary:
+			_dialogue_choices.append(raw_c as Dictionary)
+	if _dialogue_choices.is_empty():
+		_dialogue_choices.append({"label": "Đóng hội thoại", "callback": Callable()})
+
+	if dialogue_accent_bar != null:
+		dialogue_accent_bar.color = accent_color
+	if dialogue_speaker_dot != null:
+		dialogue_speaker_dot.color = accent_color
+	if lbl_dialogue_speaker != null:
+		lbl_dialogue_speaker.text = npc_name.to_upper()
+		lbl_dialogue_speaker.add_theme_color_override("font_color", accent_color.lightened(0.28))
+	if lbl_dialogue_subtitle != null:
+		lbl_dialogue_subtitle.text = _dialogue_full_text
+		lbl_dialogue_subtitle.visible_characters = _dialogue_visible_chars
+
+	if dialogue_panel != null:
+		dialogue_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.036, 0.052, 0.082, 0.94), 14, accent_color.lerp(Color("#94a3b8"), 0.35), 2, 16, 12))
+		dialogue_panel.visible = true
+
+	_rebuild_dialogue_choices(accent_color)
+
+	if player != null and player.has_method("set_dialogue_open"):
+		player.call("set_dialogue_open", true)
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	_play_npc_blip(_dialogue_blip_key)
+
+
+func close_dialogue() -> void:
+	if not _dialogue_open and (dialogue_panel == null or not dialogue_panel.visible):
+		return
+	_dialogue_open = false
+	_dialogue_choices.clear()
+	if dialogue_panel != null:
+		dialogue_panel.visible = false
+	if player != null and player.has_method("set_dialogue_open"):
+		player.call("set_dialogue_open", false)
+	elif not _is_menu_open() and not _is_phone_open() and not _is_dev_open():
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func is_dialogue_open() -> bool:
+	return _dialogue_open
+
+
+func finish_dialogue_typewriter() -> void:
+	if not _dialogue_open:
+		return
+	_dialogue_visible_chars = _dialogue_full_text.length()
+	_dialogue_char_accum = float(_dialogue_visible_chars)
+	if lbl_dialogue_subtitle != null:
+		lbl_dialogue_subtitle.visible_characters = -1
+
+
+func play_screen_fade(mid_callback: Callable = Callable()) -> void:
+	if fade_overlay == null:
+		if mid_callback.is_valid():
+			mid_callback.call()
+		return
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+	fade_overlay.visible = true
+	fade_overlay.color = Color(0.0, 0.0, 0.0, 0.0)
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(fade_overlay, "color:a", 1.0, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_fade_tween.tween_callback(func() -> void:
+		if mid_callback.is_valid():
+			mid_callback.call()
+	)
+	_fade_tween.tween_interval(0.05)
+	_fade_tween.tween_property(fade_overlay, "color:a", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_fade_tween.tween_callback(func() -> void:
+		if fade_overlay != null:
+			fade_overlay.visible = false
+	)
+
+
+func push_phone_sms(sender: String, body: String) -> void:
+	var ts: String = _get_formatted_clock()
+	var is_viewing_chat: bool = _is_phone_open() and _active_phone_screen == "chat"
+	var entry: Dictionary = {
+		"sender": sender,
+		"body": body,
+		"time": ts,
+		"unread": not is_viewing_chat,
+	}
+	_sms_messages.push_front(entry)
+	if _sms_messages.size() > 30:
+		_sms_messages.resize(30)
+	if not is_viewing_chat:
+		_unread_sms_count += 1
+	_update_sms_badge()
+	_refresh_sms_list_ui()
+	_play_ui_sfx("sms_notify", -3.0)
+	_show_toast("💬 Tin nhắn mới từ %s" % sender, Color("#22c55e"))
+
+
+func open_phone_app(app_id: String = "home") -> void:
+	if _dialogue_open:
+		close_dialogue()
+	_set_phone_open_safe(true)
+	_open_phone_screen(app_id)
+
+
+func close_phone() -> void:
+	_set_phone_open_safe(false)
+
+
+# ==============================================================================
+# Process & Input Loops
+# ==============================================================================
+func _process(delta: float) -> void:
+	_pulse_time += delta
+
+	# Live TradeX market tick
+	_stock_tick_acc += delta
+	if _stock_tick_acc >= 1.35:
+		_stock_tick_acc = 0.0
+		_tick_tradex_market()
+
+	# Sync menu / dev drawer / phone / dialogue / placement visibility smoothly
+	var is_menu: bool = _is_menu_open()
+	var is_dev: bool = _is_dev_open()
+	var is_dlg: bool = _dialogue_open and (not is_menu)
+	var is_phone: bool = _is_phone_open() and (not is_menu) and (not is_dlg)
+	var is_placing: bool = _p_bool("placement_mode", false) and (not is_menu) and (not is_phone) and (not is_dlg)
+
+	if menu_overlay != null and menu_overlay.visible != is_menu:
+		menu_overlay.visible = is_menu
+		if is_menu:
+			_rebuild_fast_pin_list()
+			_refresh_survival_bars()
+			_refresh_settings_ui()
+		_update_toast_anchor(is_menu)
+	if gameplay_layer != null:
+		gameplay_layer.visible = not is_menu
+	if dev_drawer != null and dev_drawer.visible != is_dev:
+		dev_drawer.visible = is_dev
+	if phone_panel != null and phone_panel.visible != is_phone:
+		phone_panel.visible = is_phone
+		if is_phone:
+			_refresh_phone_icons_if_missing()
+			_refresh_phone_ui()
+			_refresh_tradex_ui()
+			_refresh_music_ui()
+			_play_ui_sfx("ui_open", -6.0)
+	if dialogue_panel != null and dialogue_panel.visible != is_dlg:
+		dialogue_panel.visible = is_dlg
+	if placement_banner != null and placement_banner.visible != is_placing:
+		placement_banner.visible = is_placing
+	if hotbar_panel != null:
+		hotbar_panel.visible = (not is_dlg)
+	if prompt_panel != null and is_dlg:
+		prompt_panel.visible = false
+	if crosshair_ctrl != null:
+		crosshair_ctrl.visible = (not is_menu) and (not is_dev) and (not is_phone) and (not is_dlg)
+
+	# NPC Dialogue typewriter reveal + soft indie blip
+	if is_dlg and lbl_dialogue_subtitle != null:
+		var total_len: int = _dialogue_full_text.length()
+		if _dialogue_visible_chars < total_len:
+			_dialogue_char_accum += delta * 64.0
+			var next_chars: int = mini(total_len, int(_dialogue_char_accum))
+			if next_chars > _dialogue_visible_chars:
+				_dialogue_visible_chars = next_chars
+				lbl_dialogue_subtitle.visible_characters = _dialogue_visible_chars
+				if _dialogue_visible_chars - _dialogue_last_blip_char >= 3:
+					var ch: String = _dialogue_full_text.substr(_dialogue_visible_chars - 1, 1)
+					if ch != " " and ch != "\n" and ch != "." and ch != ",":
+						_dialogue_last_blip_char = _dialogue_visible_chars
+						_play_npc_blip(_dialogue_blip_key)
+
+	# VibeMusic animated vinyl/EQ redraw when viewing Music app
+	if is_phone and _active_phone_screen == "music" and music_art_ctrl != null:
+		music_art_ctrl.anim_time = _pulse_time
+		music_art_ctrl.is_playing = _is_music_playing_now()
+		music_art_ctrl.track_idx = _get_music_track_index_now()
+		music_art_ctrl.queue_redraw()
+
+	# Toast animation fade
+	if _toast_timer > 0.0:
+		_toast_timer = maxf(0.0, _toast_timer - delta)
+		if toast_panel != null:
+			if _toast_timer <= 0.0:
+				toast_panel.visible = false
+			else:
+				var alpha: float = 1.0
+				if _toast_timer < 0.45:
+					alpha = clampf(_toast_timer / 0.45, 0.0, 1.0)
+				elif _toast_duration - _toast_timer < 0.18:
+					alpha = clampf((_toast_duration - _toast_timer) / 0.18, 0.0, 1.0)
+				toast_panel.modulate.a = alpha
+
+	# Cash delta flash fade
+	if _cash_flash_timer > 0.0:
+		_cash_flash_timer = maxf(0.0, _cash_flash_timer - delta)
+		if lbl_cash_delta != null:
+			lbl_cash_delta.visible = _cash_flash_timer > 0.0
+			lbl_cash_delta.modulate.a = clampf(_cash_flash_timer / 0.5, 0.0, 1.0)
+
+	# Keep carried hotbar slot responsive even if player changes item without emitting state_changed
+	var carried_sig: String = "%d|%s|%s" % [
+		_p_int("active_hotbar_idx", 0),
+		_p_str("carried_item_id", ""),
+		_get_carried_display_label(),
+	]
+	if carried_sig != _last_carried_signature:
+		_last_carried_signature = carried_sig
+		_refresh_hotbar()
+
+	# Live header, survival bars, and map redraws
+	_update_header_live()
+	_refresh_survival_bars()
+
+	if radar_ctrl != null and radar_ctrl.visible:
+		radar_ctrl.pulse_time = _pulse_time
+		radar_ctrl.queue_redraw()
+	if full_map_ctrl != null and menu_overlay != null and menu_overlay.visible and _active_menu_tab == 0:
+		full_map_ctrl.pulse_time = _pulse_time
+		full_map_ctrl.queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	# Active NPC Dialogue intercepts [1-4], [Space/Enter], and [ESC] cleanly
+	if _dialogue_open and event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if not kev.pressed or kev.echo:
+			return
+		var kc: Key = kev.physical_keycode
+		if kc == KEY_ESCAPE:
+			_play_ui_sfx("ui_click")
+			close_dialogue()
+			get_viewport().set_input_as_handled()
+			return
+		if kc == KEY_SPACE or kc == KEY_ENTER or kc == KEY_KP_ENTER:
+			if _dialogue_visible_chars < _dialogue_full_text.length():
+				finish_dialogue_typewriter()
+				get_viewport().set_input_as_handled()
+				return
+		var choice_idx: int = -1
+		if kc == KEY_1 or kc == KEY_KP_1:
+			choice_idx = 0
+		elif kc == KEY_2 or kc == KEY_KP_2:
+			choice_idx = 1
+		elif kc == KEY_3 or kc == KEY_KP_3:
+			choice_idx = 2
+		elif kc == KEY_4 or kc == KEY_KP_4:
+			choice_idx = 3
+		if choice_idx >= 0 and choice_idx < _dialogue_choices.size():
+			_trigger_dialogue_choice(choice_idx)
+			get_viewport().set_input_as_handled()
+			return
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Fallback key toggles ONLY when player script does not own set_menu_open
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if not kev.pressed or kev.echo:
+			return
+		var kc: Key = kev.physical_keycode
+		if player != null and player.has_method("set_menu_open"):
+			return
+		if kc == KEY_M or kc == KEY_ESCAPE:
+			_set_menu_open_safe(not _local_menu_open)
+			get_viewport().set_input_as_handled()
+		elif kc == KEY_F2:
+			_set_dev_open_safe(not _local_dev_open)
+			get_viewport().set_input_as_handled()
+		elif kc == KEY_P:
+			_set_phone_open_safe(not _local_phone_open)
+			get_viewport().set_input_as_handled()
+
+
+# ==============================================================================
+# Safe Property & Method Accessors (Zero-Crash Contract Layer)
+# ==============================================================================
+func _p_float(prop: String, fallback: float) -> float:
+	if player == null:
+		return fallback
+	var v: Variant = player.get(prop)
+	if v == null:
+		return fallback
+	return float(v)
+
+
+func _p_int(prop: String, fallback: int) -> int:
+	if player == null:
+		return fallback
+	var v: Variant = player.get(prop)
+	if v == null:
+		return fallback
+	return int(v)
+
+
+func _p_bool(prop: String, fallback: bool) -> bool:
+	if player == null:
+		return fallback
+	var v: Variant = player.get(prop)
+	if v == null:
+		return fallback
+	return bool(v)
+
+
+func _p_str(prop: String, fallback: String) -> String:
+	if player == null:
+		return fallback
+	var v: Variant = player.get(prop)
+	if v == null:
+		return fallback
+	var s: String = str(v)
+	return s if s != "" else fallback
+
+
+func _p_vec3(prop: String, fallback: Vector3) -> Vector3:
+	if player == null:
+		return fallback
+	var v: Variant = player.get(prop)
+	if v is Vector3:
+		return v as Vector3
+	return fallback
+
+
+func _is_menu_open() -> bool:
+	if player != null and player.get("menu_open") != null:
+		return bool(player.get("menu_open"))
+	return _local_menu_open
+
+
+func _is_dev_open() -> bool:
+	if player != null and player.get("dev_panel_open") != null:
+		return bool(player.get("dev_panel_open"))
+	return _local_dev_open
+
+
+func _is_phone_open() -> bool:
+	if player != null and player.get("phone_app_open") != null:
+		return bool(player.get("phone_app_open"))
+	return _local_phone_open
+
+
+func _set_phone_open_safe(open: bool) -> void:
+	_local_phone_open = open
+	if player != null and player.has_method("set_phone_app_open"):
+		player.call("set_phone_app_open", open)
+	else:
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	if phone_panel != null:
+		phone_panel.visible = open
+		if open:
+			_refresh_phone_icons_if_missing()
+			_refresh_phone_ui()
+			_refresh_tradex_ui()
+			_refresh_music_ui()
+
+
+func _get_formatted_clock() -> String:
+	var mins_total: float = _p_float("game_minutes", 990.0)
+	var mins_int: int = int(floorf(mins_total)) % 1440
+	if mins_int < 0:
+		mins_int += 1440
+	var hh: int = mins_int / 60
+	var mm: int = mins_int % 60
+	return "%02d:%02d" % [hh, mm]
+
+
+func _get_weather_info() -> Dictionary:
+	var w_icon: String = "☀️"
+	var w_name: String = "Nắng đẹp"
+	if world != null:
+		if world.has_method("get_weather_icon"):
+			w_icon = str(world.call("get_weather_icon"))
+		if world.has_method("get_weather_name"):
+			w_name = str(world.call("get_weather_name"))
+	return {"icon": w_icon, "name": w_name}
+
+
+func _apply_weather_preset(weather_mode: String, time_preset: String = "") -> void:
+	if world != null and world.has_method("set_weather") and weather_mode != "":
+		world.call("set_weather", weather_mode)
+	if time_preset != "" and player != null:
+		if player.has_method("set_time_preset"):
+			player.call("set_time_preset", time_preset)
+		else:
+			var mins_map: Dictionary = {
+				"morning": 480.0,
+				"afternoon": 990.0,
+				"sunset": 1095.0,
+				"night": 1290.0,
+			}
+			if mins_map.has(time_preset):
+				player.set("game_minutes", float(mins_map[time_preset]))
+	_update_header_live()
+	_refresh_phone_ui()
+	_show_toast("🌤️ Đã cập nhật thời tiết & thời gian!", Color("#38bdf8"))
+
+
+func _set_menu_open_safe(open: bool) -> void:
+	_local_menu_open = open
+	if player != null and player.has_method("set_menu_open"):
+		player.call("set_menu_open", open)
+	else:
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	if menu_overlay != null:
+		menu_overlay.visible = open
+		if open:
+			_rebuild_fast_pin_list()
+			_refresh_all()
+
+
+func _set_dev_open_safe(open: bool) -> void:
+	_local_dev_open = open
+	if player != null and player.has_method("set_dev_panel_open"):
+		player.call("set_dev_panel_open", open)
+	elif open and DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if dev_drawer != null:
+		dev_drawer.visible = open
+
+
+func _set_waypoint_safe(pos: Vector3, label_txt: String) -> void:
+	_local_waypoint = pos
+	_local_waypoint_label = label_txt
+	if player != null and player.has_method("set_waypoint"):
+		player.call("set_waypoint", pos, label_txt)
+	else:
+		if world != null and world.has_method("set_waypoint_beacon"):
+			world.call("set_waypoint_beacon", pos, label_txt)
+		_show_toast("📍 Đã ghim GPS: %s" % label_txt, Color("#38bdf8"))
+	_refresh_fast_pin_highlights()
+	if radar_ctrl != null:
+		radar_ctrl.queue_redraw()
+	if full_map_ctrl != null:
+		full_map_ctrl.queue_redraw()
+
+
+func _get_active_waypoint() -> Vector3:
+	return _p_vec3("active_waypoint", _local_waypoint)
+
+
+func _get_active_waypoint_label() -> String:
+	return _p_str("active_waypoint_label", _local_waypoint_label)
+
+
+func _get_player_pos() -> Vector3:
+	if player != null and is_instance_valid(player):
+		return player.global_position if player.is_inside_tree() else player.position
+	return Vector3(-12.5, 0.18, -5.2)
+
+
+func _get_player_yaw() -> float:
+	return _p_float("yaw", 0.0)
+
+
+func _get_carried_item_id() -> String:
+	if player == null:
+		return ""
+	var cid: Variant = player.get("carried_item_id")
+	if cid != null:
+		return str(cid)
+	var held: Variant = player.get("held_prop_id")
+	if held != null:
+		var hs: String = str(held)
+		if hs != "" and hs != "phone":
+			return hs
+	return ""
+
+
+func _get_carried_display_label() -> String:
+	var cid: String = _get_carried_item_id()
+	if cid == "":
+		return "Trống"
+	if player != null:
+		var lbl_v: Variant = player.get("carried_item_label")
+		if lbl_v != null and str(lbl_v).strip_edges() != "":
+			return str(lbl_v)
+		var meta_v: Variant = player.get("carried_item_meta")
+		if meta_v is Dictionary:
+			var meta_d: Dictionary = meta_v as Dictionary
+			var ml: String = str(meta_d.get("label", meta_d.get("name", "")))
+			if ml != "":
+				return ml
+	return str(CARRIED_ITEM_LABELS.get(cid, cid.capitalize()))
+
+
+func _get_world_buildings() -> Array[Dictionary]:
+	if world != null and world.has_method("get_minimap_buildings"):
+		var raw: Variant = world.call("get_minimap_buildings")
+		if raw is Array:
+			var arr: Array = raw as Array
+			if not arr.is_empty():
+				var typed: Array[Dictionary] = []
+				for item: Variant in arr:
+					if item is Dictionary:
+						typed.append(item as Dictionary)
+				if not typed.is_empty():
+					return typed
+	return DEFAULT_BUILDINGS
+
+
+func _get_world_landmarks() -> Array[Dictionary]:
+	if world != null and world.has_method("get_minimap_landmarks"):
+		var raw: Variant = world.call("get_minimap_landmarks")
+		if raw is Array:
+			var arr: Array = raw as Array
+			if not arr.is_empty():
+				var typed: Array[Dictionary] = []
+				for item: Variant in arr:
+					if item is Dictionary:
+						typed.append(item as Dictionary)
+				if not typed.is_empty():
+					return typed
+	return DEFAULT_LANDMARKS
+
+
+func _get_world_npcs() -> Array[Dictionary]:
+	if world != null and world.has_method("get_npc_positions"):
+		var raw: Variant = world.call("get_npc_positions")
+		if raw is Array:
+			var arr: Array = raw as Array
+			var typed: Array[Dictionary] = []
+			for item: Variant in arr:
+				if item is Dictionary:
+					typed.append(item as Dictionary)
+			return typed
+	return []
+
+
+func _get_sound_manager() -> Node:
+	if not is_inside_tree():
+		return null
+	var tree := get_tree()
+	if tree == null or tree.root == null:
+		return null
+	var sm: Node = tree.root.get_node_or_null("SoundManager")
+	if sm != null:
+		return sm
+	return SoundManager.get_or_create(tree.root)
+
+
+func _play_ui_sfx(sfx_name: String, vol_db: float = -5.0, pitch: float = 1.0) -> void:
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("play_sfx"):
+		sm.call("play_sfx", sfx_name, vol_db, pitch)
+
+
+func _play_npc_blip(char_key: String) -> void:
+	var sm: Node = _get_sound_manager()
+	if sm == null:
+		return
+	if sm.has_method("play_npc_blip"):
+		sm.call("play_npc_blip", char_key)
+	elif sm.has_method("play_sfx"):
+		sm.call("play_sfx", "ui_click", -10.0, randf_range(0.95, 1.08))
+
+
+func _infer_blip_key(npc_name: String) -> String:
+	var low: String = npc_name.to_lower()
+	if low.contains("mina"):
+		return "mina"
+	if low.contains("phở") or low.contains("pho") or low.contains("chef") or low.contains("bếp") or low.contains("ông") or low.contains("npc2"):
+		return "npc2"
+	return "npc1"
+
+
+# ==============================================================================
+# Signal Handlers
+# ==============================================================================
+func _on_player_state_changed() -> void:
+	_refresh_all()
+
+
+func _on_player_stats_changed() -> void:
+	_refresh_survival_bars()
+	_update_header_live()
+
+
+func _on_toast_requested(msg: String, color: Color) -> void:
+	_show_toast(msg, color)
+
+
+func _on_interact_target_changed(prompt_text: String, _target_id: String) -> void:
+	if prompt_panel == null or lbl_prompt == null:
+		return
+	if _dialogue_open:
+		prompt_panel.visible = false
+		return
+	prompt_panel.visible = (prompt_text != "")
+	lbl_prompt.text = prompt_text
+	_update_prompt_position()
+
+
+func _on_water_changed(cur: float, max_v: float, active: bool) -> void:
+	if water_panel == null:
+		return
+	water_panel.visible = active
+	if water_bar != null:
+		water_bar.max_value = max_v
+		water_bar.value = cur
+	if lbl_water != null:
+		lbl_water.text = "XÔ NƯỚC   %.1f / %.1f L   ·   Giữ Chuột trái: Đổ nước   ·   [R] Đổ đầy" % [cur, max_v]
+	_update_prompt_position()
+
+
+func _update_prompt_position() -> void:
+	if prompt_panel == null:
+		return
+	var water_vis: bool = (water_panel != null and water_panel.visible)
+	if water_vis:
+		prompt_panel.offset_top = -170
+		prompt_panel.offset_bottom = -132
+	else:
+		prompt_panel.offset_top = -122
+		prompt_panel.offset_bottom = -84
+
+
+func _update_toast_anchor(menu_vis: bool) -> void:
+	if toast_panel == null:
+		return
+	if menu_vis:
+		toast_panel.anchor_top = 1.0
+		toast_panel.anchor_bottom = 1.0
+		toast_panel.offset_top = -66
+		toast_panel.offset_bottom = -28
+	else:
+		toast_panel.anchor_top = 0.0
+		toast_panel.anchor_bottom = 0.0
+		toast_panel.offset_top = 16
+		toast_panel.offset_bottom = 54
+
+
+func _show_toast(msg: String, color: Color = Color("#38bdf8")) -> void:
+	if toast_panel == null or lbl_toast == null:
+		return
+	_update_toast_anchor(_is_menu_open())
+	lbl_toast.text = msg
+	if toast_stripe != null:
+		toast_stripe.color = color
+	toast_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.08, 0.12, 0.93), 8, color.lerp(Color.WHITE, 0.15), 1, 12, 8))
+	toast_panel.visible = true
+	toast_panel.modulate.a = 1.0
+	_toast_duration = 3.2
+	_toast_timer = _toast_duration
+
+
+# ==============================================================================
+# Fonts & Reusable Styling Helpers
+# ==============================================================================
+func _init_fonts() -> void:
+	var emoji_fb := SystemFont.new()
+	emoji_fb.font_names = PackedStringArray(["Segoe UI Emoji", "Segoe UI Symbol", "Arial Unicode MS"])
+
+	font_regular = _make_sys_font(400, emoji_fb)
+	font_semibold = _make_sys_font(600, emoji_fb)
+	font_bold = _make_sys_font(700, emoji_fb)
+	font_black = _make_sys_font(800, emoji_fb)
+
+
+func _make_sys_font(weight: int, fallback: Font) -> Font:
+	var sf := SystemFont.new()
+	sf.font_names = PackedStringArray(["Segoe UI", "Inter", "Tahoma", "Arial"])
+	sf.font_weight = weight
+	sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	sf.hinting = TextServer.HINTING_LIGHT
+	sf.fallbacks = [fallback]
+	return sf
+
+
+func _glass_style(bg: Color, radius: int, border: Color = Color(0.28, 0.38, 0.50, 0.50), border_w: int = 1, pad_h: int = 10, pad_v: int = 7) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.set_corner_radius_all(radius)
+	if border.a > 0.0 and border_w > 0:
+		st.set_border_width_all(border_w)
+		st.border_color = border
+	st.content_margin_left = pad_h
+	st.content_margin_right = pad_h
+	st.content_margin_top = pad_v
+	st.content_margin_bottom = pad_v
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.36)
+	st.shadow_size = 7
+	st.shadow_offset = Vector2(0, 3)
+	return st
+
+
+func _flat_style(bg: Color, radius: int, border: Color = Color(0, 0, 0, 0), border_w: int = 1, pad_h: int = 8, pad_v: int = 5) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.set_corner_radius_all(radius)
+	if border.a > 0.0 and border_w > 0:
+		st.set_border_width_all(border_w)
+		st.border_color = border
+	st.content_margin_left = pad_h
+	st.content_margin_right = pad_h
+	st.content_margin_top = pad_v
+	st.content_margin_bottom = pad_v
+	return st
+
+
+func _make_label(text_val: String, sz: int, col: Color, font_ref: Font = null, shadow: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text_val
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	if font_ref != null:
+		l.add_theme_font_override("font", font_ref)
+	elif font_regular != null:
+		l.add_theme_font_override("font", font_regular)
+	if shadow:
+		l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+		l.add_theme_constant_override("shadow_offset_x", 1)
+		l.add_theme_constant_override("shadow_offset_y", 2)
+		l.add_theme_constant_override("shadow_outline_size", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _make_button(text_val: String, sz: int = 12, min_h: int = 30) -> Button:
+	var b := Button.new()
+	b.text = text_val
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", sz)
+	if font_semibold != null:
+		b.add_theme_font_override("font", font_semibold)
+	b.custom_minimum_size = Vector2(0, min_h)
+	_style_button(b, false)
+	return b
+
+
+func _style_button(b: Button, active: bool, accent: Color = Color("#38bdf8")) -> void:
+	var bg: Color = accent.darkened(0.55) if active else Color(0.09, 0.125, 0.18, 0.92)
+	bg.a = 0.96 if active else 0.90
+	var border: Color = accent if active else Color(0.24, 0.32, 0.43, 0.65)
+	var text_col: Color = Color("#ffffff") if active else Color("#d8e3ef")
+	b.add_theme_color_override("font_color", text_col)
+	b.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	b.add_theme_color_override("font_pressed_color", Color("#ffffff"))
+	b.add_theme_stylebox_override("normal", _flat_style(bg, 6, border, 1, 9, 5))
+	b.add_theme_stylebox_override("hover", _flat_style(bg.lightened(0.11), 6, accent.lightened(0.15), 1, 9, 5))
+	b.add_theme_stylebox_override("pressed", _flat_style(accent.darkened(0.35), 6, Color("#ffffff"), 1, 9, 5))
+
+
+func _make_checkbox(text_val: String, checked: bool) -> CheckBox:
+	var c := CheckBox.new()
+	c.text = text_val
+	c.button_pressed = checked
+	c.focus_mode = Control.FOCUS_NONE
+	c.autowrap_mode = TextServer.AUTOWRAP_WORD
+	c.add_theme_font_size_override("font_size", 12)
+	if font_regular != null:
+		c.add_theme_font_override("font", font_regular)
+	c.add_theme_color_override("font_color", Color("#dbe6f3"))
+	c.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	return c
+
+
+func _make_stat_progress(fill_col: Color, bar_h: int = 6) -> Array:
+	var pb := ProgressBar.new()
+	pb.min_value = 0.0
+	pb.max_value = 100.0
+	pb.value = 75.0
+	pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(0, bar_h)
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color(0.06, 0.09, 0.13, 0.96)
+	bg_sb.set_corner_radius_all(3)
+	bg_sb.set_border_width_all(1)
+	bg_sb.border_color = Color(0.18, 0.25, 0.34, 0.55)
+	pb.add_theme_stylebox_override("background", bg_sb)
+
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = fill_col
+	fill_sb.set_corner_radius_all(3)
+	pb.add_theme_stylebox_override("fill", fill_sb)
+	return [pb, fill_sb]
+
+
+# ==============================================================================
+# Build Master UI Hierarchy
+# ==============================================================================
+func _build_ui() -> void:
+	hud_root = Control.new()
+	hud_root.name = "DistrictHUDRoot"
+	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud_root)
+
+	gameplay_layer = Control.new()
+	gameplay_layer.name = "GameplayHUD"
+	gameplay_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gameplay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(gameplay_layer)
+
+	_build_crosshair()
+	_build_bottom_left_radar_and_stats()
+	_build_top_right_status_header()
+	_build_center_prompts_and_water()
+	_build_placement_banner()
+	_build_bottom_hotbar()
+	_build_npc_dialogue_box()
+	_build_android_smartphone_overlay()
+	_build_dev_anim_drawer()
+	_build_district_pause_map_menu()
+	_build_toast_banner()
+	_build_screen_fade_overlay()
+
+
+func _build_crosshair() -> void:
+	crosshair_ctrl = CrosshairControl.new()
+	crosshair_ctrl.name = "CenterCrosshair"
+	crosshair_ctrl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	crosshair_ctrl.offset_left = -12
+	crosshair_ctrl.offset_right = 12
+	crosshair_ctrl.offset_top = -12
+	crosshair_ctrl.offset_bottom = 12
+	crosshair_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gameplay_layer.add_child(crosshair_ctrl)
+
+
+func _build_screen_fade_overlay() -> void:
+	fade_overlay = ColorRect.new()
+	fade_overlay.name = "ShopInteriorFadeOverlay"
+	fade_overlay.color = Color(0.0, 0.0, 0.0, 0.0)
+	fade_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade_overlay.visible = false
+	fade_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(fade_overlay)
+
+
+# ------------------------------------------------------------------------------
+# 1. SUPER-COMPACT BOTTOM-LEFT CIRCULAR RADAR (132px) + 4 SLIM 6px SURVIVAL BARS
+#    Card width: 156px | Total height <= 210px (< 1/3 area of legacy minimap!)
+# ------------------------------------------------------------------------------
+func _build_bottom_left_radar_and_stats() -> void:
+	minimap_dock = PanelContainer.new()
+	minimap_dock.name = "CompactMinimapDock"
+	minimap_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	minimap_dock.offset_left = 14
+	minimap_dock.offset_right = 170 # exact 156px width
+	minimap_dock.offset_top = -224
+	minimap_dock.offset_bottom = -14 # exact <=210px height
+	minimap_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap_dock.add_theme_stylebox_override("panel", _glass_style(Color(0.038, 0.056, 0.086, 0.86), 13, Color(0.24, 0.37, 0.52, 0.62), 1, 7, 5))
+	gameplay_layer.add_child(minimap_dock)
+
+	var dock_vb := VBoxContainer.new()
+	dock_vb.add_theme_constant_override("separation", 4)
+	dock_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap_dock.add_child(dock_vb)
+
+	# Single crisp micro-title above 132px circular radar
+	lbl_radar_district = _make_label("KHU A · 15m", 10, Color("#7dd3fc"), font_bold, true)
+	lbl_radar_district.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_radar_district.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	dock_vb.add_child(lbl_radar_district)
+
+	# 132x132 Circular Radar Frame
+	var radar_center_box := CenterContainer.new()
+	radar_center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_vb.add_child(radar_center_box)
+
+	var radar_frame := PanelContainer.new()
+	radar_frame.custom_minimum_size = Vector2(132, 132)
+	radar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	radar_frame.add_theme_stylebox_override("panel", _flat_style(Color("#080c12"), 999, Color(0.28, 0.62, 0.88, 0.85), 2, 0, 0))
+	radar_center_box.add_child(radar_frame)
+
+	radar_ctrl = MinimapRadarControl.new()
+	radar_ctrl.name = "CompactMinimapRadarCanvas"
+	radar_ctrl.hud = self
+	radar_ctrl.clip_contents = true
+	radar_ctrl.custom_minimum_size = Vector2(132, 132)
+	radar_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	radar_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	radar_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar_frame.add_child(radar_ctrl)
+
+	# 2x2 Ultra-Slim 6px Survival Bars Strip directly underneath
+	var stats_grid := GridContainer.new()
+	stats_grid.columns = 2
+	stats_grid.add_theme_constant_override("h_separation", 6)
+	stats_grid.add_theme_constant_override("v_separation", 3)
+	stats_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_vb.add_child(stats_grid)
+
+	var c_hunger: Dictionary = _build_micro_stat_cell("Đói", Color("#f59e0b"))
+	stats_grid.add_child(c_hunger["root"] as Control)
+	stat_bar_hunger = c_hunger["bar"] as ProgressBar
+	stat_val_hunger = c_hunger["val"] as Label
+
+	var c_thirst: Dictionary = _build_micro_stat_cell("Khát", Color("#38bdf8"))
+	stats_grid.add_child(c_thirst["root"] as Control)
+	stat_bar_thirst = c_thirst["bar"] as ProgressBar
+	stat_val_thirst = c_thirst["val"] as Label
+
+	var c_bladder: Dictionary = _build_micro_stat_cell("WC", Color("#eab308"))
+	stats_grid.add_child(c_bladder["root"] as Control)
+	stat_bar_bladder = c_bladder["bar"] as ProgressBar
+	stat_val_bladder = c_bladder["val"] as Label
+	stat_lbl_bladder = c_bladder["lbl"] as Label
+	stat_fill_bladder = c_bladder["fill"] as StyleBoxFlat
+
+	var c_mood: Dictionary = _build_micro_stat_cell("Vui", Color("#22c55e"))
+	stats_grid.add_child(c_mood["root"] as Control)
+	stat_bar_mood = c_mood["bar"] as ProgressBar
+	stat_val_mood = c_mood["val"] as Label
+	stat_fill_mood = c_mood["fill"] as StyleBoxFlat
+
+
+func _build_micro_stat_cell(title: String, accent: Color) -> Dictionary:
+	var cell := VBoxContainer.new()
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.add_theme_constant_override("separation", 1)
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 2)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(top)
+
+	var lbl_t := _make_label(title, 9, accent.lightened(0.22), font_bold)
+	lbl_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(lbl_t)
+
+	var lbl_v := _make_label("80%", 9, Color("#e2e8f0"), font_semibold)
+	lbl_v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top.add_child(lbl_v)
+
+	var pb_pair: Array = _make_stat_progress(accent, 6)
+	var pb: ProgressBar = pb_pair[0] as ProgressBar
+	var fill_sb: StyleBoxFlat = pb_pair[1] as StyleBoxFlat
+	cell.add_child(pb)
+
+	return {
+		"root": cell,
+		"bar": pb,
+		"val": lbl_v,
+		"lbl": lbl_t,
+		"fill": fill_sb,
+	}
+
+
+# ------------------------------------------------------------------------------
+# 2. TOP-RIGHT: STATUS HEADER (Cash, Day/Clock, Weather, Bike Rental, Key Strip)
+# ------------------------------------------------------------------------------
+func _build_top_right_status_header() -> void:
+	var tr_vb := VBoxContainer.new()
+	tr_vb.name = "TopRightStatusHeader"
+	tr_vb.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	tr_vb.offset_left = -450
+	tr_vb.offset_right = -18
+	tr_vb.offset_top = 14
+	tr_vb.offset_bottom = 160
+	tr_vb.add_theme_constant_override("separation", 5)
+	tr_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gameplay_layer.add_child(tr_vb)
+
+	# Row 1: Cash + Day/Clock + Weather pill
+	var r1 := HBoxContainer.new()
+	r1.alignment = BoxContainer.ALIGNMENT_END
+	r1.add_theme_constant_override("separation", 10)
+	r1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr_vb.add_child(r1)
+
+	lbl_cash_delta = _make_label("+$15", 14, Color("#86efac"), font_bold, true)
+	lbl_cash_delta.visible = false
+	lbl_cash_delta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r1.add_child(lbl_cash_delta)
+
+	var cash_card := PanelContainer.new()
+	cash_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cash_card.add_theme_stylebox_override("panel", _glass_style(Color(0.04, 0.065, 0.09, 0.84), 7, Color(0.28, 0.82, 0.48, 0.55), 1, 12, 3))
+	r1.add_child(cash_card)
+
+	lbl_cash = _make_label("$420", 24, Color("#4ade80"), font_black, true)
+	cash_card.add_child(lbl_cash)
+
+	var clock_card := PanelContainer.new()
+	clock_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_card.add_theme_stylebox_override("panel", _glass_style(Color(0.045, 0.065, 0.095, 0.84), 7, Color(0.26, 0.37, 0.50, 0.55), 1, 11, 4))
+	r1.add_child(clock_card)
+
+	var clock_vb := VBoxContainer.new()
+	clock_vb.add_theme_constant_override("separation", 1)
+	clock_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_card.add_child(clock_vb)
+
+	var time_weather_hb := HBoxContainer.new()
+	time_weather_hb.alignment = BoxContainer.ALIGNMENT_END
+	time_weather_hb.add_theme_constant_override("separation", 8)
+	time_weather_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_vb.add_child(time_weather_hb)
+
+	lbl_weather_badge = _make_label("☀️ Nắng đẹp", 11, Color("#fde68a"), font_bold, true)
+	time_weather_hb.add_child(lbl_weather_badge)
+
+	lbl_day_clock = _make_label("NGÀY 1 · 16:30", 12, Color("#f8fafc"), font_bold, true)
+	lbl_day_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	time_weather_hb.add_child(lbl_day_clock)
+
+	lbl_cam_fps = _make_label("Góc nhìn 1 (FPS) · 60 FPS", 10, Color("#93c5fd"), font_semibold)
+	lbl_cam_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock_vb.add_child(lbl_cam_fps)
+
+	# Row 2: Motorbike Rental Indicator (visible only when riding)
+	var bike_row := HBoxContainer.new()
+	bike_row.alignment = BoxContainer.ALIGNMENT_END
+	bike_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr_vb.add_child(bike_row)
+
+	bike_status_pill = PanelContainer.new()
+	bike_status_pill.visible = false
+	bike_status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bike_status_pill.add_theme_stylebox_override("panel", _glass_style(Color(0.04, 0.12, 0.14, 0.88), 6, Color("#2dd4bf"), 1, 10, 4))
+	bike_row.add_child(bike_status_pill)
+
+	lbl_bike_status = _make_label("🏍️ Xe thuê: -$1/18m | Tốc độ: 0 km/h", 11, Color("#99f6e4"), font_bold, true)
+	bike_status_pill.add_child(lbl_bike_status)
+
+	# Row 3: Subtle compact control strip
+	var hint_row := HBoxContainer.new()
+	hint_row.alignment = BoxContainer.ALIGNMENT_END
+	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr_vb.add_child(hint_row)
+
+	var hint_pill := PanelContainer.new()
+	hint_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_pill.add_theme_stylebox_override("panel", _flat_style(Color(0.04, 0.055, 0.082, 0.72), 5, Color(0.22, 0.30, 0.42, 0.40), 1, 9, 3))
+	hint_row.add_child(hint_pill)
+
+	var lbl_strip := _make_label("[M] Bản đồ  ·  [P] Android  ·  [G] Ném đồ  ·  [F/B] Xếp đồ  ·  [V] Góc nhìn", 10, Color("#cbd5e1"), font_semibold)
+	hint_pill.add_child(lbl_strip)
+
+
+# ------------------------------------------------------------------------------
+# 3. TOP-CENTER TOAST BANNER & CENTER-BOTTOM INTERACTION / WATER GAUGE
+# ------------------------------------------------------------------------------
+func _build_toast_banner() -> void:
+	toast_panel = PanelContainer.new()
+	toast_panel.name = "ToastBanner"
+	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast_panel.offset_left = -235
+	toast_panel.offset_right = 235
+	toast_panel.offset_top = 16
+	toast_panel.offset_bottom = 54
+	toast_panel.visible = false
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.08, 0.12, 0.94), 8, Color("#38bdf8"), 1, 12, 8))
+	hud_root.add_child(toast_panel)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.add_child(hb)
+
+	toast_stripe = ColorRect.new()
+	toast_stripe.color = Color("#38bdf8")
+	toast_stripe.custom_minimum_size = Vector2(4, 20)
+	toast_stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(toast_stripe)
+
+	lbl_toast = _make_label("", 13, Color("#f8fafc"), font_semibold, true)
+	lbl_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_toast.autowrap_mode = TextServer.AUTOWRAP_WORD
+	hb.add_child(lbl_toast)
+
+
+func _build_center_prompts_and_water() -> void:
+	# Glowing [E] Interaction Prompt Pill
+	prompt_panel = PanelContainer.new()
+	prompt_panel.name = "InteractPromptPill"
+	prompt_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	prompt_panel.offset_left = -245
+	prompt_panel.offset_right = 245
+	prompt_panel.offset_top = -122
+	prompt_panel.offset_bottom = -84
+	prompt_panel.visible = false
+	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.12, 0.19, 0.92), 9, Color("#38bdf8"), 2, 16, 7))
+	gameplay_layer.add_child(prompt_panel)
+
+	lbl_prompt = _make_label("", 13, Color("#ffffff"), font_bold, true)
+	lbl_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_panel.add_child(lbl_prompt)
+
+	# Water Bucket Gauge (visible ONLY when holding physical Water Bucket)
+	water_panel = PanelContainer.new()
+	water_panel.name = "WaterBucketGauge"
+	water_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	water_panel.offset_left = -215
+	water_panel.offset_right = 215
+	water_panel.offset_top = -126
+	water_panel.offset_bottom = -80
+	water_panel.visible = false
+	water_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	water_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.045, 0.105, 0.16, 0.90), 8, Color("#38bdf8"), 1, 12, 6))
+	gameplay_layer.add_child(water_panel)
+
+	var wvb := VBoxContainer.new()
+	wvb.add_theme_constant_override("separation", 4)
+	wvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	water_panel.add_child(wvb)
+
+	lbl_water = _make_label("XÔ NƯỚC   4.8 / 6.0 L", 11, Color("#bae6fd"), font_semibold)
+	lbl_water.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wvb.add_child(lbl_water)
+
+	var wb_pair: Array = _make_stat_progress(Color("#38bdf8"), 8)
+	water_bar = wb_pair[0] as ProgressBar
+	water_bar.min_value = 0.0
+	water_bar.max_value = 6.0
+	water_bar.value = 4.8
+	wvb.add_child(water_bar)
+
+
+func _build_placement_banner() -> void:
+	placement_banner = PanelContainer.new()
+	placement_banner.name = "RoomPlacementHintBanner"
+	placement_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	placement_banner.offset_left = -355
+	placement_banner.offset_right = 355
+	placement_banner.offset_top = -124
+	placement_banner.offset_bottom = -86
+	placement_banner.visible = false
+	placement_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	placement_banner.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.14, 0.18, 0.94), 9, Color("#2dd4bf"), 2, 14, 7))
+	gameplay_layer.add_child(placement_banner)
+
+	lbl_placement_hint = _make_label(
+		"SẮP XẾP PHÒNG 101: [Chuột trái] Đặt  |  [R] Xoay 45°  |  [F] Di chuyển đồ  |  [X] Xoá  |  [B / Chuột phải] Thoát",
+		11,
+		Color("#ecfeff"),
+		font_bold,
+		true
+	)
+	lbl_placement_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	placement_banner.add_child(lbl_placement_hint)
+
+
+# ------------------------------------------------------------------------------
+# 4. CLEAN 3-SLOT PHYSICAL ITEM HOTBAR ([1] Tay không, [2] Điện thoại, [3] Đang cầm)
+# ------------------------------------------------------------------------------
+func _build_bottom_hotbar() -> void:
+	hotbar_panel = PanelContainer.new()
+	hotbar_panel.name = "PhysicalItemHotbar"
+	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar_panel.offset_left = -268
+	hotbar_panel.offset_right = 268 # 536px wide, centered with huge margin from 156px compact radar
+	hotbar_panel.offset_top = -72
+	hotbar_panel.offset_bottom = -14
+	hotbar_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.04, 0.058, 0.088, 0.88), 10, Color(0.24, 0.35, 0.48, 0.60), 1, 8, 5))
+	gameplay_layer.add_child(hotbar_panel)
+
+	var hvb := VBoxContainer.new()
+	hvb.add_theme_constant_override("separation", 3)
+	hotbar_panel.add_child(hvb)
+
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 6)
+	hvb.add_child(hrow)
+
+	var slot_defs: Array[Dictionary] = [
+		{"label": "[1] Tay không", "ratio": 0.85},
+		{"label": "[2] Điện thoại [P]", "ratio": 1.05},
+		{"label": "[3] Đang cầm: Trống", "ratio": 1.45},
+	]
+	for i: int in range(slot_defs.size()):
+		var sd: Dictionary = slot_defs[i]
+		var slot_vb := VBoxContainer.new()
+		slot_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_vb.size_flags_stretch_ratio = float(sd["ratio"])
+		slot_vb.add_theme_constant_override("separation", 0)
+		hrow.add_child(slot_vb)
+
+		var btn := _make_button(str(sd["label"]), 11, 30)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var idx: int = i
+		btn.pressed.connect(func() -> void:
+			_play_ui_sfx("ui_click")
+			if player != null and player.has_method("select_hotbar"):
+				player.call("select_hotbar", idx)
+		)
+		slot_vb.add_child(btn)
+		hotbar_buttons.append(btn)
+
+		var bar := ColorRect.new()
+		bar.custom_minimum_size = Vector2(0, 2)
+		bar.color = Color("#38bdf8")
+		bar.visible = false
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_vb.add_child(bar)
+		hotbar_accent_bars.append(bar)
+
+	lbl_item_hint = _make_label("WASD: Di chuyển  ·  [E] Nhặt / Tương tác  ·  [P] Mở Android  ·  [G] Ném vật phẩm", 10, Color("#94a3b8"), font_regular)
+	lbl_item_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hvb.add_child(lbl_item_hint)
+
+
+# ------------------------------------------------------------------------------
+# 5. NPC SUBTITLE & INTERACTIVE CHOICE DIALOGUE BOX (Bottom-Center Cinematic Bar)
+# ------------------------------------------------------------------------------
+func _build_npc_dialogue_box() -> void:
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "NpcDialogueBox"
+	dialogue_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	dialogue_panel.offset_left = -335
+	dialogue_panel.offset_right = 335
+	dialogue_panel.offset_top = -220
+	dialogue_panel.offset_bottom = -20
+	dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	dialogue_panel.visible = false
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	dialogue_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.036, 0.052, 0.082, 0.94), 14, Color("#38bdf8"), 2, 16, 12))
+	dialogue_panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton:
+			var mb: InputEventMouseButton = ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _dialogue_visible_chars < _dialogue_full_text.length():
+				finish_dialogue_typewriter()
+	)
+	hud_root.add_child(dialogue_panel)
+
+	var dvb := VBoxContainer.new()
+	dvb.add_theme_constant_override("separation", 8)
+	dialogue_panel.add_child(dvb)
+
+	dialogue_accent_bar = ColorRect.new()
+	dialogue_accent_bar.color = Color("#38bdf8")
+	dialogue_accent_bar.custom_minimum_size = Vector2(0, 3)
+	dialogue_accent_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dvb.add_child(dialogue_accent_bar)
+
+	var speaker_hb := HBoxContainer.new()
+	speaker_hb.add_theme_constant_override("separation", 8)
+	dvb.add_child(speaker_hb)
+
+	dialogue_speaker_dot = ColorRect.new()
+	dialogue_speaker_dot.color = Color("#38bdf8")
+	dialogue_speaker_dot.custom_minimum_size = Vector2(9, 9)
+	dialogue_speaker_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dialogue_speaker_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speaker_hb.add_child(dialogue_speaker_dot)
+
+	lbl_dialogue_speaker = _make_label("MINA", 14, Color("#7dd3fc"), font_black, true)
+	lbl_dialogue_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speaker_hb.add_child(lbl_dialogue_speaker)
+
+	var lbl_key_hint := _make_label("Bấm [1–3] hoặc click chọn  ·  [ESC] Đóng", 10, Color("#94a3b8"), font_semibold)
+	speaker_hb.add_child(lbl_key_hint)
+
+	lbl_dialogue_subtitle = _make_label("", 14, Color("#f8fafc"), font_semibold)
+	lbl_dialogue_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lbl_dialogue_subtitle.custom_minimum_size = Vector2(0, 40)
+	dvb.add_child(lbl_dialogue_subtitle)
+
+	var div := ColorRect.new()
+	div.color = Color(0.28, 0.38, 0.52, 0.42)
+	div.custom_minimum_size = Vector2(0, 1)
+	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dvb.add_child(div)
+
+	dialogue_choices_box = VBoxContainer.new()
+	dialogue_choices_box.add_theme_constant_override("separation", 6)
+	dvb.add_child(dialogue_choices_box)
+
+
+func _rebuild_dialogue_choices(accent: Color) -> void:
+	if dialogue_choices_box == null:
+		return
+	for c: Node in dialogue_choices_box.get_children():
+		c.queue_free()
+	for i: int in range(_dialogue_choices.size()):
+		var ch: Dictionary = _dialogue_choices[i]
+		var lbl_txt: String = str(ch.get("label", "Tiếp tục"))
+		var b := _make_button("[%d]  %s" % [i + 1, lbl_txt], 12, 34)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_button(b, i == 0, accent)
+		var idx: int = i
+		b.pressed.connect(func() -> void:
+			_trigger_dialogue_choice(idx)
+		)
+		dialogue_choices_box.add_child(b)
+
+
+func _trigger_dialogue_choice(idx: int) -> void:
+	if not _dialogue_open or idx < 0 or idx >= _dialogue_choices.size():
+		return
+	var ch: Dictionary = _dialogue_choices[idx]
+	var prev_session: int = _dialogue_session_id
+	_play_ui_sfx("ui_click")
+	var cb_v: Variant = ch.get("callback", Callable())
+	if cb_v is Callable:
+		var cb: Callable = cb_v as Callable
+		if cb.is_valid():
+			cb.call()
+	# If callback didn't chain into a new dialogue page, close dialogue cleanly!
+	if _dialogue_session_id == prev_session:
+		close_dialogue()
+
+
+# ------------------------------------------------------------------------------
+# 6. AUTHENTIC ANDROID SMARTPHONE OS (PhoneAndroidOverlay — 330x610px)
+# ------------------------------------------------------------------------------
+func _build_android_smartphone_overlay() -> void:
+	# Outer Dark Titanium Smartphone Chassis (330 x 610px)
+	phone_panel = PanelContainer.new()
+	phone_panel.name = "PhoneAndroidOverlay"
+	phone_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	phone_panel.offset_left = -354
+	phone_panel.offset_right = -24 # exact 330px width
+	phone_panel.offset_top = -305
+	phone_panel.offset_bottom = 305 # exact 610px height
+	phone_panel.visible = false
+	phone_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+
+	var chassis_sb := StyleBoxFlat.new()
+	chassis_sb.bg_color = Color("#131823")
+	chassis_sb.set_corner_radius_all(30)
+	chassis_sb.set_border_width_all(2)
+	chassis_sb.border_color = Color(0.50, 0.60, 0.72, 0.78)
+	chassis_sb.content_margin_left = 7
+	chassis_sb.content_margin_right = 7
+	chassis_sb.content_margin_top = 7
+	chassis_sb.content_margin_bottom = 7
+	chassis_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.60)
+	chassis_sb.shadow_size = 18
+	chassis_sb.shadow_offset = Vector2(0, 8)
+	phone_panel.add_theme_stylebox_override("panel", chassis_sb)
+	hud_root.add_child(phone_panel)
+
+	# Inner Rounded OLED Display (clips wallpaper & app screens cleanly)
+	var oled_frame := PanelContainer.new()
+	oled_frame.name = "AndroidOLEDDisplay"
+	oled_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	oled_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	oled_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	oled_frame.add_theme_stylebox_override("panel", _flat_style(Color("#080d18"), 23, Color(0.20, 0.28, 0.40, 0.75), 1, 0, 0))
+	phone_panel.add_child(oled_frame)
+
+	var screen_stack := Control.new()
+	screen_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	screen_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	oled_frame.add_child(screen_stack)
+
+	# Layer 0: Night-City Android Gradient Wallpaper
+	var wallpaper := AndroidWallpaperControl.new()
+	wallpaper.name = "AndroidWallpaper"
+	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_stack.add_child(wallpaper)
+
+	# Layer 1: Status Bar + Active Screen Host + Bottom Android Nav Bar
+	var os_vb := VBoxContainer.new()
+	os_vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	os_vb.add_theme_constant_override("separation", 0)
+	screen_stack.add_child(os_vb)
+
+	# --- Android Status Bar (5G  16:30  [o]  $420  92%) ---
+	var status_bar := PanelContainer.new()
+	status_bar.custom_minimum_size = Vector2(0, 30)
+	status_bar.add_theme_stylebox_override("panel", _flat_style(Color(0.03, 0.05, 0.09, 0.68), 0, Color(0.22, 0.32, 0.46, 0.25), 0, 12, 4))
+	os_vb.add_child(status_bar)
+
+	var sb_hb := HBoxContainer.new()
+	sb_hb.add_theme_constant_override("separation", 6)
+	status_bar.add_child(sb_hb)
+
+	var left_sb := HBoxContainer.new()
+	left_sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_sb.add_theme_constant_override("separation", 7)
+	sb_hb.add_child(left_sb)
+
+	left_sb.add_child(_make_label("5G", 10, Color("#7dd3fc"), font_black))
+	lbl_phone_clock = _make_label("16:30", 11, Color("#f8fafc"), font_bold)
+	left_sb.add_child(lbl_phone_clock)
+
+	# Top-Center Punch-Hole Camera Circle
+	var cam_center := CenterContainer.new()
+	cam_center.custom_minimum_size = Vector2(20, 20)
+	cam_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sb_hb.add_child(cam_center)
+	var punch_cam := PunchHoleCameraControl.new()
+	punch_cam.custom_minimum_size = Vector2(14, 14)
+	punch_cam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cam_center.add_child(punch_cam)
+
+	var right_sb := HBoxContainer.new()
+	right_sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_sb.alignment = BoxContainer.ALIGNMENT_END
+	right_sb.add_theme_constant_override("separation", 7)
+	sb_hb.add_child(right_sb)
+
+	lbl_phone_cash = _make_label("$420", 11, Color("#4ade80"), font_black)
+	right_sb.add_child(lbl_phone_cash)
+	right_sb.add_child(_make_label("92%", 10, Color("#a7f3d0"), font_bold))
+
+	# --- Screen Content Host ---
+	var content_host := Control.new()
+	content_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content_host.clip_contents = true
+	os_vb.add_child(content_host)
+
+	var pages_map: Dictionary = {
+		"home": _build_android_home_screen(),
+		"invest": _build_android_app_invest(),
+		"music": _build_android_app_music(),
+		"food": _build_android_app_food(),
+		"shop": _build_android_app_shop(),
+		"chat": _build_android_app_chat(),
+		"news": _build_android_app_news(),
+	}
+	for k: Variant in pages_map.keys():
+		var key_str: String = str(k)
+		var pg: Control = pages_map[k] as Control
+		pg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		pg.visible = (key_str == "home")
+		content_host.add_child(pg)
+		phone_screens[key_str] = pg
+
+	# --- Android Bottom Navigation Bar (◀ Quay lại · ● Home · ✕ Cất máy) ---
+	var nav_bar := PanelContainer.new()
+	nav_bar.custom_minimum_size = Vector2(0, 46)
+	nav_bar.add_theme_stylebox_override("panel", _flat_style(Color(0.03, 0.045, 0.08, 0.92), 0, Color(0.24, 0.34, 0.48, 0.35), 1, 8, 5))
+	os_vb.add_child(nav_bar)
+
+	var nav_vb := VBoxContainer.new()
+	nav_vb.add_theme_constant_override("separation", 4)
+	nav_bar.add_child(nav_vb)
+
+	var nav_hb := HBoxContainer.new()
+	nav_hb.add_theme_constant_override("separation", 6)
+	nav_vb.add_child(nav_hb)
+
+	var btn_back := _make_button("◀ Quay lại", 10, 28)
+	btn_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_back, false, Color("#7dd3fc"))
+	btn_back.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		if _active_phone_screen != "home":
+			_open_phone_screen("home")
+		else:
+			_set_phone_open_safe(false)
+	)
+	nav_hb.add_child(btn_back)
+
+	var btn_home := _make_button("● Home", 10, 28)
+	btn_home.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_home, false, Color("#38bdf8"))
+	btn_home.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_open_phone_screen("home")
+	)
+	nav_hb.add_child(btn_home)
+
+	var btn_close := _make_button("✕ Cất máy", 10, 28)
+	btn_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_close, false, Color("#f43f5e"))
+	btn_close.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_set_phone_open_safe(false)
+	)
+	nav_hb.add_child(btn_close)
+
+	# Sleek Android bottom gesture pill
+	var pill_c := CenterContainer.new()
+	pill_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nav_vb.add_child(pill_c)
+	var pill := PanelContainer.new()
+	pill.custom_minimum_size = Vector2(88, 3)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", _flat_style(Color(0.75, 0.84, 0.94, 0.45), 2, Color(0, 0, 0, 0), 0, 0, 0))
+	pill_c.add_child(pill)
+
+
+func _load_phone_icon_texture(file_name: String) -> Texture2D:
+	var res_path: String = PHONE_ICON_DIR + file_name
+	if ResourceLoader.exists(res_path):
+		var res: Resource = load(res_path)
+		if res is Texture2D:
+			return res as Texture2D
+	# Pre-import disk fallback so crisp PNGs display even before Godot --import runs!
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.new()
+		if img.load(abs_path) == OK and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+func _refresh_phone_icons_if_missing() -> void:
+	for app: Dictionary in PHONE_APPS:
+		var app_id: String = str(app["id"])
+		var fname: String = str(app["file"])
+		var tr: TextureRect = phone_icon_rects.get(app_id, null) as TextureRect
+		var fb: Control = phone_icon_fallbacks.get(app_id, null) as Control
+		if tr == null:
+			continue
+		if tr.texture == null:
+			var tex: Texture2D = _load_phone_icon_texture(fname)
+			if tex != null:
+				tr.texture = tex
+				tr.visible = true
+				if fb != null:
+					fb.visible = false
+
+
+func _build_android_home_screen() -> Control:
+	var root := MarginContainer.new()
+	root.add_theme_constant_override("margin_left", 14)
+	root.add_theme_constant_override("margin_right", 14)
+	root.add_theme_constant_override("margin_top", 14)
+	root.add_theme_constant_override("margin_bottom", 12)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 16)
+	root.add_child(vb)
+
+	# 1. Clock & Weather Hero Widget
+	var hero_card := PanelContainer.new()
+	hero_card.add_theme_stylebox_override("panel", _glass_style(Color(0.055, 0.085, 0.16, 0.64), 18, Color(0.45, 0.66, 0.88, 0.30), 1, 14, 12))
+	vb.add_child(hero_card)
+
+	var hvb := VBoxContainer.new()
+	hvb.add_theme_constant_override("separation", 2)
+	hero_card.add_child(hvb)
+
+	lbl_phone_hero_clock = _make_label("16:30", 36, Color("#ffffff"), font_black, true)
+	lbl_phone_hero_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hvb.add_child(lbl_phone_hero_clock)
+
+	lbl_phone_hero_weather = _make_label("☀️ Nắng đẹp · Khu vực A", 12, Color("#fde68a"), font_bold, true)
+	lbl_phone_hero_weather.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hvb.add_child(lbl_phone_hero_weather)
+
+	lbl_phone_hero_sub = _make_label("Ngày 1 · Margin Bay · Ví $420", 10, Color("#cbd5e1"), font_semibold)
+	lbl_phone_hero_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hvb.add_child(lbl_phone_hero_sub)
+
+	# 2. 3x2 Grid of 6 Android App Icons
+	var grid_center := CenterContainer.new()
+	grid_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(grid_center)
+
+	var app_grid := GridContainer.new()
+	app_grid.columns = 3
+	app_grid.add_theme_constant_override("h_separation", 16)
+	app_grid.add_theme_constant_override("v_separation", 16)
+	grid_center.add_child(app_grid)
+
+	for app: Dictionary in PHONE_APPS:
+		var app_id: String = str(app["id"])
+		var app_lbl: String = str(app["label"])
+		var app_file: String = str(app["file"])
+		var app_col: Color = app["color"] as Color
+		var app_glyph: String = str(app["glyph"])
+
+		var tile_vb := VBoxContainer.new()
+		tile_vb.custom_minimum_size = Vector2(78, 86)
+		tile_vb.add_theme_constant_override("separation", 5)
+		tile_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		app_grid.add_child(tile_vb)
+
+		# Square icon button holder (64x64)
+		var icon_center := CenterContainer.new()
+		tile_vb.add_child(icon_center)
+
+		var icon_holder := Control.new()
+		icon_holder.custom_minimum_size = Vector2(64, 64)
+		icon_center.add_child(icon_holder)
+
+		var tex: Texture2D = _load_phone_icon_texture(app_file)
+
+		# Clean Fallback Rounded Card (visible only if PNG not yet imported/generated)
+		var fb_card := PanelContainer.new()
+		fb_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fb_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fb_card.add_theme_stylebox_override("panel", _glass_style(app_col.darkened(0.18), 16, app_col.lightened(0.35), 2, 0, 0))
+		fb_card.visible = (tex == null)
+		icon_holder.add_child(fb_card)
+
+		var fb_lbl := _make_label(app_glyph, 26, Color("#ffffff"), font_bold, true)
+		fb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fb_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fb_card.add_child(fb_lbl)
+		phone_icon_fallbacks[app_id] = fb_card
+
+		# Crisp PNG Icon TextureRect
+		var tr := TextureRect.new()
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = tex
+		tr.visible = (tex != null)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_holder.add_child(tr)
+		phone_icon_rects[app_id] = tr
+
+		# Transparent interactive overlay button for clean hover/press feedback
+		var tap_btn := Button.new()
+		tap_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tap_btn.focus_mode = Control.FOCUS_NONE
+		tap_btn.flat = false
+		tap_btn.add_theme_stylebox_override("normal", _flat_style(Color(0, 0, 0, 0), 16, Color(1, 1, 1, 0.08), 1, 0, 0))
+		tap_btn.add_theme_stylebox_override("hover", _flat_style(Color(1, 1, 1, 0.14), 16, Color(1, 1, 1, 0.55), 2, 0, 0))
+		tap_btn.add_theme_stylebox_override("pressed", _flat_style(Color(0, 0, 0, 0.25), 16, Color("#ffffff"), 2, 0, 0))
+		tap_btn.pressed.connect(func() -> void:
+			_play_ui_sfx("ui_click")
+			_open_phone_screen(app_id)
+		)
+		icon_holder.add_child(tap_btn)
+
+		# Red Unread Badge Counter on "Nhắn tin"
+		if app_id == "chat":
+			phone_sms_badge = PanelContainer.new()
+			phone_sms_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			phone_sms_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			phone_sms_badge.offset_left = -18
+			phone_sms_badge.offset_right = 4
+			phone_sms_badge.offset_top = -4
+			phone_sms_badge.offset_bottom = 18
+			phone_sms_badge.add_theme_stylebox_override("panel", _flat_style(Color("#ef4444"), 11, Color("#ffffff"), 1, 4, 1))
+			icon_holder.add_child(phone_sms_badge)
+
+			lbl_phone_sms_badge = _make_label("2", 10, Color("#ffffff"), font_black)
+			lbl_phone_sms_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lbl_phone_sms_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			phone_sms_badge.add_child(lbl_phone_sms_badge)
+			_update_sms_badge()
+
+		var lbl_name := _make_label(app_lbl, 11, Color("#f1f5f9"), font_bold, true)
+		lbl_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile_vb.add_child(lbl_name)
+
+	# 3. Quick Dock Strip at Bottom of Home Screen
+	var dock_pill := PanelContainer.new()
+	dock_pill.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.08, 0.14, 0.78), 16, Color(0.32, 0.48, 0.66, 0.35), 1, 8, 7))
+	vb.add_child(dock_pill)
+
+	var dock_hb := HBoxContainer.new()
+	dock_hb.add_theme_constant_override("separation", 8)
+	dock_pill.add_child(dock_hb)
+
+	var btn_find_bike := _make_button("📍 Tìm Xe Máy", 11, 32)
+	btn_find_bike.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_find_bike, true, Color("#14b8a6"))
+	btn_find_bike.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		var bike_pos := Vector3(-9.5, 0.14, -10.5)
+		if world != null and world.has_method("get_rental_bike_pos"):
+			var v: Variant = world.call("get_rental_bike_pos")
+			if v is Vector3:
+				bike_pos = v as Vector3
+		_set_waypoint_safe(bike_pos, "Xe Máy Thuê Khu A")
+	)
+	dock_hb.add_child(btn_find_bike)
+
+	var btn_arrange_room := _make_button("🛠️ Xếp Đồ Trọ [B]", 11, 32)
+	btn_arrange_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_arrange_room, true, Color("#0ea5e9"))
+	btn_arrange_room.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_set_phone_open_safe(false)
+		if player != null and player.has_method("start_furniture_placement"):
+			player.call("start_furniture_placement", "")
+		else:
+			_show_toast("Nhấn [B] hoặc [F] trong Phòng 101 để sắp xếp đồ!", Color("#2dd4bf"))
+	)
+	dock_hb.add_child(btn_arrange_room)
+
+	return root
+
+
+func _make_app_shell(title: String, accent: Color, bg_tint: Color) -> Array:
+	var root := PanelContainer.new()
+	root.add_theme_stylebox_override("panel", _flat_style(Color(0.042, 0.058, 0.095, 0.96), 0, Color(0, 0, 0, 0), 0, 0, 0))
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	root.add_child(vb)
+
+	var hdr := PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", _flat_style(bg_tint, 0, accent.darkened(0.15), 1, 12, 9))
+	vb.add_child(hdr)
+
+	var hdr_hb := HBoxContainer.new()
+	hdr_hb.add_theme_constant_override("separation", 8)
+	hdr.add_child(hdr_hb)
+
+	var lbl_t := _make_label(title, 13, Color("#ffffff"), font_black, true)
+	lbl_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_hb.add_child(lbl_t)
+
+	var body_margin := MarginContainer.new()
+	body_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_margin.add_theme_constant_override("margin_left", 10)
+	body_margin.add_theme_constant_override("margin_right", 10)
+	body_margin.add_theme_constant_override("margin_top", 8)
+	body_margin.add_theme_constant_override("margin_bottom", 8)
+	vb.add_child(body_margin)
+
+	return [root, hdr_hb, body_margin]
+
+
+# ------------------------------------------------------------------------------
+# ANDROID APP 1: 📈 Đầu tư (TradeX)
+# ------------------------------------------------------------------------------
+func _init_tradex_stocks() -> void:
+	_stocks = [
+		{"sym": "BTC-M", "name": "Bitcoin Margin", "price": 115.0, "base": 115.0, "vol": 0.048, "shares": 0, "avg_cost": 0.0, "candles": []},
+		{"sym": "NVDA-X", "name": "Nvidia-X AI", "price": 68.0, "base": 68.0, "vol": 0.036, "shares": 0, "avg_cost": 0.0, "candles": []},
+		{"sym": "NOODLE", "name": "Mina Noodles", "price": 24.0, "base": 24.0, "vol": 0.025, "shares": 0, "avg_cost": 0.0, "candles": []},
+	]
+	for st: Dictionary in _stocks:
+		var p: float = float(st["base"])
+		var vol: float = float(st["vol"])
+		var candles: Array[Dictionary] = []
+		for _i: int in range(20):
+			var o: float = p
+			var chg: float = randf_range(-vol, vol)
+			var c: float = clampf(o * (1.0 + chg), float(st["base"]) * 0.60, float(st["base"]) * 1.75)
+			var h: float = maxf(o, c) * (1.0 + randf_range(0.004, vol * 0.45))
+			var l: float = minf(o, c) * (1.0 - randf_range(0.004, vol * 0.45))
+			candles.append({"o": o, "h": h, "l": l, "c": c})
+			p = c
+		st["price"] = p
+		st["candles"] = candles
+
+
+func _tick_tradex_market() -> void:
+	for st: Dictionary in _stocks:
+		var base_p: float = float(st["base"])
+		var cur_p: float = float(st["price"])
+		var vol: float = float(st["vol"])
+		# Gentle mean reversion so market stays lively & tradeable
+		var revert: float = ((base_p - cur_p) / base_p) * 0.08
+		var shock: float = randf_range(-vol, vol) + revert
+		var next_p: float = clampf(cur_p * (1.0 + shock), base_p * 0.55, base_p * 1.90)
+		var hi: float = maxf(cur_p, next_p) * (1.0 + randf_range(0.003, vol * 0.40))
+		var lo: float = minf(cur_p, next_p) * (1.0 - randf_range(0.003, vol * 0.40))
+		var candles: Array = st["candles"] as Array
+		candles.append({"o": cur_p, "h": hi, "l": lo, "c": next_p})
+		if candles.size() > 22:
+			candles.pop_front()
+		st["price"] = next_p
+	if phone_panel != null and phone_panel.visible and _active_phone_screen == "invest":
+		_refresh_tradex_ui()
+
+
+func _build_android_app_invest() -> Control:
+	var shell: Array = _make_app_shell("📈 TradeX · Đầu Tư", Color("#10b981"), Color("#0a241d"))
+	var root: Control = shell[0] as Control
+	var hdr_hb: HBoxContainer = shell[1] as HBoxContainer
+	var body_margin: MarginContainer = shell[2] as MarginContainer
+
+	lbl_tradex_portfolio = _make_label("CP: $0", 11, Color("#6ee7b7"), font_bold)
+	hdr_hb.add_child(lbl_tradex_portfolio)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_margin.add_child(scroll)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 8)
+	scroll.add_child(vb)
+
+	# Featured Candlestick / Sparkline Chart Card
+	var chart_card := PanelContainer.new()
+	chart_card.add_theme_stylebox_override("panel", _flat_style(Color("#070d15"), 10, Color(0.14, 0.34, 0.28, 0.80), 1, 8, 7))
+	vb.add_child(chart_card)
+
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 4)
+	chart_card.add_child(cvb)
+
+	var chdr := HBoxContainer.new()
+	cvb.add_child(chdr)
+	lbl_tradex_chart_title = _make_label("BTC-M · Biểu đồ nến trực tiếp", 11, Color("#6ee7b7"), font_bold)
+	lbl_tradex_chart_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chdr.add_child(lbl_tradex_chart_title)
+	lbl_tradex_chart_price = _make_label("$115.0", 12, Color("#ffffff"), font_black)
+	chdr.add_child(lbl_tradex_chart_price)
+
+	tradex_chart_ctrl = TradeXChartControl.new()
+	tradex_chart_ctrl.custom_minimum_size = Vector2(0, 96)
+	tradex_chart_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cvb.add_child(tradex_chart_ctrl)
+
+	# 3 Live-Ticking Stock Rows
+	_stock_ui_rows.clear()
+	for i: int in range(_stocks.size()):
+		var st: Dictionary = _stocks[i]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.105, 0.155, 0.94), 9, Color(0.20, 0.32, 0.45, 0.60), 1, 9, 7))
+		vb.add_child(card)
+
+		var svb := VBoxContainer.new()
+		svb.add_theme_constant_override("separation", 5)
+		card.add_child(svb)
+
+		var top_hb := HBoxContainer.new()
+		top_hb.add_theme_constant_override("separation", 6)
+		svb.add_child(top_hb)
+
+		var sym_btn := _make_button(str(st["sym"]), 11, 24)
+		sym_btn.custom_minimum_size = Vector2(72, 24)
+		var sidx: int = i
+		sym_btn.pressed.connect(func() -> void:
+			_play_ui_sfx("ui_click")
+			_selected_stock_idx = sidx
+			_refresh_tradex_ui()
+		)
+		top_hb.add_child(sym_btn)
+
+		var mini_spark := MiniSparklineControl.new()
+		mini_spark.custom_minimum_size = Vector2(68, 22)
+		mini_spark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_hb.add_child(mini_spark)
+
+		var lbl_price := _make_label("$115", 12, Color("#ffffff"), font_black)
+		top_hb.add_child(lbl_price)
+
+		var lbl_pct := _make_label("+0.0%", 10, Color("#4ade80"), font_bold)
+		lbl_pct.custom_minimum_size = Vector2(46, 0)
+		lbl_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		top_hb.add_child(lbl_pct)
+
+		var mid_lbl := _make_label("Đang giữ: 0 CP", 10, Color("#94a3b8"), font_semibold)
+		svb.add_child(mid_lbl)
+
+		var act_hb := HBoxContainer.new()
+		act_hb.add_theme_constant_override("separation", 6)
+		svb.add_child(act_hb)
+
+		var btn_buy := _make_button("Mua 1", 11, 27)
+		btn_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_button(btn_buy, true, Color("#10b981"))
+		btn_buy.pressed.connect(func() -> void:
+			_trade_stock(sidx, true)
+		)
+		act_hb.add_child(btn_buy)
+
+		var btn_sell := _make_button("Bán 1", 11, 27)
+		btn_sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_button(btn_sell, false, Color("#f43f5e"))
+		btn_sell.pressed.connect(func() -> void:
+			_trade_stock(sidx, false)
+		)
+		act_hb.add_child(btn_sell)
+
+		_stock_ui_rows.append({
+			"card": card,
+			"sym_btn": sym_btn,
+			"spark": mini_spark,
+			"price": lbl_price,
+			"pct": lbl_pct,
+			"owned": mid_lbl,
+		})
+
+	return root
+
+
+func _trade_stock(stock_idx: int, is_buy: bool) -> void:
+	if stock_idx < 0 or stock_idx >= _stocks.size():
+		return
+	var st: Dictionary = _stocks[stock_idx]
+	var sym: String = str(st["sym"])
+	var price_int: int = maxi(1, int(roundf(float(st["price"]))))
+	var cash_val: int = _p_int("cash", 420)
+	var shares: int = int(st["shares"])
+
+	if is_buy:
+		if cash_val < price_int:
+			_show_toast("Không đủ tiền mua 1 %s (cần $%d)!" % [sym, price_int], Color("#f87171"))
+			return
+		var prev_total_cost: float = float(st["avg_cost"]) * float(shares)
+		shares += 1
+		st["shares"] = shares
+		st["avg_cost"] = (prev_total_cost + float(price_int)) / float(shares)
+		_play_ui_sfx("cash_register")
+		_apply_cash_and_mood(-price_int, 2.0, "📈 Đã mua 1 %s giá $%d!" % [sym, price_int], Color("#4ade80"))
+	else:
+		if shares <= 0:
+			_show_toast("Bạn chưa sở hữu cổ phiếu %s nào để bán!" % sym, Color("#f59e0b"))
+			return
+		var profit: float = float(price_int) - float(st["avg_cost"])
+		shares -= 1
+		st["shares"] = shares
+		if shares == 0:
+			st["avg_cost"] = 0.0
+		var mood_delta: float = 5.0 if profit >= 0.0 else -3.0
+		var p_str: String = ("Lời +$%d!" % int(roundf(profit))) if profit >= 0.0 else ("Lỗ -$%d!" % int(roundf(absf(profit))))
+		_play_ui_sfx("cash_register")
+		_apply_cash_and_mood(price_int, mood_delta, "💵 Đã bán 1 %s thu $%d (%s)" % [sym, price_int, p_str], Color("#4ade80") if profit >= 0.0 else Color("#fb923c"))
+
+	_selected_stock_idx = stock_idx
+	_refresh_tradex_ui()
+	_refresh_phone_ui()
+
+
+func _apply_cash_and_mood(delta_cash: int, delta_mood: float, toast_msg: String, toast_col: Color) -> void:
+	if player != null and player.has_method("modify_stats"):
+		player.call("modify_stats", 0.0, 0.0, 0.0, delta_mood, delta_cash, toast_msg, toast_col)
+	elif player != null:
+		player.set("cash", maxi(0, _p_int("cash", 420) + delta_cash))
+		player.set("mood", clampf(_p_float("mood", 78.0) + delta_mood, 0.0, 100.0))
+		_show_toast(toast_msg, toast_col)
+	else:
+		_show_toast(toast_msg, toast_col)
+
+
+func _refresh_tradex_ui() -> void:
+	var total_val: float = 0.0
+	for i: int in range(_stocks.size()):
+		var st: Dictionary = _stocks[i]
+		var price: float = float(st["price"])
+		var base_p: float = float(st["base"])
+		var pct: float = ((price - base_p) / maxf(1.0, base_p)) * 100.0
+		var shares: int = int(st["shares"])
+		var avg_c: float = float(st["avg_cost"])
+		total_val += price * float(shares)
+
+		if i < _stock_ui_rows.size():
+			var row: Dictionary = _stock_ui_rows[i]
+			var is_sel: bool = (i == _selected_stock_idx)
+			var up: bool = (pct >= 0.0)
+			var col: Color = Color("#4ade80") if up else Color("#fb7185")
+			var card: PanelContainer = row["card"] as PanelContainer
+			card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.115, 0.165, 0.96) if is_sel else Color(0.065, 0.095, 0.14, 0.92), 9, Color("#10b981") if is_sel else Color(0.18, 0.28, 0.40, 0.55), 2 if is_sel else 1, 9, 7))
+			_style_button(row["sym_btn"] as Button, is_sel, Color("#10b981"))
+			(row["price"] as Label).text = "$%.1f" % price
+			var lbl_pct: Label = row["pct"] as Label
+			lbl_pct.text = ("%+.1f%%" % pct)
+			lbl_pct.add_theme_color_override("font_color", col)
+			var owned_lbl: Label = row["owned"] as Label
+			if shares > 0:
+				var pnl: float = (price - avg_c) * float(shares)
+				owned_lbl.text = "Đang giữ: %d CP · Vốn $%.1f · Lãi/Lỗ %+.1f$" % [shares, avg_c, pnl]
+				owned_lbl.add_theme_color_override("font_color", Color("#86efac") if pnl >= 0.0 else Color("#fca5a5"))
+			else:
+				owned_lbl.text = "Đang giữ: 0 CP · Bấm mã để xem biểu đồ nến"
+				owned_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
+			var spark: MiniSparklineControl = row["spark"] as MiniSparklineControl
+			spark.candles = st["candles"] as Array
+			spark.accent_color = col
+			spark.queue_redraw()
+
+	if lbl_tradex_portfolio != null:
+		lbl_tradex_portfolio.text = "Danh mục: $%d" % int(roundf(total_val))
+
+	if _selected_stock_idx >= 0 and _selected_stock_idx < _stocks.size():
+		var sel: Dictionary = _stocks[_selected_stock_idx]
+		var sp: float = float(sel["price"])
+		var sb: float = float(sel["base"])
+		var spct: float = ((sp - sb) / maxf(1.0, sb)) * 100.0
+		if lbl_tradex_chart_title != null:
+			lbl_tradex_chart_title.text = "%s (%s)" % [str(sel["sym"]), str(sel["name"])]
+		if lbl_tradex_chart_price != null:
+			lbl_tradex_chart_price.text = "$%.1f (%+.1f%%)" % [sp, spct]
+			lbl_tradex_chart_price.add_theme_color_override("font_color", Color("#4ade80") if spct >= 0.0 else Color("#fb7185"))
+		if tradex_chart_ctrl != null:
+			tradex_chart_ctrl.candles = sel["candles"] as Array
+			tradex_chart_ctrl.queue_redraw()
+
+
+# ------------------------------------------------------------------------------
+# ANDROID APP 2: 🎵 Nghe nhạc (VibeMusic)
+# ------------------------------------------------------------------------------
+func _build_android_app_music() -> Control:
+	var shell: Array = _make_app_shell("🎵 VibeMusic · Lo-Fi", Color("#a855f7"), Color("#1e1036"))
+	var root: Control = shell[0] as Control
+	var body_margin: MarginContainer = shell[2] as MarginContainer
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 9)
+	body_margin.add_child(vb)
+
+	# Modern Album Art Card
+	var art_frame := PanelContainer.new()
+	art_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	art_frame.custom_minimum_size = Vector2(0, 152)
+	art_frame.add_theme_stylebox_override("panel", _glass_style(Color("#120b24"), 16, Color("#c084fc"), 2, 0, 0))
+	vb.add_child(art_frame)
+
+	music_art_ctrl = AlbumArtControl.new()
+	music_art_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_art_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art_frame.add_child(music_art_ctrl)
+
+	# Track Title, Artist & State
+	var meta_vb := VBoxContainer.new()
+	meta_vb.add_theme_constant_override("separation", 2)
+	vb.add_child(meta_vb)
+
+	lbl_music_title = _make_label("Margin Bay Chill", 16, Color("#ffffff"), font_black, true)
+	lbl_music_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta_vb.add_child(lbl_music_title)
+
+	lbl_music_artist = _make_label("Lo-Fi Trader", 11, Color("#d8b4fe"), font_semibold)
+	lbl_music_artist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta_vb.add_child(lbl_music_artist)
+
+	lbl_music_state = _make_label("⏸ Sẵn sàng phát nhạc", 10, Color("#94a3b8"), font_semibold)
+	lbl_music_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta_vb.add_child(lbl_music_state)
+
+	# Transport Buttons: ⏮ Trước / ▶ Phát-Dừng / ⏭ Sau
+	var ctrl_hb := HBoxContainer.new()
+	ctrl_hb.add_theme_constant_override("separation", 8)
+	vb.add_child(ctrl_hb)
+
+	var btn_prev := _make_button("⏮ Trước", 11, 36)
+	btn_prev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_prev, false, Color("#a855f7"))
+	btn_prev.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_music_prev()
+	)
+	ctrl_hb.add_child(btn_prev)
+
+	btn_music_play = _make_button("▶ Phát", 12, 36)
+	btn_music_play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_music_play, true, Color("#a855f7"))
+	btn_music_play.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_music_toggle_play()
+	)
+	ctrl_hb.add_child(btn_music_play)
+
+	var btn_next := _make_button("⏭ Sau", 11, 36)
+	btn_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_next, false, Color("#a855f7"))
+	btn_next.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_music_next()
+	)
+	ctrl_hb.add_child(btn_next)
+
+	# Volume Slider
+	var vol_card := PanelContainer.new()
+	vol_card.add_theme_stylebox_override("panel", _flat_style(Color(0.08, 0.09, 0.16, 0.90), 10, Color(0.32, 0.22, 0.50, 0.55), 1, 10, 6))
+	vb.add_child(vol_card)
+
+	var vol_vb := VBoxContainer.new()
+	vol_vb.add_theme_constant_override("separation", 3)
+	vol_card.add_child(vol_vb)
+
+	var vol_hdr := HBoxContainer.new()
+	vol_vb.add_child(vol_hdr)
+	var vlbl := _make_label("🔊 Âm lượng nhạc", 10, Color("#e9d5ff"), font_bold)
+	vlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vol_hdr.add_child(vlbl)
+	lbl_music_vol = _make_label("75%", 10, Color("#c084fc"), font_black)
+	vol_hdr.add_child(lbl_music_vol)
+
+	sld_music_vol = HSlider.new()
+	sld_music_vol.min_value = 0.0
+	sld_music_vol.max_value = 1.0
+	sld_music_vol.step = 0.05
+	sld_music_vol.value = _local_music_volume
+	sld_music_vol.focus_mode = Control.FOCUS_NONE
+	sld_music_vol.value_changed.connect(func(v: float) -> void:
+		_local_music_volume = v
+		if lbl_music_vol != null:
+			lbl_music_vol.text = "%d%%" % int(roundf(v * 100.0))
+		var sm: Node = _get_sound_manager()
+		if sm != null and sm.has_method("set_music_volume"):
+			sm.call("set_music_volume", v)
+	)
+	vol_vb.add_child(sld_music_vol)
+
+	# Playlist Selector
+	vb.add_child(_make_label("DANH SÁCH PHÁT LO-FI:", 10, Color("#c4b5fd"), font_bold))
+	music_track_buttons.clear()
+	for i: int in range(FALLBACK_MUSIC_TRACKS.size()):
+		var tr_info: Dictionary = FALLBACK_MUSIC_TRACKS[i]
+		var tb := _make_button("♪ %d. %s — %s" % [i + 1, str(tr_info["title"]), str(tr_info["artist"])], 10, 28)
+		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tidx: int = i
+		tb.pressed.connect(func() -> void:
+			_play_ui_sfx("ui_click")
+			_music_play_index(tidx)
+		)
+		vb.add_child(tb)
+		music_track_buttons.append(tb)
+
+	return root
+
+
+func _music_play_index(idx: int) -> void:
+	_local_music_idx = idx
+	_local_music_playing = true
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("play_music"):
+		sm.call("play_music", idx)
+		if sm.has_method("set_music_volume"):
+			sm.call("set_music_volume", _local_music_volume)
+	_refresh_music_ui()
+
+
+func _music_toggle_play() -> void:
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("toggle_music_pause"):
+		if sm.has_method("get_current_track_index") and int(sm.call("get_current_track_index")) < 0 and sm.has_method("play_music"):
+			sm.call("play_music", maxi(0, _local_music_idx))
+			if sm.has_method("set_music_volume"):
+				sm.call("set_music_volume", _local_music_volume)
+		else:
+			sm.call("toggle_music_pause")
+	else:
+		_local_music_playing = not _local_music_playing
+	_refresh_music_ui()
+
+
+func _music_next() -> void:
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("next_music"):
+		sm.call("next_music")
+	else:
+		_local_music_idx = (_local_music_idx + 1) % FALLBACK_MUSIC_TRACKS.size()
+		_local_music_playing = true
+	_refresh_music_ui()
+
+
+func _music_prev() -> void:
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("prev_music"):
+		sm.call("prev_music")
+	else:
+		_local_music_idx = (_local_music_idx - 1 + FALLBACK_MUSIC_TRACKS.size()) % FALLBACK_MUSIC_TRACKS.size()
+		_local_music_playing = true
+	_refresh_music_ui()
+
+
+func _is_music_playing_now() -> bool:
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("is_music_playing"):
+		return bool(sm.call("is_music_playing"))
+	return _local_music_playing
+
+
+func _get_music_track_index_now() -> int:
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("get_current_track_index"):
+		var idx: int = int(sm.call("get_current_track_index"))
+		if idx >= 0:
+			return idx
+	return _local_music_idx
+
+
+func _refresh_music_ui() -> void:
+	var idx: int = _get_music_track_index_now()
+	var playing: bool = _is_music_playing_now()
+	var info: Dictionary = FALLBACK_MUSIC_TRACKS[idx % FALLBACK_MUSIC_TRACKS.size()]
+	var sm: Node = _get_sound_manager()
+	if sm != null and sm.has_method("get_current_track_info"):
+		var raw_info: Variant = sm.call("get_current_track_info")
+		if raw_info is Dictionary and not (raw_info as Dictionary).is_empty():
+			info = raw_info as Dictionary
+
+	if lbl_music_title != null:
+		lbl_music_title.text = str(info.get("title", "Margin Bay Chill"))
+	if lbl_music_artist != null:
+		lbl_music_artist.text = str(info.get("artist", "Lo-Fi Trader"))
+	if lbl_music_state != null:
+		lbl_music_state.text = "● Đang phát nhạc Lo-Fi..." if playing else "⏸ Đang tạm dừng"
+		lbl_music_state.add_theme_color_override("font_color", Color("#86efac") if playing else Color("#94a3b8"))
+	if btn_music_play != null:
+		btn_music_play.text = "⏸ Dừng" if playing else "▶ Phát"
+		_style_button(btn_music_play, true, Color("#a855f7") if playing else Color("#7c3aed"))
+	if sm != null and sm.has_method("get_music_volume") and sld_music_vol != null:
+		var sm_vol: float = clampf(float(sm.call("get_music_volume")), 0.0, 1.0)
+		_local_music_volume = sm_vol
+		sld_music_vol.set_value_no_signal(sm_vol)
+		if lbl_music_vol != null:
+			lbl_music_vol.text = "%d%%" % int(roundf(sm_vol * 100.0))
+	for i: int in range(music_track_buttons.size()):
+		_style_button(music_track_buttons[i], i == idx, Color("#a855f7"))
+	if music_art_ctrl != null:
+		music_art_ctrl.track_idx = idx
+		music_art_ctrl.is_playing = playing
+		music_art_ctrl.queue_redraw()
+
+
+# ------------------------------------------------------------------------------
+# ANDROID APP 3: 🍔 Đặt đồ ăn (GrabBite -> Bưu cục / Khu Nhận Đồ Ship)
+# ------------------------------------------------------------------------------
+func _build_android_app_food() -> Control:
+	var shell: Array = _make_app_shell("🍔 GrabBite · Đặt Đồ Ăn", Color("#f97316"), Color("#2c130a"))
+	var root: Control = shell[0] as Control
+	var body_margin: MarginContainer = shell[2] as MarginContainer
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	body_margin.add_child(vb)
+
+	var banner := PanelContainer.new()
+	banner.add_theme_stylebox_override("panel", _flat_style(Color(0.16, 0.09, 0.05, 0.90), 8, Color("#fb923c"), 1, 9, 6))
+	vb.add_child(banner)
+	var blbl := _make_label("📦 Đơn đồ ăn sẽ giao tới Bưu Cục / Khu Nhận Đồ Ship. Ra nhặt [E] rồi bấm Chuột trái để ăn!", 10, Color("#fed7aa"), font_semibold)
+	blbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	banner.add_child(blbl)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+
+	var list_vb := VBoxContainer.new()
+	list_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_vb.add_theme_constant_override("separation", 7)
+	scroll.add_child(list_vb)
+
+	var menu_items: Array[Dictionary] = [
+		{"id": "pho_bo", "name": "Phở Bò Đặc Biệt", "price": 9, "desc": "Nước dùng thơm ngon · +55 Đói, +15 Khát, +14 Vui"},
+		{"id": "banh_mi", "name": "Bánh Mì Trứng", "price": 4, "desc": "Giòn rụm nóng hổi · +32 Đói, +6 Vui"},
+		{"id": "tra_sua", "name": "Trà Sữa Trân Châu", "price": 5, "desc": "Full topping mát lạnh · +42 Khát, +12 Vui"},
+		{"id": "ga_ran", "name": "Combo Gà Rán", "price": 12, "desc": "Gà giòn + nước ngọt · +65 Đói, +15 Khát, +18 Vui"},
+	]
+	for item: Dictionary in menu_items:
+		var iid: String = str(item["id"])
+		var iname: String = str(item["name"])
+		var iprice: int = int(item["price"])
+		var idesc: String = str(item["desc"])
+
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color(0.08, 0.105, 0.15, 0.94), 9, Color(0.36, 0.25, 0.20, 0.65), 1, 9, 8))
+		list_vb.add_child(card)
+
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		card.add_child(hb)
+
+		var ivb := VBoxContainer.new()
+		ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ivb.add_theme_constant_override("separation", 2)
+		hb.add_child(ivb)
+
+		ivb.add_child(_make_label(iname, 12, Color("#ffffff"), font_bold))
+		var dl := _make_label(idesc, 10, Color("#cbd5e1"), font_regular)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		ivb.add_child(dl)
+
+		var obtn := _make_button("Đặt $%d" % iprice, 11, 32)
+		obtn.custom_minimum_size = Vector2(74, 32)
+		_style_button(obtn, true, Color("#f97316"))
+		obtn.pressed.connect(func() -> void:
+			_order_online("food", iid, iprice, iname)
+		)
+		hb.add_child(obtn)
+
+	var btn_pin_post := _make_button("📍 Dẫn GPS tới Bưu Cục Nhận Đồ", 11, 32)
+	_style_button(btn_pin_post, false, Color("#38bdf8"))
+	btn_pin_post.pressed.connect(func() -> void:
+		_play_ui_sfx("ui_click")
+		_set_waypoint_safe(Vector3(-7.8, 0.14, -8.8), "Bưu Cục / Nhận Ship")
+	)
+	vb.add_child(btn_pin_post)
+
+	return root
+
+
+# ------------------------------------------------------------------------------
+# ANDROID APP 4: 🛒 Mua đồ (ShopZone — Nội thất Bưu cục + Đổi màu Tường & Sàn)
+# ------------------------------------------------------------------------------
+func _build_android_app_shop() -> Control:
+	var shell: Array = _make_app_shell("🛒 ShopZone · Nội Thất & Trọ", Color("#0ea5e9"), Color("#0a2033"))
+	var root: Control = shell[0] as Control
+	var body_margin: MarginContainer = shell[2] as MarginContainer
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_margin.add_child(scroll)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 8)
+	scroll.add_child(vb)
+
+	# --- Section A: Nội thất Trọ 101 (Giao tại Bưu cục) ---
+	vb.add_child(_make_label("📦 NỘI THẤT TRỌ 101 (GIAO TẠI BƯU CỤC)", 11, Color("#7dd3fc"), font_black))
+	var sub_a := _make_label("Mua xong ra Bưu cục nhặt thùng hàng [E], mang về ném [G] vào Phòng 101 để tự bung đồ!", 10, Color("#94a3b8"), font_regular)
+	sub_a.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(sub_a)
+
+	var furn_items: Array[Dictionary] = [
+		{"id": "FurnSofa", "name": "Ghế Sofa", "price": 45, "desc": "Ngồi thư giãn [E] hồi Cảm xúc"},
+		{"id": "FurnTVStand", "name": "TV & Kệ", "price": 65, "desc": "Màn hình phẳng + kệ gỗ hiện đại"},
+		{"id": "FurnBookshelf", "name": "Kệ sách", "price": 35, "desc": "Sách trading & decor gọn gàng"},
+		{"id": "FurnPlantPot", "name": "Cây cảnh", "price": 20, "desc": "Làm xanh mát không gian trọ"},
+		{"id": "FurnRug", "name": "Thảm lót sàn", "price": 18, "desc": "Thảm dệt mềm mại trải sàn"},
+		{"id": "FurnBed", "name": "Giường mới", "price": 80, "desc": "Ngủ nghỉ [E] tăng +25 Cảm xúc"},
+		{"id": "FurnDeskPC", "name": "Bàn Trading Pro", "price": 120, "desc": "Ngồi trade lệnh [E] 2 màn hình"},
+		{"id": "FurnFridge", "name": "Tủ lạnh mini", "price": 55, "desc": "Lấy mì & nước mát [E] tại phòng"},
+	]
+	for fi: Dictionary in furn_items:
+		var fid: String = str(fi["id"])
+		var fname: String = str(fi["name"])
+		var fprice: int = int(fi["price"])
+		var fdesc: String = str(fi["desc"])
+
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.105, 0.155, 0.94), 8, Color(0.20, 0.34, 0.48, 0.58), 1, 8, 6))
+		vb.add_child(card)
+
+		var chb := HBoxContainer.new()
+		chb.add_theme_constant_override("separation", 6)
+		card.add_child(chb)
+
+		var ivb := VBoxContainer.new()
+		ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ivb.add_theme_constant_override("separation", 1)
+		chb.add_child(ivb)
+
+		ivb.add_child(_make_label(fname, 11, Color("#f8fafc"), font_bold))
+		ivb.add_child(_make_label(fdesc, 9, Color("#94a3b8"), font_regular))
+
+		var bbtn := _make_button("Mua $%d" % fprice, 10, 28)
+		bbtn.custom_minimum_size = Vector2(74, 28)
+		_style_button(bbtn, true, Color("#0ea5e9"))
+		bbtn.pressed.connect(func() -> void:
+			_order_online("furniture", fid, fprice, fname)
+		)
+		chb.add_child(bbtn)
+
+	vb.add_child(HSeparator.new())
+
+	# --- Section B: Tuỳ biến Phòng Trọ (Đổi màu Tường & Sàn ngay lập tức!) ---
+	vb.add_child(_make_label("🎨 TUỲ BIẾN PHÒNG TRỌ 101 (ĐỔI NGAY!)", 11, Color("#fde68a"), font_black))
+
+	vb.add_child(_make_label("Màu Sơn Tường:", 10, Color("#cbd5e1"), font_bold))
+	var wall_grid := GridContainer.new()
+	wall_grid.columns = 2
+	wall_grid.add_theme_constant_override("h_separation", 6)
+	wall_grid.add_theme_constant_override("v_separation", 6)
+	vb.add_child(wall_grid)
+
+	wall_theme_buttons.clear()
+	var wall_defs: Array[Dictionary] = [
+		{"key": "cream", "label": "Kem ấm", "col": Color("#ede3d0")},
+		{"key": "mint", "label": "Xanh Mint", "col": Color("#9fe2cf")},
+		{"key": "slate", "label": "Xám Hiện đại", "col": Color("#94a3b8")},
+		{"key": "warm_gold", "label": "Vàng Nắng", "col": Color("#f6d57a")},
+	]
+	for wd: Dictionary in wall_defs:
+		var wk: String = str(wd["key"])
+		var wl: String = str(wd["label"])
+		var wc: Color = wd["col"] as Color
+		var wb := _make_button("■ " + wl, 10, 30)
+		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wb.pressed.connect(func() -> void:
+			_apply_room101_theme(wk, _selected_floor_key)
+		)
+		wall_grid.add_child(wb)
+		wall_theme_buttons[wk] = {"btn": wb, "col": wc}
+
+	vb.add_child(_make_label("Chất Liệu Sàn Nhà:", 10, Color("#cbd5e1"), font_bold))
+	var floor_vb := VBoxContainer.new()
+	floor_vb.add_theme_constant_override("separation", 5)
+	vb.add_child(floor_vb)
+
+	floor_theme_buttons.clear()
+	var floor_defs: Array[Dictionary] = [
+		{"key": "wood_warm", "label": "Sàn gỗ nâu", "col": Color("#b47b4e")},
+		{"key": "tile_white", "label": "Gạch trắng sáng", "col": Color("#e2e8f0")},
+		{"key": "wood_dark", "label": "Gỗ tối sang", "col": Color("#6d4c3d")},
+	]
+	for fd: Dictionary in floor_defs:
+		var fk: String = str(fd["key"])
+		var fl: String = str(fd["label"])
+		var fc: Color = fd["col"] as Color
+		var fb := _make_button("■ " + fl, 10, 30)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		fb.pressed.connect(func() -> void:
+			_apply_room101_theme(_selected_wall_key, fk)
+		)
+		floor_vb.add_child(fb)
+		floor_theme_buttons[fk] = {"btn": fb, "col": fc}
+
+	_refresh_room_theme_buttons()
+	return root
+
+
+func _order_online(category: String, item_id: String, price: int, item_name: String) -> void:
+	var cash_val: int = _p_int("cash", 420)
+	if cash_val < price:
+		_show_toast("Không đủ tiền đặt %s (cần $%d)!" % [item_name, price], Color("#f87171"))
+		return
+	if world != null and world.has_method("order_online_item"):
+		world.call("order_online_item", category, item_id, price, item_name)
+	else:
+		_play_ui_sfx("cash_register")
+		_apply_cash_and_mood(-price, 3.0, "📦 Đã đặt '%s' (-$%d)! Ra Bưu cục nhận hàng!" % [item_name, price], Color("#38bdf8"))
+		push_phone_sms("Bưu Cục Khu A", "Đơn '%s' đã sẵn sàng tại Bưu Cục / Khu Nhận Đồ Ship! Ra nhặt [E] mang về nhé." % item_name)
+		_set_waypoint_safe(Vector3(-7.8, 0.14, -8.8), "Bưu Cục / Nhận Ship")
+	_refresh_phone_ui()
+
+
+func _apply_room101_theme(wall_key: String, floor_key: String) -> void:
+	_selected_wall_key = wall_key
+	_selected_floor_key = floor_key
+	_play_ui_sfx("ui_click")
+	if world != null and world.has_method("set_room101_theme"):
+		world.call("set_room101_theme", wall_key, floor_key)
+	_refresh_room_theme_buttons()
+	_show_toast("🎨 Đã đổi phong cách Tường & Sàn Phòng 101!", Color("#fde68a"))
+
+
+func _refresh_room_theme_buttons() -> void:
+	for k: Variant in wall_theme_buttons.keys():
+		var wk: String = str(k)
+		var entry: Dictionary = wall_theme_buttons[k] as Dictionary
+		_style_button(entry["btn"] as Button, wk == _selected_wall_key, entry["col"] as Color)
+	for k: Variant in floor_theme_buttons.keys():
+		var fk: String = str(k)
+		var entry: Dictionary = floor_theme_buttons[k] as Dictionary
+		_style_button(entry["btn"] as Button, fk == _selected_floor_key, entry["col"] as Color)
+
+
+# ------------------------------------------------------------------------------
+# ANDROID APP 5: 💬 Nhắn tin (Messages — Live SMS Inbox)
+# ------------------------------------------------------------------------------
+func _init_default_sms() -> void:
+	_sms_messages = [
+		{
+			"sender": "Chủ trọ Mr. Ledger",
+			"time": "16:20",
+			"body": "Nhớ giữ Phòng 101 gọn gàng nhé Ian! Đồ đặt trên ShopZone ra Bưu cục lấy rồi đem về ném [G] vào phòng là tự mở kiện.",
+			"unread": true,
+		},
+		{
+			"sender": "Mina Mart",
+			"time": "16:12",
+			"body": "Chào Ian! Tiệm Mina vừa mở cửa vào bên trong rồi đó, ghé bấm [E] cửa trước để mua mì & nước mát nha!",
+			"unread": true,
+		},
+		{
+			"sender": "HypeKid",
+			"time": "15:55",
+			"body": "Bro ơi BTC-M hôm nay chạy đẹp lắm, mở app Đầu tư (TradeX) chốt lời kiếm tiền mua Sofa đi!",
+			"unread": false,
+		},
+	]
+	_unread_sms_count = 2
+
+
+func _build_android_app_chat() -> Control:
+	var shell: Array = _make_app_shell("💬 Nhắn tin · Tin Nhắn", Color("#22c55e"), Color("#0a2717"))
+	var root: Control = shell[0] as Control
+	var hdr_hb: HBoxContainer = shell[1] as HBoxContainer
+	var body_margin: MarginContainer = shell[2] as MarginContainer
+
+	lbl_sms_header_count = _make_label("3 tin", 10, Color("#86efac"), font_bold)
+	hdr_hb.add_child(lbl_sms_header_count)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_margin.add_child(scroll)
+
+	sms_list_box = VBoxContainer.new()
+	sms_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sms_list_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(sms_list_box)
+
+	return root
+
+
+func _refresh_sms_list_ui() -> void:
+	if sms_list_box == null:
+		return
+	for c: Node in sms_list_box.get_children():
+		c.queue_free()
+	if lbl_sms_header_count != null:
+		lbl_sms_header_count.text = "%d tin" % _sms_messages.size()
+
+	for msg: Dictionary in _sms_messages:
+		var sender: String = str(msg.get("sender", "Hệ thống"))
+		var time_s: String = str(msg.get("time", "16:30"))
+		var body: String = str(msg.get("body", ""))
+		var unread: bool = bool(msg.get("unread", false))
+
+		var accent: Color = Color("#22c55e")
+		if sender.contains("Bưu Cục") or sender.contains("Grab"):
+			accent = Color("#38bdf8")
+		elif sender.contains("Ledger"):
+			accent = Color("#f59e0b")
+		elif sender.contains("Hype"):
+			accent = Color("#a855f7")
+
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color(0.08, 0.115, 0.16, 0.95), 10, accent if unread else Color(0.20, 0.30, 0.42, 0.55), 1, 10, 8))
+		sms_list_box.add_child(card)
+
+		var cvb := VBoxContainer.new()
+		cvb.add_theme_constant_override("separation", 4)
+		card.add_child(cvb)
+
+		var top_hb := HBoxContainer.new()
+		top_hb.add_theme_constant_override("separation", 6)
+		cvb.add_child(top_hb)
+
+		var dot := ColorRect.new()
+		dot.color = accent
+		dot.custom_minimum_size = Vector2(7, 7)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_hb.add_child(dot)
+
+		var lbl_s := _make_label(sender, 11, accent.lightened(0.22), font_bold)
+		lbl_s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_hb.add_child(lbl_s)
+
+		if unread:
+			top_hb.add_child(_make_label("MỚI", 9, Color("#4ade80"), font_black))
+		top_hb.add_child(_make_label(time_s, 9, Color("#94a3b8"), font_semibold))
+
+		var lbl_b := _make_label(body, 10, Color("#e2e8f0"), font_regular)
+		lbl_b.autowrap_mode = TextServer.AUTOWRAP_WORD
+		cvb.add_child(lbl_b)
+
+
+func _update_sms_badge() -> void:
+	if phone_sms_badge == null or lbl_phone_sms_badge == null:
+		return
+	phone_sms_badge.visible = (_unread_sms_count > 0)
+	lbl_phone_sms_badge.text = str(mini(_unread_sms_count, 99))
+
+
+# ------------------------------------------------------------------------------
+# ANDROID APP 6: 📰 Đọc báo (MarginNews — Funny News + Weather & Time Pills)
+# ------------------------------------------------------------------------------
+func _build_android_app_news() -> Control:
+	var shell: Array = _make_app_shell("📰 MarginNews · Báo Khu A", Color("#818cf8"), Color("#161336"))
+	var root: Control = shell[0] as Control
+	var body_margin: MarginContainer = shell[2] as MarginContainer
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_margin.add_child(scroll)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 8)
+	scroll.add_child(vb)
+
+	# District A Weather Forecast Card + Quick Weather/Time Test Pills
+	var w_card := PanelContainer.new()
+	w_card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.105, 0.175, 0.95), 10, Color("#6366f1"), 1, 10, 8))
+	vb.add_child(w_card)
+
+	var wvb := VBoxContainer.new()
+	wvb.add_theme_constant_override("separation", 6)
+	w_card.add_child(wvb)
+
+	wvb.add_child(_make_label("DỰ BÁO THỜI TIẾT KHU VỰC A", 10, Color("#a5b4fc"), font_black))
+	lbl_phone_weather_status = _make_label("☀️ Nắng đẹp · 16:30", 13, Color("#fde68a"), font_bold)
+	wvb.add_child(lbl_phone_weather_status)
+
+	var pill_grid := GridContainer.new()
+	pill_grid.columns = 2
+	pill_grid.add_theme_constant_override("h_separation", 5)
+	pill_grid.add_theme_constant_override("v_separation", 5)
+	wvb.add_child(pill_grid)
+
+	var pills: Array[Dictionary] = [
+		{"label": "☀️ Sáng", "w": "clear", "t": "morning", "col": Color("#fbbf24")},
+		{"label": "🌇 Hoàng hôn", "w": "clear", "t": "sunset", "col": Color("#f97316")},
+		{"label": "🌙 Đêm", "w": "clear", "t": "night", "col": Color("#6366f1")},
+		{"label": "🌧️ Mưa", "w": "rain", "t": "", "col": Color("#38bdf8")},
+	]
+	for p: Dictionary in pills:
+		var pb := _make_button(str(p["label"]), 10, 27)
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var wm: String = str(p["w"])
+		var tp: String = str(p["t"])
+		_style_button(pb, false, p["col"] as Color)
+		pb.pressed.connect(func() -> void:
+			_play_ui_sfx("ui_click")
+			_apply_weather_preset(wm, tp)
+		)
+		pill_grid.add_child(pb)
+
+	# Daily Funny Broke Trader News Cards
+	vb.add_child(_make_label("TIN NÓNG HÔM NAY", 10, Color("#fde68a"), font_black))
+	var articles: Array[Dictionary] = [
+		{
+			"tag": "TÀI CHÍNH",
+			"col": Color("#10b981"),
+			"title": "Trader Khu A đu đỉnh BTC-M phải cầm chổi quét phố trả tiền phòng",
+			"body": "Chuyên gia khuyên nên mua thấp bán cao trên TradeX và giữ tinh thần vui vẻ trước khi tất tay.",
+		},
+		{
+			"tag": "MỞ CỬA MỚI",
+			"col": Color("#f97316"),
+			"title": "4 cửa hàng Khu A chính thức mở không gian nội thất đi vào bên trong!",
+			"body": "Mina Mart, Margin Brew Café, Quán Phở và Tech 24/7 đã đón khách vào ngồi ăn uống, trò chuyện cực chill.",
+		},
+		{
+			"tag": "BƯU CỤC",
+			"col": Color("#38bdf8"),
+			"title": "Dịch vụ giao hàng hỏa tốc: Đặt trên điện thoại — nhận ngay tại Bưu cục",
+			"body": "Cư dân chỉ cần mang kiện nội thất về Phòng 101 và bấm [G] ném xuống sàn để mở hộp tự động.",
+		},
+		{
+			"tag": "GIAO THÔNG",
+			"col": Color("#2dd4bf"),
+			"title": "Xe cộ đại lộ Margin Bay lưu thông nhộn nhịp — thuê xe máy chỉ $1/18m",
+			"body": "Lái xe máy quanh khu cực êm mượt, nhớ chú ý đèn đường và xe ô tô khi băng qua ngã tư nhé!",
+		},
+	]
+	for art: Dictionary in articles:
+		var acol: Color = art["col"] as Color
+		var acard := PanelContainer.new()
+		acard.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.10, 0.15, 0.94), 9, acol.darkened(0.30), 1, 9, 8))
+		vb.add_child(acard)
+
+		var avb := VBoxContainer.new()
+		avb.add_theme_constant_override("separation", 3)
+		acard.add_child(avb)
+
+		avb.add_child(_make_label("● " + str(art["tag"]), 9, acol.lightened(0.20), font_black))
+		var hl := _make_label(str(art["title"]), 11, Color("#ffffff"), font_bold)
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		avb.add_child(hl)
+		var bd := _make_label(str(art["body"]), 10, Color("#cbd5e1"), font_regular)
+		bd.autowrap_mode = TextServer.AUTOWRAP_WORD
+		avb.add_child(bd)
+
+	return root
+
+
+func _open_phone_screen(screen_id: String) -> void:
+	if not phone_screens.has(screen_id):
+		screen_id = "home"
+	_active_phone_screen = screen_id
+	for k: Variant in phone_screens.keys():
+		var ks: String = str(k)
+		(phone_screens[k] as Control).visible = (ks == screen_id)
+
+	if screen_id == "chat":
+		_unread_sms_count = 0
+		for msg: Dictionary in _sms_messages:
+			msg["unread"] = false
+		_update_sms_badge()
+		_refresh_sms_list_ui()
+	elif screen_id == "invest":
+		_refresh_tradex_ui()
+	elif screen_id == "music":
+		_refresh_music_ui()
+	elif screen_id == "shop":
+		_refresh_room_theme_buttons()
+	_refresh_phone_ui()
+
+
+func _refresh_phone_ui() -> void:
+	if phone_panel == null or not phone_panel.visible:
+		return
+	var cash_val: int = _p_int("cash", 420)
+	var day_num: int = _p_int("day_number", 1)
+	var clock_s: String = _get_formatted_clock()
+	var winfo: Dictionary = _get_weather_info()
+	if lbl_phone_clock != null:
+		lbl_phone_clock.text = clock_s
+	if lbl_phone_cash != null:
+		lbl_phone_cash.text = "$%d" % cash_val
+	if lbl_phone_hero_clock != null:
+		lbl_phone_hero_clock.text = clock_s
+	if lbl_phone_hero_weather != null:
+		lbl_phone_hero_weather.text = "%s %s · Khu vực A" % [str(winfo["icon"]), str(winfo["name"])]
+	if lbl_phone_hero_sub != null:
+		lbl_phone_hero_sub.text = "Ngày %d · Margin Bay · Ví $%d" % [day_num, cash_val]
+	if lbl_phone_weather_status != null:
+		lbl_phone_weather_status.text = "%s %s · %s" % [str(winfo["icon"]), str(winfo["name"]), clock_s]
+
+
+# ------------------------------------------------------------------------------
+# 7. FULL INTERACTIVE MAP & PAUSE MENU ([M] / [ESC])
+# ------------------------------------------------------------------------------
+func _build_district_pause_map_menu() -> void:
+	menu_overlay = ColorRect.new()
+	menu_overlay.name = "DistrictPauseMenuOverlay"
+	menu_overlay.color = Color(0.024, 0.036, 0.056, 0.90)
+	menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_overlay.visible = false
+	menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud_root.add_child(menu_overlay)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 32)
+	margin.add_theme_constant_override("margin_right", 32)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 22)
+	menu_overlay.add_child(margin)
+
+	var master_vb := VBoxContainer.new()
+	master_vb.add_theme_constant_override("separation", 12)
+	margin.add_child(master_vb)
+
+	# --- Top Navigation Header ---
+	var header_panel := PanelContainer.new()
+	header_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.055, 0.078, 0.115, 0.96), 10, Color(0.25, 0.38, 0.52, 0.65), 1, 16, 10))
+	master_vb.add_child(header_panel)
+
+	var header_hb := HBoxContainer.new()
+	header_hb.add_theme_constant_override("separation", 16)
+	header_panel.add_child(header_hb)
+
+	var brand_vb := VBoxContainer.new()
+	brand_vb.add_theme_constant_override("separation", 1)
+	header_hb.add_child(brand_vb)
+
+	brand_vb.add_child(_make_label("BROKE TRADER · KHU A", 20, Color("#ffffff"), font_black, true))
+	lbl_menu_clock_cash = _make_label("KHU VỰC A · MARGIN BAY   |   NGÀY 1 · 16:30   |   $420", 11, Color("#7dd3fc"), font_semibold)
+	brand_vb.add_child(lbl_menu_clock_cash)
+
+	var tab_hb := HBoxContainer.new()
+	tab_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	tab_hb.add_theme_constant_override("separation", 8)
+	header_hb.add_child(tab_hb)
+
+	var tab_titles: Array[String] = [
+		"BẢN ĐỒ KHU VỰC",
+		"SINH TỒN & THỜI TIẾT",
+		"CÀI ĐẶT & ĐIỀU KHIỂN",
+	]
+	for i: int in range(tab_titles.size()):
+		var t_vb := VBoxContainer.new()
+		t_vb.add_theme_constant_override("separation", 3)
+		tab_hb.add_child(t_vb)
+
+		var tb := _make_button(tab_titles[i], 12, 34)
+		tb.custom_minimum_size = Vector2(186, 34)
+		var idx: int = i
+		tb.pressed.connect(func() -> void: _select_menu_tab(idx))
+		t_vb.add_child(tb)
+		menu_tab_buttons.append(tb)
+
+		var ul := ColorRect.new()
+		ul.custom_minimum_size = Vector2(0, 3)
+		ul.color = Color("#38bdf8")
+		ul.visible = (i == 0)
+		ul.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_vb.add_child(ul)
+		menu_tab_underlines.append(ul)
+
+	var btn_resume_top := _make_button("TIẾP TỤC [ESC]", 12, 36)
+	btn_resume_top.custom_minimum_size = Vector2(146, 36)
+	_style_button(btn_resume_top, true, Color("#22c55e"))
+	btn_resume_top.pressed.connect(func() -> void: _set_menu_open_safe(false))
+	header_hb.add_child(btn_resume_top)
+
+	var body_host := Control.new()
+	body_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	master_vb.add_child(body_host)
+
+	var pages: Array[Control] = [_build_menu_tab_map(), _build_menu_tab_needs(), _build_menu_tab_settings()]
+	for pg: Control in pages:
+		pg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		body_host.add_child(pg)
+		menu_tab_pages.append(pg)
+
+
+func _build_menu_tab_map() -> Control:
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 14)
+
+	var map_card := PanelContainer.new()
+	map_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_card.size_flags_stretch_ratio = 2.15
+	map_card.add_theme_stylebox_override("panel", _glass_style(Color(0.042, 0.06, 0.09, 0.96), 10, Color(0.26, 0.39, 0.54, 0.72), 1, 10, 10))
+	split.add_child(map_card)
+
+	var map_vb := VBoxContainer.new()
+	map_vb.add_theme_constant_override("separation", 8)
+	map_card.add_child(map_vb)
+
+	var map_hdr := HBoxContainer.new()
+	map_vb.add_child(map_hdr)
+	var lbl_mtitle := _make_label("BẢN ĐỒ CHI TIẾT — KHU VỰC A (MARGIN BAY)", 13, Color("#7dd3fc"), font_bold)
+	lbl_mtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_hdr.add_child(lbl_mtitle)
+	lbl_map_hover_info = _make_label("Click vào địa điểm hoặc mặt đường để đặt GPS", 11, Color("#fde68a"), font_semibold)
+	map_hdr.add_child(lbl_map_hover_info)
+
+	var canvas_frame := PanelContainer.new()
+	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_frame.add_theme_stylebox_override("panel", _flat_style(Color("#090e15"), 6, Color(0.24, 0.36, 0.50, 0.85), 2, 0, 0))
+	map_vb.add_child(canvas_frame)
+
+	full_map_ctrl = FullMapCanvas.new()
+	full_map_ctrl.name = "InteractiveDistrictAMap"
+	full_map_ctrl.hud = self
+	full_map_ctrl.clip_contents = true
+	full_map_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	full_map_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	full_map_ctrl.mouse_filter = Control.MOUSE_FILTER_STOP
+	canvas_frame.add_child(full_map_ctrl)
+
+	var legend_hb := HBoxContainer.new()
+	legend_hb.add_theme_constant_override("separation", 16)
+	map_vb.add_child(legend_hb)
+	legend_hb.add_child(_make_label("● Bạn (Ian)", 11, Color("#ffffff"), font_semibold))
+	legend_hb.add_child(_make_label("● Trọ Khu A (Phòng 101)", 11, Color("#fbbf24"), font_semibold))
+	legend_hb.add_child(_make_label("● NPC sống quanh khu", 11, Color("#6ee7b7"), font_semibold))
+	legend_hb.add_child(_make_label("┅ Tuyến GPS đang dẫn đường", 11, Color("#38bdf8"), font_semibold))
+
+	var side_card := PanelContainer.new()
+	side_card.custom_minimum_size = Vector2(340, 0)
+	side_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_card.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.072, 0.106, 0.96), 10, Color(0.24, 0.36, 0.50, 0.65), 1, 12, 12))
+	split.add_child(side_card)
+
+	var side_scroll := ScrollContainer.new()
+	side_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_card.add_child(side_scroll)
+
+	var side_vb := VBoxContainer.new()
+	side_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_vb.add_theme_constant_override("separation", 10)
+	side_scroll.add_child(side_vb)
+
+	side_vb.add_child(_make_label("CHỌN KHU VỰC (MARGIN BAY)", 11, Color("#7dd3fc"), font_bold))
+
+	var district_defs: Array[Dictionary] = [
+		{"id": "A", "label": "Khu A — Đang mở (Margin Bay)", "open": true},
+		{"id": "B", "label": "Khu B — Quận Thương Mại (Sắp mở)", "open": false},
+		{"id": "C", "label": "Khu C — Khu Công Nghiệp (Sắp mở)", "open": false},
+		{"id": "D", "label": "Khu D — Phố Tài Chính (Sắp mở)", "open": false},
+	]
+	for dd: Dictionary in district_defs:
+		var did: String = str(dd["id"])
+		var dlabel: String = str(dd["label"])
+		var is_open: bool = bool(dd["open"])
+		var db := _make_button(("● " if is_open else "🔒 ") + dlabel, 11, 32)
+		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if is_open:
+			_style_button(db, true, Color("#38bdf8"))
+		else:
+			db.add_theme_color_override("font_color", Color("#7e90a6"))
+			db.add_theme_stylebox_override("normal", _flat_style(Color(0.07, 0.095, 0.135, 0.78), 6, Color(0.18, 0.24, 0.33, 0.45), 1, 10, 6))
+			db.add_theme_stylebox_override("hover", _flat_style(Color(0.10, 0.13, 0.18, 0.86), 6, Color(0.28, 0.36, 0.48, 0.65), 1, 10, 6))
+		db.pressed.connect(func() -> void:
+			if is_open:
+				_show_toast("Bạn đang ở Khu vực A — Margin Bay!", Color("#38bdf8"))
+			else:
+				_show_toast("%s — Sẽ mở khóa ở bản cập nhật tiếp theo!" % dlabel, Color("#f59e0b"))
+		)
+		side_vb.add_child(db)
+		district_buttons[did] = db
+
+	side_vb.add_child(HSeparator.new())
+	side_vb.add_child(_make_label("GHIM NHANH GPS — ĐỊA ĐIỂM KHU A", 11, Color("#fde68a"), font_bold))
+
+	fast_pin_box = VBoxContainer.new()
+	fast_pin_box.add_theme_constant_override("separation", 6)
+	fast_pin_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_vb.add_child(fast_pin_box)
+
+	return split
+
+
+func _build_menu_tab_needs() -> Control:
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 16)
+
+	var left_card := PanelContainer.new()
+	left_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_card.size_flags_stretch_ratio = 1.15
+	left_card.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.072, 0.106, 0.96), 10, Color(0.24, 0.36, 0.50, 0.65), 1, 18, 16))
+	split.add_child(left_card)
+
+	var lvb := VBoxContainer.new()
+	lvb.add_theme_constant_override("separation", 14)
+	left_card.add_child(lvb)
+
+	lvb.add_child(_make_label("CHỈ SỐ SINH TỒN & ĐỜI SỐNG CỦA IAN", 13, Color("#7dd3fc"), font_bold))
+
+	var d_h: Dictionary = _build_detail_stat_block("ĐÓI BỤNG (HUNGER)", Color("#f59e0b"))
+	lvb.add_child(d_h["root"] as Control)
+	detail_hunger_bar = d_h["bar"] as ProgressBar
+	detail_hunger_val = d_h["val"] as Label
+	detail_hunger_desc = d_h["desc"] as Label
+
+	var d_t: Dictionary = _build_detail_stat_block("KHÁT NƯỚC (THIRST)", Color("#38bdf8"))
+	lvb.add_child(d_t["root"] as Control)
+	detail_thirst_bar = d_t["bar"] as ProgressBar
+	detail_thirst_val = d_t["val"] as Label
+	detail_thirst_desc = d_t["desc"] as Label
+
+	var d_b: Dictionary = _build_detail_stat_block("BUỒN ỈA / VỆ SINH (BLADDER)", Color("#eab308"))
+	lvb.add_child(d_b["root"] as Control)
+	detail_bladder_bar = d_b["bar"] as ProgressBar
+	detail_bladder_val = d_b["val"] as Label
+	detail_bladder_desc = d_b["desc"] as Label
+	detail_bladder_fill = d_b["fill"] as StyleBoxFlat
+
+	var d_m: Dictionary = _build_detail_stat_block("CẢM XÚC & TINH THẦN (MOOD)", Color("#22c55e"))
+	lvb.add_child(d_m["root"] as Control)
+	detail_mood_bar = d_m["bar"] as ProgressBar
+	detail_mood_val = d_m["val"] as Label
+	detail_mood_desc = d_m["desc"] as Label
+	detail_mood_fill = d_m["fill"] as StyleBoxFlat
+
+	lvb.add_child(HSeparator.new())
+
+	var fin_grid := GridContainer.new()
+	fin_grid.columns = 2
+	fin_grid.add_theme_constant_override("h_separation", 12)
+	fin_grid.add_theme_constant_override("v_separation", 8)
+	lvb.add_child(fin_grid)
+
+	lbl_detail_cash = _make_label("Tiền mặt: $420", 16, Color("#4ade80"), font_black, true)
+	fin_grid.add_child(lbl_detail_cash)
+	lbl_detail_day = _make_label("Thời gian: Ngày 1 · 16:30", 13, Color("#f8fafc"), font_bold)
+	fin_grid.add_child(lbl_detail_day)
+	lbl_detail_district = _make_label("Khu vực: KHU VỰC A — MARGIN BAY", 12, Color("#93c5fd"), font_semibold)
+	fin_grid.add_child(lbl_detail_district)
+	lbl_detail_waypoint = _make_label("GPS: Trọ Khu A (Phòng 101)", 12, Color("#fde68a"), font_semibold)
+	fin_grid.add_child(lbl_detail_waypoint)
+	lbl_detail_weather = _make_label("Thời tiết: ☀️ Nắng đẹp", 12, Color("#bae6fd"), font_semibold)
+	fin_grid.add_child(lbl_detail_weather)
+
+	var right_card := PanelContainer.new()
+	right_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_card.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.072, 0.106, 0.96), 10, Color(0.24, 0.36, 0.50, 0.65), 1, 18, 16))
+	split.add_child(right_card)
+
+	var rscroll := ScrollContainer.new()
+	rscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_card.add_child(rscroll)
+
+	var rvb := VBoxContainer.new()
+	rvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rvb.add_theme_constant_override("separation", 10)
+	rscroll.add_child(rvb)
+
+	rvb.add_child(_make_label("THỜI TIẾT & CHU KỲ NGÀY/ĐÊM KHU A", 13, Color("#7dd3fc"), font_bold))
+
+	var weather_grid := GridContainer.new()
+	weather_grid.columns = 2
+	weather_grid.add_theme_constant_override("h_separation", 8)
+	weather_grid.add_theme_constant_override("v_separation", 8)
+	rvb.add_child(weather_grid)
+
+	var w_presets: Array[Dictionary] = [
+		{"label": "☀️ Nắng sáng (08:00)", "w": "clear", "t": "morning", "col": Color("#fbbf24")},
+		{"label": "🌇 Hoàng hôn (18:15)", "w": "clear", "t": "sunset", "col": Color("#f97316")},
+		{"label": "🌙 Ban đêm (21:30)", "w": "clear", "t": "night", "col": Color("#6366f1")},
+		{"label": "🌧️ Mưa rào đô thị", "w": "rain", "t": "", "col": Color("#38bdf8")},
+		{"label": "⛅ Nhiều mây", "w": "cloudy", "t": "", "col": Color("#94a3b8")},
+		{"label": "☀️ Nắng chiều (16:30)", "w": "clear", "t": "afternoon", "col": Color("#22c55e")},
+	]
+	for wp: Dictionary in w_presets:
+		var wb := _make_button(str(wp["label"]), 11, 32)
+		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var w_mode: String = str(wp["w"])
+		var t_preset: String = str(wp["t"])
+		_style_button(wb, false, wp["col"] as Color)
+		wb.pressed.connect(func() -> void:
+			_apply_weather_preset(w_mode, t_preset)
+		)
+		weather_grid.add_child(wb)
+
+	rvb.add_child(HSeparator.new())
+	rvb.add_child(_make_label("MẸO SINH TỒN & ĐỊA ĐIỂM TẠI KHU A", 13, Color("#fde68a"), font_bold))
+
+	rvb.add_child(_build_tip_card(
+		"Giải quyết WC & Trang trí Phòng 101",
+		"Vào Phòng 101 (Trọ Khu A), lại gần WC bấm [E] để xả sạch Buồn ỉa! Đặt đồ trên ShopZone -> ra Bưu cục lấy -> ném [G] vào phòng để tự mở kiện!",
+		Color("#eab308"),
+		"Ghim GPS: Trọ Khu A",
+		Vector3(-14.0, 0.14, -9.4),
+		"Trọ Khu A (Phòng 101)"
+	))
+	rvb.add_child(_build_tip_card(
+		"Vào bên trong 4 Cửa Hàng Khu A",
+		"Bấm [E] ngay cửa trước Mina Mart, Margin Brew Café, Quán Phở hoặc Tech 24/7 để bước vào không gian mua sắm & trò chuyện trực tiếp!",
+		Color("#f59e0b"),
+		"Ghim GPS: Quán Phở",
+		Vector3(-13.5, 0.14, 9.4),
+		"Quán Phở Bình Dân"
+	))
+	rvb.add_child(_build_tip_card(
+		"Kiếm tiền & Nhận Hàng Bưu Cục",
+		"Nhặt chổi / xô nước / kiện hàng ngoài phố bằng [E], dùng Chuột trái để làm việc hoặc bấm [G] ném vật phẩm!",
+		Color("#22c55e"),
+		"Ghim GPS: Bưu Cục",
+		Vector3(-7.8, 0.14, -8.8),
+		"Bưu Cục / Nhận Ship"
+	))
+
+	return split
+
+
+func _build_detail_stat_block(title: String, accent: Color) -> Dictionary:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _flat_style(Color(0.07, 0.10, 0.145, 0.92), 8, Color(0.20, 0.29, 0.40, 0.55), 1, 12, 9))
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var lbl_t := _make_label(title, 12, accent, font_bold)
+	lbl_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(lbl_t)
+	var lbl_v := _make_label("80%", 14, Color("#ffffff"), font_black)
+	top.add_child(lbl_v)
+
+	var pb_pair: Array = _make_stat_progress(accent, 11)
+	var pb: ProgressBar = pb_pair[0] as ProgressBar
+	var fill_sb: StyleBoxFlat = pb_pair[1] as StyleBoxFlat
+	vb.add_child(pb)
+
+	var lbl_d := _make_label("Trạng thái ổn định.", 11, Color("#b8cbe0"), font_regular)
+	lbl_d.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(lbl_d)
+
+	return {"root": card, "bar": pb, "val": lbl_v, "desc": lbl_d, "fill": fill_sb}
+
+
+func _build_tip_card(title: String, body: String, accent: Color, btn_txt: String, wp_pos: Vector3, wp_label: String) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _flat_style(Color(0.072, 0.102, 0.148, 0.92), 8, accent.darkened(0.35), 1, 12, 10))
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	card.add_child(vb)
+
+	var hb := HBoxContainer.new()
+	vb.add_child(hb)
+	var lbl_t := _make_label(title, 12, accent.lightened(0.18), font_bold)
+	lbl_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(lbl_t)
+
+	var btn := _make_button(btn_txt, 11, 26)
+	_style_button(btn, false, accent)
+	btn.pressed.connect(func() -> void:
+		_set_waypoint_safe(wp_pos, wp_label)
+		_select_menu_tab(0)
+	)
+	hb.add_child(btn)
+
+	var lbl_b := _make_label(body, 11, Color("#cbd5e1"), font_regular)
+	lbl_b.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(lbl_b)
+
+	return card
+
+
+func _build_menu_tab_settings() -> Control:
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", 16)
+
+	var left_card := PanelContainer.new()
+	left_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_card.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.072, 0.106, 0.96), 10, Color(0.24, 0.36, 0.50, 0.65), 1, 18, 16))
+	split.add_child(left_card)
+
+	var lvb := VBoxContainer.new()
+	lvb.add_theme_constant_override("separation", 12)
+	left_card.add_child(lvb)
+
+	lvb.add_child(_make_label("ĐIỀU KHIỂN & GÓC NHÌN CAMERA", 13, Color("#7dd3fc"), font_bold))
+
+	var sens_hb := HBoxContainer.new()
+	lvb.add_child(sens_hb)
+	var lbl_sens := _make_label("Độ nhạy chuột (Mouse Sensitivity)", 12, Color("#e2e8f0"), font_semibold)
+	lbl_sens.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sens_hb.add_child(lbl_sens)
+	lbl_sensitivity_val = _make_label("0.0028", 12, Color("#7dd3fc"), font_bold)
+	sens_hb.add_child(lbl_sensitivity_val)
+
+	sld_sensitivity = HSlider.new()
+	sld_sensitivity.min_value = 0.0008
+	sld_sensitivity.max_value = 0.0070
+	sld_sensitivity.step = 0.0002
+	sld_sensitivity.value = 0.0028
+	sld_sensitivity.focus_mode = Control.FOCUS_NONE
+	sld_sensitivity.value_changed.connect(func(v: float) -> void:
+		if lbl_sensitivity_val != null:
+			lbl_sensitivity_val.text = "%.4f" % v
+		if not _syncing_ui and player != null and player.get("mouse_sensitivity") != null:
+			player.set("mouse_sensitivity", v)
+	)
+	lvb.add_child(sld_sensitivity)
+
+	lvb.add_child(_make_label("Chế độ Góc nhìn (Phím [V])", 12, Color("#e2e8f0"), font_semibold))
+	var cam_row := HBoxContainer.new()
+	cam_row.add_theme_constant_override("separation", 8)
+	lvb.add_child(cam_row)
+
+	var cam_defs: Array[Dictionary] = [
+		{"mode": 1, "label": "Góc nhìn 1 (FPS)"},
+		{"mode": 0, "label": "Góc nhìn 3 (TPS)"},
+		{"mode": 2, "label": "Soi cận cảnh"},
+	]
+	for cd: Dictionary in cam_defs:
+		var mode_val: int = int(cd["mode"])
+		var cb := _make_button(str(cd["label"]), 12, 34)
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb.set_meta("cam_mode", mode_val)
+		cb.pressed.connect(func() -> void:
+			if player != null and player.has_method("set_camera_mode"):
+				player.call("set_camera_mode", mode_val)
+		)
+		cam_row.add_child(cb)
+		menu_cam_buttons.append(cb)
+
+	lvb.add_child(HSeparator.new())
+
+	chk_menu_greenbound = _make_checkbox("Cầm đồ gọn mượt ở Góc nhìn 1 (vật phẩm nổi tự nhiên, không che tầm nhìn)", true)
+	chk_menu_greenbound.toggled.connect(func(v: bool) -> void:
+		if not _syncing_ui and player != null and player.has_method("set_greenbound_fp_mode"):
+			player.call("set_greenbound_fp_mode", v)
+	)
+	lvb.add_child(chk_menu_greenbound)
+
+	chk_menu_bones = _make_checkbox("Hiện khung xương Debug 52 bones", false)
+	chk_menu_bones.toggled.connect(func(v: bool) -> void:
+		if not _syncing_ui and player != null and player.has_method("set_debug_bones"):
+			player.call("set_debug_bones", v)
+	)
+	lvb.add_child(chk_menu_bones)
+
+	lvb.add_child(HSeparator.new())
+	lvb.add_child(_make_label("TIỆN ÍCH NHANH & DEV STUDIO", 12, Color("#7dd3fc"), font_bold))
+
+	var util_row := HBoxContainer.new()
+	util_row.add_theme_constant_override("separation", 8)
+	lvb.add_child(util_row)
+
+	btn_menu_model_swap = _make_button("Model Ian: PBR ↔ Shaded", 11, 32)
+	btn_menu_model_swap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_menu_model_swap.pressed.connect(func() -> void:
+		if player != null and player.has_method("load_character"):
+			var cur_key: String = _p_str("current_char_key", "ian")
+			player.call("load_character", "ian_shaded" if cur_key == "ian" else "ian")
+	)
+	util_row.add_child(btn_menu_model_swap)
+
+	var btn_reset := _make_button("Reset vị trí", 11, 32)
+	btn_reset.pressed.connect(func() -> void:
+		if player != null and player.has_method("reset_all"):
+			player.call("reset_all")
+	)
+	util_row.add_child(btn_reset)
+
+	var btn_open_anim := _make_button("Mở ngăn kéo 85 Anim Studio [F2]", 12, 34)
+	btn_open_anim.pressed.connect(func() -> void:
+		_set_menu_open_safe(false)
+		_set_dev_open_safe(true)
+	)
+	lvb.add_child(btn_open_anim)
+
+	var right_card := PanelContainer.new()
+	right_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_card.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.072, 0.106, 0.96), 10, Color(0.24, 0.36, 0.50, 0.65), 1, 18, 16))
+	split.add_child(right_card)
+
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 12)
+	right_card.add_child(rvb)
+
+	rvb.add_child(_make_label("CHUYỂN NHANH BẢN ĐỒ (SCENES)", 13, Color("#fde68a"), font_bold))
+
+	var scene_defs: Array[Dictionary] = [
+		{"title": "Khu vực A — Thành phố Margin Bay (Mặc định)", "path": "res://game/city/margin_bay_city.tscn", "accent": Color("#38bdf8")},
+		{"title": "Phòng Test Grid & Vật cản (Rig Test Arena)", "path": "res://game/rig_test/rig_test.tscn", "accent": Color("#64748b")},
+		{"title": "Phòng trọ cũ của Ian (apartment.tscn)", "path": "res://game/apartment.tscn", "accent": Color("#64748b")},
+	]
+	for sd: Dictionary in scene_defs:
+		var spath: String = str(sd["path"])
+		var sb := _make_button(str(sd["title"]), 12, 38)
+		sb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_button(sb, false, sd["accent"] as Color)
+		sb.pressed.connect(func() -> void:
+			if player != null and player.has_method("release_mouse"):
+				player.call("release_mouse")
+			else:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_tree().change_scene_to_file(spath)
+		)
+		rvb.add_child(sb)
+
+	rvb.add_child(HSeparator.new())
+	rvb.add_child(_make_label("BẢNG PHÍM TẮT NHANH", 12, Color("#7dd3fc"), font_bold))
+
+	var keys_panel := PanelContainer.new()
+	keys_panel.add_theme_stylebox_override("panel", _flat_style(Color(0.068, 0.095, 0.14, 0.90), 8, Color(0.20, 0.28, 0.40, 0.50), 1, 12, 10))
+	rvb.add_child(keys_panel)
+
+	var keys_lbl := _make_label(
+		"WASD: Di chuyển   ·   Shift: Chạy nhanh   ·   Space: Nhảy   ·   C: Cúi người\n" +
+		"[1] Tay không  ·  [2] Điện thoại [P]  ·  [3] Vật phẩm đang cầm  ·  [G] Ném đồ\n" +
+		"[E]: Nhặt đồ, Vào cửa hàng, Nói chuyện NPC, Ngồi Sofa, Lái xe máy, Đi WC\n" +
+		"[F] / [B]: Sắp xếp đồ Phòng 101  ·  [M] / [ESC]: Menu Khu Vực  ·  [V]: Góc nhìn",
+		11,
+		Color("#cbd5e1"),
+		font_regular
+	)
+	keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	keys_panel.add_child(keys_lbl)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rvb.add_child(spacer)
+
+	var btn_resume_big := _make_button("TIẾP TỤC CHƠI [ESC]", 15, 48)
+	btn_resume_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(btn_resume_big, true, Color("#22c55e"))
+	btn_resume_big.pressed.connect(func() -> void: _set_menu_open_safe(false))
+	rvb.add_child(btn_resume_big)
+
+	return split
+
+
+# ------------------------------------------------------------------------------
+# 8. OPTIONAL RIGHT-SIDE DEV DRAWER ([F2] — 85 STUDIO ANIMATIONS, CLOSED DEFAULT)
+# ------------------------------------------------------------------------------
+func _build_dev_anim_drawer() -> void:
+	dev_drawer = PanelContainer.new()
+	dev_drawer.name = "DevAnimStudioDrawer"
+	dev_drawer.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	dev_drawer.offset_left = -316
+	dev_drawer.offset_right = -14
+	dev_drawer.offset_top = 104
+	dev_drawer.offset_bottom = -14
+	dev_drawer.visible = false
+	dev_drawer.add_theme_stylebox_override("panel", _glass_style(Color(0.045, 0.065, 0.098, 0.94), 10, Color(0.28, 0.44, 0.60, 0.72), 1, 10, 10))
+	hud_root.add_child(dev_drawer)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 7)
+	dev_drawer.add_child(vb)
+
+	var top_hb := HBoxContainer.new()
+	vb.add_child(top_hb)
+	var lbl_dt := _make_label("ANIM STUDIO · 85 CLIPS", 12, Color("#7dd3fc"), font_bold)
+	lbl_dt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_child(lbl_dt)
+	var btn_close := _make_button("Đóng [F2]", 10, 24)
+	btn_close.pressed.connect(func() -> void: _set_dev_open_safe(false))
+	top_hb.add_child(btn_close)
+
+	btn_dev_stop_preview = _make_button("← Trở về Tự do (WASD Live)", 11, 28)
+	btn_dev_stop_preview.pressed.connect(func() -> void:
+		if player != null and player.has_method("stop_preview_anim"):
+			player.call("stop_preview_anim")
+	)
+	vb.add_child(btn_dev_stop_preview)
+
+	var grp_grid := GridContainer.new()
+	grp_grid.columns = 2
+	grp_grid.add_theme_constant_override("h_separation", 4)
+	grp_grid.add_theme_constant_override("v_separation", 4)
+	vb.add_child(grp_grid)
+
+	var grp_defs: Array[Array] = [
+		["STUDIO", "★ 85 Studio Clips"],
+		["A", "A. Di chuyển"],
+		["B", "B. Tương tác đồ"],
+		["C", "C. Sinh hoạt"],
+		["D", "D. 8 Nghề thêm"],
+		["E", "E. Hài Comedy"],
+		["F", "F. Đánh nhau hài"],
+	]
+	for gd: Array in grp_defs:
+		var gid: String = str(gd[0])
+		var glbl: String = str(gd[1])
+		var b := _make_button(glbl, 10, 25)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void: _populate_anim_group(gid))
+		grp_grid.add_child(b)
+		dev_group_buttons[gid] = b
+
+	vb.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+
+	dev_anim_list_box = VBoxContainer.new()
+	dev_anim_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dev_anim_list_box.add_theme_constant_override("separation", 4)
+	scroll.add_child(dev_anim_list_box)
+
+
+func _populate_anim_group(gid: String) -> void:
+	active_anim_group = gid
+	if dev_anim_list_box == null:
+		return
+	for child: Node in dev_anim_list_box.get_children():
+		child.queue_free()
+	dev_anim_buttons.clear()
+
+	if gid == "STUDIO":
+		var clip_list: Array = []
+		if player != null:
+			var v_rig: Variant = player.get("rig")
+			if v_rig != null and v_rig is Node and (v_rig as Node).has_method("get_studio_clip_list"):
+				var raw_clips: Variant = (v_rig as Node).call("get_studio_clip_list")
+				if raw_clips is Array:
+					clip_list = raw_clips as Array
+		for raw_c: Variant in clip_list:
+			var clip_name: String = str(raw_c)
+			var b := _make_button(clip_name, 10, 25)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(func() -> void:
+				if player != null and player.has_method("play_raw_studio_clip"):
+					player.call("play_raw_studio_clip", clip_name)
+			)
+			dev_anim_list_box.add_child(b)
+			dev_anim_buttons[clip_name] = b
+	else:
+		var entries: Array[Dictionary] = IanAnimCatalog.get_by_group(gid)
+		for entry: Dictionary in entries:
+			var aid: String = str(entry.get("id", ""))
+			var albl: String = str(entry.get("label", ""))
+			var b := _make_button("%s — %s" % [aid, albl], 10, 25)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(func() -> void:
+				if player != null and player.has_method("play_catalog_anim"):
+					player.call("play_catalog_anim", aid)
+			)
+			dev_anim_list_box.add_child(b)
+			dev_anim_buttons[aid] = b
+
+	_refresh_dev_drawer_highlights()
+
+
+# ==============================================================================
+# Dynamic UI Refresh Routines
+# ==============================================================================
+func _select_menu_tab(idx: int) -> void:
+	_active_menu_tab = idx
+	for i: int in range(menu_tab_pages.size()):
+		menu_tab_pages[i].visible = (i == idx)
+	for i: int in range(menu_tab_buttons.size()):
+		_style_button(menu_tab_buttons[i], i == idx, Color("#38bdf8"))
+	for i: int in range(menu_tab_underlines.size()):
+		menu_tab_underlines[i].visible = (i == idx)
+	if idx == 0 and full_map_ctrl != null:
+		full_map_ctrl.queue_redraw()
+
+
+func _refresh_all() -> void:
+	_update_header_live()
+	_refresh_survival_bars()
+	_refresh_hotbar()
+	_refresh_settings_ui()
+	_refresh_dev_drawer_highlights()
+	_refresh_fast_pin_highlights()
+
+
+func _update_header_live() -> void:
+	var cash_val: int = _p_int("cash", 420)
+	if _last_known_cash != -999999 and cash_val != _last_known_cash:
+		var diff: int = cash_val - _last_known_cash
+		if lbl_cash_delta != null:
+			lbl_cash_delta.text = ("+$%d" % diff) if diff > 0 else ("-$%d" % absi(diff))
+			lbl_cash_delta.add_theme_color_override("font_color", Color("#4ade80") if diff > 0 else Color("#f87171"))
+			lbl_cash_delta.visible = true
+			lbl_cash_delta.modulate.a = 1.0
+			_cash_flash_timer = 2.0
+	_last_known_cash = cash_val
+
+	if lbl_cash != null:
+		lbl_cash.text = "$%d" % cash_val
+
+	var day_num: int = _p_int("day_number", 1)
+	var hhmm: String = _get_formatted_clock()
+	var clock_str: String = "NGÀY %d · %s" % [day_num, hhmm]
+
+	if lbl_day_clock != null:
+		lbl_day_clock.text = clock_str
+
+	var winfo: Dictionary = _get_weather_info()
+	var w_str: String = "%s %s" % [str(winfo["icon"]), str(winfo["name"])]
+	if lbl_weather_badge != null:
+		lbl_weather_badge.text = w_str
+
+	if bike_status_pill != null and lbl_bike_status != null:
+		var riding: bool = _p_bool("is_riding_bike", false)
+		bike_status_pill.visible = riding
+		if riding:
+			var spd_kmh: int = int(roundf(absf(_p_float("bike_speed", 0.0)) * 3.6))
+			lbl_bike_status.text = "🏍️ Xe thuê: -$1/18m | Tốc độ: %d km/h" % spd_kmh
+
+	if lbl_detail_weather != null:
+		lbl_detail_weather.text = "Thời tiết: %s" % w_str
+
+	_refresh_phone_ui()
+
+	var wp_pos: Vector3 = _get_active_waypoint()
+	var wp_lbl: String = _get_active_waypoint_label()
+	var ppos: Vector3 = _get_player_pos()
+	var dist_m: int = int(roundf(Vector2(ppos.x - wp_pos.x, ppos.z - wp_pos.z).length()))
+	if lbl_radar_district != null:
+		if ppos.y < -20.0:
+			lbl_radar_district.text = "KHU A · TRONG TIỆM"
+		else:
+			lbl_radar_district.text = "KHU A · %dm" % dist_m
+
+	var dist_name: String = _p_str("district_name", "KHU VỰC A — MARGIN BAY")
+	if lbl_menu_clock_cash != null:
+		lbl_menu_clock_cash.text = "%s   |   %s   |   $%d" % [dist_name, clock_str, cash_val]
+
+	if lbl_cam_fps != null:
+		var fps: int = Engine.get_frames_per_second()
+		var cam_mode: int = _p_int("camera_mode", 1)
+		var cam_str: String = "Góc nhìn 1 (FPS)" if cam_mode == 1 else ("Góc nhìn 3 (TPS)" if cam_mode == 0 else "Soi cận cảnh")
+		lbl_cam_fps.text = "%s  ·  %d FPS" % [cam_str, fps]
+
+	if lbl_detail_cash != null:
+		lbl_detail_cash.text = "Tiền mặt: $%d" % cash_val
+	if lbl_detail_day != null:
+		lbl_detail_day.text = "Thời gian: %s" % clock_str
+	if lbl_detail_district != null:
+		lbl_detail_district.text = "Khu vực: %s" % dist_name
+	if lbl_detail_waypoint != null:
+		lbl_detail_waypoint.text = "GPS: %s (%dm)" % [wp_lbl, dist_m]
+
+
+func _refresh_survival_bars() -> void:
+	var hunger: float = clampf(_p_float("hunger", 82.0), 0.0, 100.0)
+	var thirst: float = clampf(_p_float("thirst", 76.0), 0.0, 100.0)
+	var bladder: float = clampf(_p_float("bladder", 28.0), 0.0, 100.0)
+	var mood: float = clampf(_p_float("mood", 78.0), 0.0, 100.0)
+
+	# 1. Đói
+	if stat_bar_hunger != null:
+		stat_bar_hunger.value = hunger
+	if stat_val_hunger != null:
+		stat_val_hunger.text = "%d%%" % int(roundf(hunger))
+		stat_val_hunger.add_theme_color_override("font_color", Color("#fca5a5") if hunger < 25.0 else Color("#e2e8f0"))
+
+	# 2. Khát
+	if stat_bar_thirst != null:
+		stat_bar_thirst.value = thirst
+	if stat_val_thirst != null:
+		stat_val_thirst.text = "%d%%" % int(roundf(thirst))
+		stat_val_thirst.add_theme_color_override("font_color", Color("#fca5a5") if thirst < 25.0 else Color("#e2e8f0"))
+
+	# 3. WC (Bladder) — pulses red > 75%
+	var bladder_urgent: bool = bladder > 75.0
+	var bladder_col: Color = Color("#eab308")
+	if bladder_urgent:
+		var p_wave: float = 0.5 + 0.5 * sin(_pulse_time * 7.5)
+		bladder_col = Color("#ef4444").lerp(Color("#fb923c"), p_wave * 0.45)
+	elif bladder > 55.0:
+		bladder_col = Color("#f59e0b")
+
+	if stat_bar_bladder != null:
+		stat_bar_bladder.value = bladder
+	if stat_fill_bladder != null:
+		stat_fill_bladder.bg_color = bladder_col
+	if stat_lbl_bladder != null:
+		stat_lbl_bladder.text = "WC!" if bladder_urgent else "WC"
+		stat_lbl_bladder.add_theme_color_override("font_color", Color("#ff6b6b") if bladder_urgent else Color("#fde047"))
+	if stat_val_bladder != null:
+		stat_val_bladder.text = "%d%%" % int(roundf(bladder))
+		stat_val_bladder.add_theme_color_override("font_color", Color("#fca5a5") if bladder_urgent else Color("#e2e8f0"))
+
+	# 4. Vui (Mood)
+	var mood_col: Color = Color("#22c55e")
+	var mood_txt: String = "Vui vẻ"
+	if mood >= 75.0:
+		mood_col = Color("#22c55e")
+		mood_txt = "Vui vẻ"
+	elif mood >= 60.0:
+		mood_col = Color("#22c55e")
+		mood_txt = "Ổn định"
+	elif mood >= 35.0:
+		mood_col = Color("#facc15")
+		mood_txt = "Mệt mỏi"
+	else:
+		mood_col = Color("#f43f5e")
+		mood_txt = "Căng thẳng"
+
+	if stat_bar_mood != null:
+		stat_bar_mood.value = mood
+	if stat_fill_mood != null:
+		stat_fill_mood.bg_color = mood_col
+	if stat_val_mood != null:
+		stat_val_mood.text = "%d%%" % int(roundf(mood))
+
+	# Detailed Tab 2 Bars (Pause Menu)
+	if detail_hunger_bar != null:
+		detail_hunger_bar.value = hunger
+		detail_hunger_val.text = "%d%%" % int(roundf(hunger))
+		detail_hunger_desc.text = "No bụng, tràn đầy năng lượng." if hunger >= 60.0 else ("Bắt đầu đói — ghé Quán Phở hoặc đặt GrabBite trên Android." if hunger >= 25.0 else "Rất đói! Cảm xúc đang giảm nhanh, cần ăn ngay!")
+	if detail_thirst_bar != null:
+		detail_thirst_bar.value = thirst
+		detail_thirst_val.text = "%d%%" % int(roundf(thirst))
+		detail_thirst_desc.text = "Đủ nước, cơ thể tỉnh táo." if thirst >= 60.0 else ("Hơi khát — ghé Margin Brew Café hoặc đặt Trà Sữa!" if thirst >= 25.0 else "Khát khô cổ! Hãy mua nước uống ngay lập tức!")
+	if detail_bladder_bar != null:
+		detail_bladder_bar.value = bladder
+		detail_bladder_val.text = "%d%%" % int(roundf(bladder))
+		detail_bladder_fill.bg_color = bladder_col
+		detail_bladder_desc.text = "Thoải mái, chưa cần đi vệ sinh." if bladder < 45.0 else ("Bụng bắt đầu lâm râm, nhớ WC Phòng 101." if bladder <= 75.0 else "CẢNH BÁO: Rất buồn ỉa! Chạy về WC Phòng 101 Trọ Khu A ngay!")
+	if detail_mood_bar != null:
+		detail_mood_bar.value = mood
+		detail_mood_val.text = "%d%% · %s" % [int(roundf(mood)), mood_txt]
+		detail_mood_fill.bg_color = mood_col
+		detail_mood_desc.text = "Tinh thần lạc quan — sẵn sàng cày tiền & đầu tư!" if mood >= 60.0 else ("Hơi đuối sức — ngồi Sofa, nghe nhạc VibeMusic hoặc ăn ngon." if mood >= 35.0 else "Căng thẳng tột độ! Hãy nghỉ ngơi và hồi sinh tồn ngay.")
+
+
+func _refresh_hotbar() -> void:
+	var active_idx: int = clampi(_p_int("active_hotbar_idx", 0), 0, 2)
+	var carried_id: String = _get_carried_item_id()
+	var carried_lbl: String = _get_carried_display_label()
+
+	if hotbar_buttons.size() >= 3:
+		hotbar_buttons[0].text = "[1] Tay không"
+		hotbar_buttons[1].text = "[2] Điện thoại [P]"
+		hotbar_buttons[2].text = "[3] Đang cầm: %s" % carried_lbl
+
+	for i: int in range(hotbar_buttons.size()):
+		var is_act: bool = (i == active_idx)
+		var slot_accent: Color = Color("#fbbf24") if (i == 2 and carried_id != "") else Color("#38bdf8")
+		_style_button(hotbar_buttons[i], is_act, slot_accent)
+		if i < hotbar_accent_bars.size():
+			hotbar_accent_bars[i].color = slot_accent
+			hotbar_accent_bars[i].visible = is_act
+
+	if lbl_item_hint != null:
+		if active_idx == 2 and carried_id != "":
+			if carried_id == "parcel":
+				lbl_item_hint.text = "📦 Mang vào Phòng 101 bấm [G] ném xuống sàn để tự bung đồ!  |  [G] Ném vật phẩm"
+			elif carried_id == "food_bag":
+				lbl_item_hint.text = "🍔 Chuột trái: Ăn ngay  |  [G] Ném vật phẩm"
+			elif carried_id == "bucket":
+				lbl_item_hint.text = "💧 Giữ Chuột trái: Đổ nước  |  [R] Đổ đầy  |  [G] Ném vật phẩm"
+			else:
+				lbl_item_hint.text = "Chuột trái: Dùng  |  [G] Ném vật phẩm"
+		elif active_idx == 1:
+			lbl_item_hint.text = "📱 Cầm điện thoại bấm Chuột trái / [P] mở Android"
+		else:
+			lbl_item_hint.text = "WASD: Di chuyển  ·  [E] Nhặt đồ / Tương tác  ·  [P] Mở Android  ·  [G] Ném vật phẩm"
+
+
+func _refresh_settings_ui() -> void:
+	_syncing_ui = true
+	var sens: float = _p_float("mouse_sensitivity", 0.0028)
+	if sld_sensitivity != null:
+		sld_sensitivity.value = sens
+	if lbl_sensitivity_val != null:
+		lbl_sensitivity_val.text = "%.4f" % sens
+
+	var cam_mode: int = _p_int("camera_mode", 1)
+	for b: Button in menu_cam_buttons:
+		var m_val: int = int(b.get_meta("cam_mode", 0))
+		_style_button(b, cam_mode == m_val, Color("#38bdf8"))
+
+	if chk_menu_greenbound != null:
+		chk_menu_greenbound.button_pressed = _p_bool("greenbound_fp_mode", true)
+
+	if chk_menu_bones != null:
+		var bones_vis: bool = false
+		if player != null:
+			var v_rig: Variant = player.get("rig")
+			if v_rig != null and v_rig is Node:
+				var vb: Variant = (v_rig as Node).get("debug_bones_visible")
+				if vb != null:
+					bones_vis = bool(vb)
+		chk_menu_bones.button_pressed = bones_vis
+
+	if btn_menu_model_swap != null:
+		var ck: String = _p_str("current_char_key", "ian")
+		btn_menu_model_swap.text = "Model Ian: PBR -> Đổi Shaded" if ck == "ian" else "Model Ian: Shaded -> Đổi PBR"
+	_syncing_ui = false
+
+
+func _refresh_dev_drawer_highlights() -> void:
+	var preview_id: String = ""
+	if player != null:
+		var v_rig: Variant = player.get("rig")
+		if v_rig != null and v_rig is Node:
+			var vp: Variant = (v_rig as Node).get("preview_anim_id")
+			if vp != null:
+				preview_id = str(vp)
+
+	for key: Variant in dev_group_buttons.keys():
+		var gid: String = str(key)
+		var b: Button = dev_group_buttons[key] as Button
+		_style_button(b, active_anim_group == gid, Color("#38bdf8"))
+
+	for key: Variant in dev_anim_buttons.keys():
+		var aid: String = str(key)
+		var b: Button = dev_anim_buttons[key] as Button
+		_style_button(b, preview_id == aid, Color("#22c55e"))
+
+	if btn_dev_stop_preview != null:
+		_style_button(btn_dev_stop_preview, preview_id == "", Color("#38bdf8"))
+
+
+func _rebuild_fast_pin_list() -> void:
+	if fast_pin_box == null:
+		return
+	var landmarks: Array[Dictionary] = _get_world_landmarks()
+	var sig: String = ""
+	for lm: Dictionary in landmarks:
+		sig += str(lm.get("id", "")) + "|"
+	if sig == _last_pin_signature and not fast_pin_buttons.is_empty():
+		_refresh_fast_pin_highlights()
+		return
+	_last_pin_signature = sig
+
+	for c: Node in fast_pin_box.get_children():
+		c.queue_free()
+	fast_pin_buttons.clear()
+
+	var ppos: Vector3 = _get_player_pos()
+	for lm: Dictionary in landmarks:
+		var lid: String = str(lm.get("id", ""))
+		var lname: String = str(lm.get("name", "Địa điểm"))
+		var ltype: String = str(lm.get("type", ""))
+		var v_pos: Variant = lm.get("pos", Vector3.ZERO)
+		var lpos: Vector3 = v_pos if v_pos is Vector3 else Vector3.ZERO
+		var v_col: Variant = lm.get("color", Color("#38bdf8"))
+		var lcol: Color = v_col if v_col is Color else Color("#38bdf8")
+
+		var dist_m: int = int(roundf(Vector2(ppos.x - lpos.x, ppos.z - lpos.z).length()))
+		var icon_txt: String = _landmark_emoji(ltype, lid)
+		var b := _make_button("%s %s  (%dm)" % [icon_txt, lname, dist_m], 11, 32)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.set_meta("wp_pos", lpos)
+		b.set_meta("wp_name", lname)
+		b.set_meta("wp_color", lcol)
+		b.pressed.connect(func() -> void:
+			_set_waypoint_safe(lpos, lname)
+		)
+		fast_pin_box.add_child(b)
+		fast_pin_buttons[lid if lid != "" else lname] = b
+
+	_refresh_fast_pin_highlights()
+
+
+func _refresh_fast_pin_highlights() -> void:
+	var wp_pos: Vector3 = _get_active_waypoint()
+	var ppos: Vector3 = _get_player_pos()
+	for key: Variant in fast_pin_buttons.keys():
+		var b: Button = fast_pin_buttons[key] as Button
+		if not is_instance_valid(b):
+			continue
+		var v_pos: Variant = b.get_meta("wp_pos", Vector3.ZERO)
+		var lpos: Vector3 = v_pos if v_pos is Vector3 else Vector3.ZERO
+		var v_col: Variant = b.get_meta("wp_color", Color("#38bdf8"))
+		var lcol: Color = v_col if v_col is Color else Color("#38bdf8")
+		var is_pinned: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
+		var dist_m: int = int(roundf(Vector2(ppos.x - lpos.x, ppos.z - lpos.z).length()))
+		var base_txt: String = b.text
+		var paren_idx: int = base_txt.rfind(" (")
+		if paren_idx > 0:
+			base_txt = base_txt.substr(0, paren_idx)
+		b.text = "%s (%dm)" % [base_txt, dist_m]
+		_style_button(b, is_pinned, lcol)
+
+
+func _landmark_emoji(ltype: String, lid: String) -> String:
+	var key: String = (ltype + " " + lid).to_lower()
+	if key.contains("apt") or key.contains("home") or key.contains("apartment"):
+		return "🏠"
+	if key.contains("ship") or key.contains("parcel"):
+		return "📦"
+	if key.contains("mart") or key.contains("shop"):
+		return "🛒"
+	if key.contains("food") or key.contains("diner") or key.contains("pho"):
+		return "🍜"
+	if key.contains("coffee") or key.contains("cafe"):
+		return "☕"
+	if key.contains("trash"):
+		return "🗑️"
+	if key.contains("ware") or key.contains("job"):
+		return "🏭"
+	return "📍"
+
+
+# ==============================================================================
+# Shared Street-Smart GPS Path & Crisp Vector Blip Helpers (for Radar & Full Map)
+# ==============================================================================
+func build_gps_route_world(start_xz: Vector2, end_xz: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.append(start_xz)
+	var direct_dist: float = start_xz.distance_to(end_xz)
+	if direct_dist > 13.0:
+		var cross_x: bool = (start_xz.x * end_xz.x < -9.0)
+		var cross_z: bool = (start_xz.y * end_xz.y < -9.0)
+		if cross_x and cross_z:
+			var opt_a: float = absf(start_xz.x) + absf(end_xz.y)
+			var opt_b: float = absf(start_xz.y) + absf(end_xz.x)
+			if opt_a <= opt_b:
+				pts.append(Vector2(0.0, start_xz.y))
+				pts.append(Vector2(0.0, end_xz.y))
+			else:
+				pts.append(Vector2(start_xz.x, 0.0))
+				pts.append(Vector2(end_xz.x, 0.0))
+		elif cross_x and absf(start_xz.y - end_xz.y) > 5.0:
+			pts.append(Vector2(0.0, start_xz.y))
+			pts.append(Vector2(0.0, end_xz.y))
+		elif cross_z and absf(start_xz.x - end_xz.x) > 5.0:
+			pts.append(Vector2(start_xz.x, 0.0))
+			pts.append(Vector2(end_xz.x, 0.0))
+	pts.append(end_xz)
+	return pts
+
+
+func draw_dashed_polyline(canvas: Control, pts: PackedVector2Array, col: Color, width: float, dash_len: float, gap_len: float, phase: float) -> void:
+	if pts.size() < 2:
+		return
+	var cycle: float = dash_len + gap_len
+	var carry: float = fposmod(-phase, cycle)
+	for seg_i: int in range(pts.size() - 1):
+		var a: Vector2 = pts[seg_i]
+		var b: Vector2 = pts[seg_i + 1]
+		var seg_vec: Vector2 = b - a
+		var seg_len: float = seg_vec.length()
+		if seg_len < 0.5:
+			continue
+		var dir: Vector2 = seg_vec / seg_len
+		var dist: float = 0.0
+		while dist < seg_len:
+			var cycle_pos: float = fposmod(carry + dist, cycle)
+			if cycle_pos < dash_len:
+				var draw_rem: float = minf(dash_len - cycle_pos, seg_len - dist)
+				canvas.draw_line(a + dir * dist, a + dir * (dist + draw_rem), col, width, true)
+				dist += draw_rem
+			else:
+				dist += minf(cycle - cycle_pos, seg_len - dist)
+		carry = fposmod(carry + seg_len, cycle)
+
+
+func draw_vector_blip(canvas: Control, center: Vector2, radius: float, col: Color, ltype: String, lid: String, pulse_t: float, is_target: bool) -> void:
+	var key: String = (ltype + " " + lid).to_lower()
+	var is_home: bool = key.contains("apt") or key.contains("home") or key.contains("apartment")
+
+	if is_home or is_target:
+		var pulse_frac: float = fposmod(pulse_t * 0.95, 1.0)
+		var ring_r: float = radius + 1.5 + pulse_frac * (radius * 1.45)
+		var ring_col: Color = Color("#fbbf24") if is_home else col
+		ring_col.a = (1.0 - pulse_frac) * 0.85
+		canvas.draw_arc(center, ring_r, 0.0, TAU, 24, ring_col, 1.6, true)
+
+	canvas.draw_circle(center + Vector2(0.0, 0.8), radius + 1.3, Color(0.0, 0.0, 0.0, 0.72))
+	canvas.draw_circle(center, radius + 0.8, Color("#0a0f17"))
+	canvas.draw_circle(center, radius, col)
+	canvas.draw_arc(center, radius, 0.0, TAU, 20, Color(1.0, 1.0, 1.0, 0.82 if is_home or is_target else 0.45), 1.1, true)
+
+	var ink: Color = Color("#0b1018")
+	var s: float = radius * 0.56
+	if is_home:
+		var roof := PackedVector2Array([
+			center + Vector2(0.0, -s * 1.05),
+			center + Vector2(s * 1.05, -s * 0.05),
+			center + Vector2(-s * 1.05, -s * 0.05),
+		])
+		canvas.draw_colored_polygon(roof, ink)
+		canvas.draw_rect(Rect2(center + Vector2(-s * 0.72, -s * 0.05), Vector2(s * 1.44, s * 0.95)), ink)
+		canvas.draw_rect(Rect2(center + Vector2(-s * 0.22, s * 0.30), Vector2(s * 0.44, s * 0.60)), col)
+	elif key.contains("ship") or key.contains("parcel"):
+		canvas.draw_rect(Rect2(center - Vector2(s * 0.82, s * 0.72), Vector2(s * 1.64, s * 1.44)), ink)
+		canvas.draw_line(center + Vector2(-s * 0.82, -s * 0.10), center + Vector2(s * 0.82, -s * 0.10), col, 1.3, true)
+		canvas.draw_line(center + Vector2(0.0, -s * 0.72), center + Vector2(0.0, s * 0.72), col, 1.3, true)
+	elif key.contains("mart") or key.contains("shop"):
+		canvas.draw_rect(Rect2(center + Vector2(-s * 0.75, -s * 0.28), Vector2(s * 1.50, s * 1.12)), ink)
+		canvas.draw_arc(center + Vector2(0.0, -s * 0.28), s * 0.42, PI, TAU, 10, ink, 1.4, true)
+	elif key.contains("food") or key.contains("diner") or key.contains("pho"):
+		canvas.draw_arc(center + Vector2(0.0, s * 0.08), s * 0.82, 0.0, PI, 14, ink, s * 0.65, true)
+		canvas.draw_line(center + Vector2(-s * 0.85, s * 0.05), center + Vector2(s * 0.85, s * 0.05), ink, 1.5, true)
+		canvas.draw_line(center + Vector2(-s * 0.35, -s * 0.72), center + Vector2(s * 0.72, -s * 0.22), ink, 1.3, true)
+	elif key.contains("coffee") or key.contains("cafe"):
+		canvas.draw_rect(Rect2(center + Vector2(-s * 0.65, -s * 0.35), Vector2(s * 1.15, s * 1.05)), ink)
+		canvas.draw_arc(center + Vector2(s * 0.50, s * 0.15), s * 0.32, -PI * 0.5, PI * 0.5, 10, ink, 1.3, true)
+	elif key.contains("trash"):
+		canvas.draw_line(center + Vector2(-s * 0.80, -s * 0.55), center + Vector2(s * 0.80, -s * 0.55), ink, 1.5, true)
+		canvas.draw_rect(Rect2(center + Vector2(-s * 0.58, -s * 0.35), Vector2(s * 1.16, s * 1.15)), ink)
+	elif key.contains("ware") or key.contains("job"):
+		var wh := PackedVector2Array([
+			center + Vector2(-s * 0.85, s * 0.75),
+			center + Vector2(-s * 0.85, -s * 0.45),
+			center + Vector2(-s * 0.05, 0.0),
+			center + Vector2(-s * 0.05, -s * 0.45),
+			center + Vector2(s * 0.85, 0.0),
+			center + Vector2(s * 0.85, s * 0.75),
+		])
+		canvas.draw_colored_polygon(wh, ink)
+	else:
+		var dm := PackedVector2Array([
+			center + Vector2(0.0, -s * 0.9),
+			center + Vector2(s * 0.9, 0.0),
+			center + Vector2(0.0, s * 0.9),
+			center + Vector2(-s * 0.9, 0.0),
+		])
+		canvas.draw_colored_polygon(dm, ink)
+
+
+# ==============================================================================
+# Inner Classes: Crosshair, Android Wallpaper, Punch-Hole Camera, TradeX Charts,
+#                VibeMusic Album Art, Compact Radar, Full Map
+# ==============================================================================
+class CrosshairControl:
+	extends Control
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		draw_circle(c, 3.2, Color(0.0, 0.0, 0.0, 0.55))
+		draw_circle(c, 1.9, Color(1.0, 1.0, 1.0, 0.92))
+
+
+class PunchHoleCameraControl:
+	extends Control
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		draw_circle(c, 6.2, Color("#04060a"))
+		draw_arc(c, 6.2, 0.0, TAU, 20, Color(0.22, 0.30, 0.42, 0.80), 1.1, true)
+		draw_circle(c, 3.2, Color("#0f1c30"))
+		draw_circle(c + Vector2(-1.4, -1.4), 1.2, Color(0.55, 0.82, 1.0, 0.75))
+
+
+class AndroidWallpaperControl:
+	extends Control
+
+	func _draw() -> void:
+		if size.x <= 1.0 or size.y <= 1.0:
+			return
+		# Rich Night-City Vertical Gradient (Twilight Indigo -> Deep Violet -> Midnight Teal)
+		var steps: int = 24
+		var c_top := Color("#0a1026")
+		var c_mid := Color("#171d40")
+		var c_bot := Color("#0a2335")
+		for i: int in range(steps):
+			var t0: float = float(i) / float(steps)
+			var t1: float = float(i + 1) / float(steps)
+			var col: Color = c_top.lerp(c_mid, t0 * 2.0) if t0 < 0.5 else c_mid.lerp(c_bot, (t0 - 0.5) * 2.0)
+			draw_rect(Rect2(0.0, t0 * size.y, size.x, (t1 - t0) * size.y + 1.0), col)
+
+		# Ambient Night-City Bokeh Glow Orbs
+		draw_circle(Vector2(size.x * 0.22, size.y * 0.24), 84.0, Color(0.22, 0.58, 0.95, 0.13))
+		draw_circle(Vector2(size.x * 0.82, size.y * 0.38), 96.0, Color(0.65, 0.32, 0.92, 0.12))
+		draw_circle(Vector2(size.x * 0.50, size.y * 0.78), 110.0, Color(0.08, 0.72, 0.65, 0.11))
+
+		# Distant Margin Bay Skyline Silhouette at bottom
+		var base_y: float = size.y - 46.0
+		var blds: Array[Array] = [
+			[0.0, 38.0, 92.0], [34.0, 44.0, 128.0], [74.0, 36.0, 84.0],
+			[108.0, 52.0, 148.0], [156.0, 42.0, 108.0], [194.0, 48.0, 134.0],
+			[238.0, 44.0, 98.0], [278.0, 46.0, 118.0],
+		]
+		var sil_col := Color(0.03, 0.05, 0.095, 0.72)
+		var win_col := Color(1.0, 0.84, 0.45, 0.28)
+		for b: Array in blds:
+			var bx: float = float(b[0])
+			var bw: float = float(b[1])
+			var bh: float = float(b[2])
+			var by: float = base_y - bh
+			draw_rect(Rect2(bx, by, bw, bh + 46.0), sil_col)
+			var wy: float = by + 10.0
+			while wy < base_y - 12.0:
+				var wx: float = bx + 6.0
+				while wx < bx + bw - 8.0:
+					if (int(wx + wy) % 3) != 0:
+						draw_rect(Rect2(wx, wy, 4.0, 5.0), win_col)
+					wx += 10.0
+				wy += 13.0
+
+
+class TradeXChartControl:
+	extends Control
+
+	var candles: Array = []
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#060b12"))
+		if candles.is_empty():
+			return
+
+		var min_p: float = 1e9
+		var max_p: float = -1e9
+		for c_v: Variant in candles:
+			var c: Dictionary = c_v as Dictionary
+			min_p = minf(min_p, float(c.get("l", 1.0)))
+			max_p = maxf(max_p, float(c.get("h", 1.0)))
+		var span: float = maxf(0.5, max_p - min_p)
+		min_p -= span * 0.08
+		max_p += span * 0.08
+		span = max_p - min_p
+
+		# Subtle horizontal grid lines
+		for g: int in range(1, 4):
+			var gy: float = size.y * (float(g) / 4.0)
+			draw_line(Vector2(0.0, gy), Vector2(size.x, gy), Color(0.18, 0.26, 0.36, 0.30), 1.0)
+
+		var n: int = candles.size()
+		var pad_x: float = 8.0
+		var step_x: float = (size.x - pad_x * 2.0) / float(maxi(1, n))
+		var body_w: float = maxf(3.0, step_x * 0.56)
+		var spark_pts := PackedVector2Array()
+
+		for i: int in range(n):
+			var c: Dictionary = candles[i] as Dictionary
+			var o: float = float(c.get("o", 1.0))
+			var h: float = float(c.get("h", 1.0))
+			var l: float = float(c.get("l", 1.0))
+			var cl: float = float(c.get("c", 1.0))
+			var cx: float = pad_x + (float(i) + 0.5) * step_x
+			var y_o: float = size.y - ((o - min_p) / span) * (size.y - 10.0) - 5.0
+			var y_h: float = size.y - ((h - min_p) / span) * (size.y - 10.0) - 5.0
+			var y_l: float = size.y - ((l - min_p) / span) * (size.y - 10.0) - 5.0
+			var y_c: float = size.y - ((cl - min_p) / span) * (size.y - 10.0) - 5.0
+			var bull: bool = cl >= o
+			var col: Color = Color("#22c55e") if bull else Color("#f43f5e")
+			draw_line(Vector2(cx, y_h), Vector2(cx, y_l), col, 1.2, true)
+			var top_y: float = minf(y_o, y_c)
+			var bh: float = maxf(2.0, absf(y_c - y_o))
+			draw_rect(Rect2(cx - body_w * 0.5, top_y, body_w, bh), col)
+			spark_pts.append(Vector2(cx, y_c))
+
+		if spark_pts.size() >= 2:
+			draw_polyline(spark_pts, Color(0.45, 0.85, 1.0, 0.72), 1.5, true)
+			var last_pt: Vector2 = spark_pts[spark_pts.size() - 1]
+			draw_line(Vector2(0.0, last_pt.y), Vector2(size.x, last_pt.y), Color(0.56, 0.90, 0.72, 0.30), 1.0)
+			draw_circle(last_pt, 3.2, Color("#ffffff"))
+
+
+class MiniSparklineControl:
+	extends Control
+
+	var candles: Array = []
+	var accent_color: Color = Color("#4ade80")
+
+	func _draw() -> void:
+		if candles.size() < 2:
+			return
+		var min_p: float = 1e9
+		var max_p: float = -1e9
+		for c_v: Variant in candles:
+			var cl: float = float((c_v as Dictionary).get("c", 1.0))
+			min_p = minf(min_p, cl)
+			max_p = maxf(max_p, cl)
+		var span: float = maxf(0.2, max_p - min_p)
+		var pts := PackedVector2Array()
+		var n: int = candles.size()
+		for i: int in range(n):
+			var cl: float = float((candles[i] as Dictionary).get("c", 1.0))
+			var px: float = (float(i) / float(n - 1)) * (size.x - 4.0) + 2.0
+			var py: float = size.y - ((cl - min_p) / span) * (size.y - 6.0) - 3.0
+			pts.append(Vector2(px, py))
+		draw_polyline(pts, accent_color, 1.8, true)
+
+
+class AlbumArtControl:
+	extends Control
+
+	var anim_time: float = 0.0
+	var is_playing: bool = false
+	var track_idx: int = 0
+
+	func _draw() -> void:
+		if size.x <= 1.0 or size.y <= 1.0:
+			return
+		var palettes: Array[Array] = [
+			[Color("#3b0764"), Color("#7e22ce"), Color("#ec4899")],
+			[Color("#451a03"), Color("#c2410c"), Color("#fbbf24")],
+			[Color("#0f172a"), Color("#312e81"), Color("#06b6d4")],
+		]
+		var pal: Array = palettes[track_idx % palettes.size()]
+		var c0: Color = pal[0] as Color
+		var c1: Color = pal[1] as Color
+		var c2: Color = pal[2] as Color
+
+		var bands: int = 16
+		for i: int in range(bands):
+			var t: float = float(i) / float(bands)
+			var col: Color = c0.lerp(c1, t * 2.0) if t < 0.5 else c1.lerp(c2, (t - 0.5) * 2.0)
+			draw_rect(Rect2(0.0, t * size.y, size.x, (size.y / float(bands)) + 1.0), col)
+
+		var center: Vector2 = Vector2(size.x * 0.5, size.y * 0.48)
+		var disc_r: float = minf(size.x, size.y) * 0.34
+		# Outer glow + vinyl disc
+		draw_circle(center, disc_r + 8.0, Color(c2.r, c2.g, c2.b, 0.25))
+		draw_circle(center, disc_r, Color("#0b0f18"))
+		draw_arc(center, disc_r * 0.78, 0.0, TAU, 36, Color(1, 1, 1, 0.12), 1.0, true)
+		draw_arc(center, disc_r * 0.58, 0.0, TAU, 32, Color(1, 1, 1, 0.10), 1.0, true)
+		# Rotating highlight notch
+		var ang: float = anim_time * 2.2 if is_playing else 0.6
+		draw_arc(center, disc_r * 0.68, ang, ang + 0.85, 12, Color(1, 1, 1, 0.35), 2.0, true)
+		draw_circle(center, disc_r * 0.34, c2)
+		draw_circle(center, 4.5, Color("#0b0f18"))
+
+		# Live animated EQ bars at bottom of album art
+		var bar_count: int = 18
+		var bar_w: float = (size.x - 36.0) / float(bar_count)
+		for b: int in range(bar_count):
+			var wave: float = (0.35 + 0.65 * absf(sin(anim_time * 4.5 + float(b) * 0.65))) if is_playing else 0.18
+			var bh: float = 4.0 + wave * 20.0
+			var bx: float = 18.0 + float(b) * bar_w
+			draw_rect(Rect2(bx + 1.5, size.y - bh - 6.0, maxf(2.0, bar_w - 3.5), bh), Color(1.0, 1.0, 1.0, 0.72))
+
+
+# ==============================================================================
+# Inner Class: Super-Compact Bottom-Left Circular Rotating Minimap Radar (132px)
+# ==============================================================================
+class MinimapRadarControl:
+	extends Control
+
+	var hud: GtaDistrictHUD
+	var pulse_time: float = 0.0
+	const PIXELS_PER_METER: float = 2.35
+
+	func _world_to_radar(wx: float, wz: float, ppos: Vector3, cos_y: float, sin_y: float, center: Vector2) -> Vector2:
+		var dx: float = wx - ppos.x
+		var dz: float = wz - ppos.z
+		var rx: float = (dx * cos_y - dz * sin_y) * PIXELS_PER_METER
+		var ry: float = (dx * sin_y + dz * cos_y) * PIXELS_PER_METER
+		return center + Vector2(rx, ry)
+
+	func _draw_world_rect(cx: float, cz: float, w: float, d: float, col: Color, ppos: Vector3, cos_y: float, sin_y: float, center: Vector2, border_col: Color = Color(0, 0, 0, 0)) -> void:
+		var hw: float = w * 0.5
+		var hd: float = d * 0.5
+		var poly := PackedVector2Array([
+			_world_to_radar(cx - hw, cz - hd, ppos, cos_y, sin_y, center),
+			_world_to_radar(cx + hw, cz - hd, ppos, cos_y, sin_y, center),
+			_world_to_radar(cx + hw, cz + hd, ppos, cos_y, sin_y, center),
+			_world_to_radar(cx - hw, cz + hd, ppos, cos_y, sin_y, center),
+		])
+		draw_colored_polygon(poly, col)
+		if border_col.a > 0.0:
+			poly.append(poly[0])
+			draw_polyline(poly, border_col, 1.0, true)
+
+	func _draw() -> void:
+		if hud == null:
+			return
+		var rect := Rect2(Vector2.ZERO, size)
+		var center: Vector2 = size * 0.5
+		var radius: float = minf(size.x, size.y) * 0.5
+		var ppos: Vector3 = hud._get_player_pos()
+		var pyaw: float = hud._get_player_yaw()
+		var cos_y: float = cos(pyaw)
+		var sin_y: float = sin(pyaw)
+
+		# 1. Tactical Dark Circular Background
+		draw_circle(center, radius, Color("#10161f"))
+
+		# 2. 4 Quadrant Sidewalk Blocks
+		var quad_centers: Array[Vector2] = [
+			Vector2(-20.0, -20.0),
+			Vector2(20.0, -20.0),
+			Vector2(20.0, 20.0),
+			Vector2(-20.0, 20.0),
+		]
+		for qc: Vector2 in quad_centers:
+			_draw_world_rect(qc.x, qc.y, 31.6, 31.6, Color("#1b2433"), ppos, cos_y, sin_y, center, Color("#2a384d"))
+
+		# 3. Asphalt Main N-S & E-W Avenues
+		_draw_world_rect(0.0, 0.0, 8.2, 92.0, Color("#0a0e14"), ppos, cos_y, sin_y, center)
+		_draw_world_rect(0.0, 0.0, 92.0, 8.2, Color("#0a0e14"), ppos, cos_y, sin_y, center)
+
+		# Dashed yellow lane dividers
+		var lane_col := Color(0.84, 0.66, 0.22, 0.50)
+		for seg_d: float in [8.0, 15.0, 22.0, 29.0]:
+			for sgn: float in [-1.0, 1.0]:
+				draw_line(_world_to_radar(0.0, (seg_d - 1.5) * sgn, ppos, cos_y, sin_y, center), _world_to_radar(0.0, (seg_d + 1.5) * sgn, ppos, cos_y, sin_y, center), lane_col, 1.0, true)
+				draw_line(_world_to_radar((seg_d - 1.5) * sgn, 0.0, ppos, cos_y, sin_y, center), _world_to_radar((seg_d + 1.5) * sgn, 0.0, ppos, cos_y, sin_y, center), lane_col, 1.0, true)
+
+		# 4. Building Footprints
+		var buildings: Array[Dictionary] = hud._get_world_buildings()
+		for b: Dictionary in buildings:
+			var v_bpos: Variant = b.get("pos", Vector2.ZERO)
+			var bpos: Vector2 = v_bpos if v_bpos is Vector2 else Vector2.ZERO
+			var v_bsize: Variant = b.get("size", Vector2(8.0, 6.0))
+			var bsize: Vector2 = v_bsize if v_bsize is Vector2 else Vector2(8.0, 6.0)
+			var blbl: String = str(b.get("label", ""))
+			var is_apt: bool = blbl.to_upper().contains("TRỌ") or blbl.to_upper().contains("APT")
+			_draw_world_rect(bpos.x, bpos.y, bsize.x, bsize.y, Color("#3e3522") if is_apt else Color("#253346"), ppos, cos_y, sin_y, center, Color("#fbbf24") if is_apt else Color("#465d78"))
+
+		# 5. Animated Street-Aware GPS Route Line
+		var wp_pos: Vector3 = hud._get_active_waypoint()
+		var route_w: PackedVector2Array = hud.build_gps_route_world(Vector2(ppos.x, ppos.z), Vector2(wp_pos.x, wp_pos.z))
+		var route_px := PackedVector2Array()
+		for rpt: Vector2 in route_w:
+			route_px.append(_world_to_radar(rpt.x, rpt.y, ppos, cos_y, sin_y, center))
+		hud.draw_dashed_polyline(self, route_px, Color(0.22, 0.74, 0.97, 0.35), 3.6, 5.5, 3.5, pulse_time * 20.0)
+		hud.draw_dashed_polyline(self, route_px, Color("#7dd3fc"), 1.7, 5.5, 3.5, pulse_time * 20.0)
+
+		# 6. Live NPC Dots
+		var npcs: Array[Dictionary] = hud._get_world_npcs()
+		for npc: Dictionary in npcs:
+			var v_npos: Variant = npc.get("pos", Vector3.ZERO)
+			var npos: Vector3 = v_npos if v_npos is Vector3 else Vector3.ZERO
+			var v_ncol: Variant = npc.get("color", Color("#6ee7b7"))
+			var ncol: Color = v_ncol if v_ncol is Color else Color("#6ee7b7")
+			var np_px: Vector2 = _world_to_radar(npos.x, npos.z, ppos, cos_y, sin_y, center)
+			if rect.grow(6.0).has_point(np_px):
+				draw_circle(np_px, 3.2, Color("#0a0f17"))
+				draw_circle(np_px, 2.1, ncol)
+
+		# 7. Landmark Blips
+		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
+		var wp_clamped_drawn: bool = false
+		for lm: Dictionary in landmarks:
+			var v_lpos: Variant = lm.get("pos", Vector3.ZERO)
+			var lpos: Vector3 = v_lpos if v_lpos is Vector3 else Vector3.ZERO
+			var v_lcol: Variant = lm.get("color", Color("#38bdf8"))
+			var lcol: Color = v_lcol if v_lcol is Color else Color("#38bdf8")
+			var ltype: String = str(lm.get("type", ""))
+			var lid: String = str(lm.get("id", ""))
+			var lp_px: Vector2 = _world_to_radar(lpos.x, lpos.z, ppos, cos_y, sin_y, center)
+			var is_wp: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
+			if is_wp:
+				lp_px = _clamp_to_circle(lp_px, center, radius - 10.0)
+				wp_clamped_drawn = true
+			if lp_px.distance_to(center) <= radius + 3.0:
+				hud.draw_vector_blip(self, lp_px, 5.1 if is_wp else 4.3, lcol, ltype, lid, pulse_time, is_wp)
+
+		if not wp_clamped_drawn:
+			var wp_px: Vector2 = _clamp_to_circle(_world_to_radar(wp_pos.x, wp_pos.z, ppos, cos_y, sin_y, center), center, radius - 10.0)
+			hud.draw_vector_blip(self, wp_px, 4.9, Color("#38bdf8"), "custom", "custom", pulse_time, true)
+
+		# 8. Concentric Range Rings + View Cone + Center Player Arrow
+		draw_arc(center, radius * 0.45, 0.0, TAU, 40, Color(0.32, 0.52, 0.72, 0.22), 1.0, true)
+		draw_arc(center, radius * 0.76, 0.0, TAU, 48, Color(0.32, 0.52, 0.72, 0.18), 1.0, true)
+
+		var cone := PackedVector2Array([
+			center,
+			center + Vector2(-15.0, -25.0),
+			center + Vector2(0.0, -29.0),
+			center + Vector2(15.0, -25.0),
+		])
+		draw_colored_polygon(cone, Color(0.75, 0.92, 1.0, 0.14))
+
+		var arrow_shadow := PackedVector2Array([
+			center + Vector2(0.0, -6.5),
+			center + Vector2(4.9, 5.0),
+			center + Vector2(0.0, 2.5),
+			center + Vector2(-4.9, 5.0),
+		])
+		draw_colored_polygon(arrow_shadow, Color(0.0, 0.0, 0.0, 0.85))
+		var arrow := PackedVector2Array([
+			center + Vector2(0.0, -5.2),
+			center + Vector2(3.8, 3.8),
+			center + Vector2(0.0, 1.8),
+			center + Vector2(-3.8, 3.8),
+		])
+		draw_colored_polygon(arrow, Color("#ffffff"))
+
+		# 9. Glowing Outer Rim + Orbiting "N" North Compass Badge
+		draw_arc(center, radius - 1.2, 0.0, TAU, 56, Color(0.28, 0.72, 0.96, 0.85), 2.0, true)
+		var north_dir := Vector2(sin_y, -cos_y).normalized()
+		var north_pos: Vector2 = center + north_dir * (radius - 8.5)
+		draw_circle(north_pos, 6.2, Color("#0a0f18"))
+		draw_arc(north_pos, 6.2, 0.0, TAU, 18, Color("#e2e8f0"), 1.1, true)
+		if hud.font_bold != null:
+			var n_size: Vector2 = hud.font_bold.get_string_size("N", HORIZONTAL_ALIGNMENT_CENTER, -1, 8)
+			draw_string(hud.font_bold, north_pos + Vector2(-n_size.x * 0.5, 2.9), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#ffffff"))
+
+	func _clamp_to_circle(pt: Vector2, center: Vector2, max_r: float) -> Vector2:
+		var d: Vector2 = pt - center
+		var len_d: float = d.length()
+		if len_d <= max_r or len_d < 0.001:
+			return pt
+		return center + (d / len_d) * max_r
+
+
+# ==============================================================================
+# Inner Class: Full-Screen Interactive District A Map (Clickable GPS Pinning!)
+# ==============================================================================
+class FullMapCanvas:
+	extends Control
+
+	var hud: GtaDistrictHUD
+	var pulse_time: float = 0.0
+	var hover_px: Vector2 = Vector2(-1000.0, -1000.0)
+	var hovered_landmark: Dictionary = {}
+
+	func _get_scale() -> float:
+		var sx: float = (size.x - 48.0) / 72.0
+		var sy: float = (size.y - 48.0) / 56.0
+		return maxf(2.0, minf(sx, sy))
+
+	func _world_to_map(wx: float, wz: float) -> Vector2:
+		var sc: float = _get_scale()
+		return size * 0.5 + Vector2(wx * sc, wz * sc)
+
+	func _map_to_world(px: Vector2) -> Vector2:
+		var sc: float = _get_scale()
+		var d: Vector2 = (px - size * 0.5) / sc
+		return Vector2(clampf(d.x, -34.0, 34.0), clampf(d.y, -26.0, 26.0))
+
+	func _gui_input(event: InputEvent) -> void:
+		if hud == null:
+			return
+		if event is InputEventMouseMotion:
+			var mm: InputEventMouseMotion = event as InputEventMouseMotion
+			hover_px = mm.position
+			_update_hover()
+			queue_redraw()
+		elif event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				hover_px = mb.position
+				_update_hover()
+				if not hovered_landmark.is_empty():
+					var v_lpos: Variant = hovered_landmark.get("pos", Vector3.ZERO)
+					var lpos: Vector3 = v_lpos if v_lpos is Vector3 else Vector3.ZERO
+					var lname: String = str(hovered_landmark.get("name", "Địa điểm"))
+					hud._set_waypoint_safe(lpos, lname)
+				else:
+					var w_xz: Vector2 = _map_to_world(mb.position)
+					var wp_pos := Vector3(w_xz.x, 0.14, w_xz.y)
+					hud._set_waypoint_safe(wp_pos, "Điểm ghim (%.0f, %.0f)" % [w_xz.x, w_xz.y])
+				queue_redraw()
+				accept_event()
+
+	func _update_hover() -> void:
+		hovered_landmark = {}
+		if hud == null:
+			return
+		var best_d: float = 22.0
+		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
+		for lm: Dictionary in landmarks:
+			var v_pos: Variant = lm.get("pos", Vector3.ZERO)
+			var lpos: Vector3 = v_pos if v_pos is Vector3 else Vector3.ZERO
+			var lp: Vector2 = _world_to_map(lpos.x, lpos.z)
+			var d: float = lp.distance_to(hover_px)
+			if d < best_d:
+				best_d = d
+				hovered_landmark = lm
+		if hud.lbl_map_hover_info != null:
+			if not hovered_landmark.is_empty():
+				hud.lbl_map_hover_info.text = "Click để dẫn đường tới: %s" % str(hovered_landmark.get("name", ""))
+			elif Rect2(Vector2.ZERO, size).has_point(hover_px):
+				var w_xz: Vector2 = _map_to_world(hover_px)
+				hud.lbl_map_hover_info.text = "Tọa độ Khu A: (%.1fm, %.1fm) · Click để đặt GPS" % [w_xz.x, w_xz.y]
+			else:
+				hud.lbl_map_hover_info.text = "Click vào địa điểm hoặc mặt đường để đặt GPS"
+
+	func _draw() -> void:
+		if hud == null:
+			return
+		var sc: float = _get_scale()
+		var rect := Rect2(Vector2.ZERO, size)
+
+		draw_rect(rect, Color("#0d131c"))
+		var grid_col := Color(0.16, 0.23, 0.32, 0.35)
+		for gx: int in range(-35, 36, 5):
+			draw_line(_world_to_map(float(gx), -28.0), _world_to_map(float(gx), 28.0), grid_col, 1.0)
+		for gz: int in range(-25, 26, 5):
+			draw_line(_world_to_map(-36.0, float(gz)), _world_to_map(36.0, float(gz)), grid_col, 1.0)
+
+		var quad_specs: Array[Array] = [
+			[-19.5, -15.5, 31.0, 23.0, "KHU DÂN CƯ & TRỌ", false, false],
+			[19.5, -15.5, 31.0, 23.0, "PHỐ CỬA HÀNG", true, false],
+			[19.5, 15.5, 31.0, 23.0, "KHO & VIỆC LÀM", true, true],
+			[-19.5, 15.5, 31.0, 23.0, "PHỐ ẨM THỰC", false, true],
+		]
+		for qs: Array in quad_specs:
+			var cx: float = float(qs[0])
+			var cz: float = float(qs[1])
+			var qw: float = float(qs[2])
+			var qd: float = float(qs[3])
+			var qname: String = str(qs[4])
+			var align_right: bool = bool(qs[5])
+			var align_bottom: bool = bool(qs[6])
+			var tl: Vector2 = _world_to_map(cx - qw * 0.5, cz - qd * 0.5)
+			var qrect := Rect2(tl, Vector2(qw * sc, qd * sc))
+			draw_rect(qrect, Color("#18212f"))
+			draw_rect(qrect, Color("#2b3a4f"), false, 1.5)
+			if hud.font_bold != null:
+				var qsz: Vector2 = hud.font_bold.get_string_size(qname, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+				var lx: float = (qrect.end.x - qsz.x - 10.0) if align_right else (tl.x + 10.0)
+				var ly: float = (qrect.end.y - 8.0) if align_bottom else (tl.y + 16.0)
+				draw_string(hud.font_bold, Vector2(lx, ly), qname, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.50, 0.64, 0.78, 0.62))
+
+		var road_ns := Rect2(_world_to_map(-4.0, -28.0), Vector2(8.0 * sc, 56.0 * sc))
+		var road_ew := Rect2(_world_to_map(-36.0, -4.0), Vector2(72.0 * sc, 8.0 * sc))
+		draw_rect(road_ns, Color("#0a0e14"))
+		draw_rect(road_ew, Color("#0a0e14"))
+
+		var lane_col := Color(0.88, 0.68, 0.22, 0.60)
+		for seg_d: float in [8.0, 14.0, 20.0, 26.0, 32.0]:
+			for sgn: float in [-1.0, 1.0]:
+				if seg_d <= 24.0:
+					draw_line(_world_to_map(0.0, (seg_d - 1.6) * sgn), _world_to_map(0.0, (seg_d + 1.6) * sgn), lane_col, 1.8, true)
+				draw_line(_world_to_map((seg_d - 1.6) * sgn, 0.0), _world_to_map((seg_d + 1.6) * sgn, 0.0), lane_col, 1.8, true)
+
+		var zebra_col := Color(0.82, 0.88, 0.94, 0.45)
+		for side: float in [-4.8, 4.8]:
+			for stripe: int in range(-2, 3):
+				var off: float = float(stripe) * 1.15
+				draw_rect(Rect2(_world_to_map(side - 0.85, off - 0.2), Vector2(1.7 * sc, 0.4 * sc)), zebra_col)
+				draw_rect(Rect2(_world_to_map(off - 0.2, side - 0.85), Vector2(0.4 * sc, 1.7 * sc)), zebra_col)
+
+		_draw_exit_badge(_world_to_map(0.0, -25.6), "↑ KHU D · TÀI CHÍNH")
+		_draw_exit_badge(_world_to_map(30.5, 0.0), "KHU B →")
+		_draw_exit_badge(_world_to_map(-30.5, 0.0), "← KHU C")
+
+		var buildings: Array[Dictionary] = hud._get_world_buildings()
+		for b: Dictionary in buildings:
+			var v_bpos: Variant = b.get("pos", Vector2.ZERO)
+			var bpos: Vector2 = v_bpos if v_bpos is Vector2 else Vector2.ZERO
+			var v_bsize: Variant = b.get("size", Vector2(8.0, 6.0))
+			var bsize: Vector2 = v_bsize if v_bsize is Vector2 else Vector2(8.0, 6.0)
+			var blbl: String = str(b.get("label", ""))
+			var is_apt: bool = blbl.to_upper().contains("TRỌ") or blbl.to_upper().contains("APT")
+			var b_tl: Vector2 = _world_to_map(bpos.x - bsize.x * 0.5, bpos.y - bsize.y * 0.5)
+			var brect := Rect2(b_tl, Vector2(bsize.x * sc, bsize.y * sc))
+			var fill_c: Color = Color("#463922") if is_apt else Color("#243347")
+			var rim_c: Color = Color("#fbbf24") if is_apt else Color("#4a6382")
+			draw_rect(Rect2(b_tl + Vector2(3, 3), brect.size), Color(0.0, 0.0, 0.0, 0.35))
+			draw_rect(brect, fill_c)
+			draw_rect(brect, rim_c, false, 2.0 if is_apt else 1.4)
+			if blbl != "" and hud.font_bold != null:
+				var t_sz: Vector2 = hud.font_bold.get_string_size(blbl, HORIZONTAL_ALIGNMENT_CENTER, -1, 10)
+				var t_pos: Vector2 = brect.get_center() + Vector2(-t_sz.x * 0.5, 4.0)
+				draw_string(hud.font_bold, t_pos, blbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fde68a") if is_apt else Color("#d4e1f0"))
+
+		var ppos: Vector3 = hud._get_player_pos()
+		var wp_pos: Vector3 = hud._get_active_waypoint()
+		var route_w: PackedVector2Array = hud.build_gps_route_world(Vector2(ppos.x, ppos.z), Vector2(wp_pos.x, wp_pos.z))
+		var route_px := PackedVector2Array()
+		for rpt: Vector2 in route_w:
+			route_px.append(_world_to_map(rpt.x, rpt.y))
+		hud.draw_dashed_polyline(self, route_px, Color(0.22, 0.74, 0.97, 0.32), 7.0, 10.0, 6.0, pulse_time * 30.0)
+		hud.draw_dashed_polyline(self, route_px, Color("#7dd3fc"), 2.8, 10.0, 6.0, pulse_time * 30.0)
+
+		var npcs: Array[Dictionary] = hud._get_world_npcs()
+		for npc: Dictionary in npcs:
+			var v_npos: Variant = npc.get("pos", Vector3.ZERO)
+			var npos: Vector3 = v_npos if v_npos is Vector3 else Vector3.ZERO
+			var v_ncol: Variant = npc.get("color", Color("#6ee7b7"))
+			var ncol: Color = v_ncol if v_ncol is Color else Color("#6ee7b7")
+			var nname: String = str(npc.get("name", "NPC"))
+			var np_px: Vector2 = _world_to_map(npos.x, npos.z)
+			draw_circle(np_px, 5.5, Color("#0a0f17"))
+			draw_circle(np_px, 3.8, ncol)
+			if hud.font_semibold != null:
+				var nsz: Vector2 = hud.font_semibold.get_string_size(nname, HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
+				var tag_pos: Vector2 = np_px + Vector2(-nsz.x - 10.0, -7.0)
+				if npos.z > 0.0:
+					tag_pos = np_px + Vector2(8.0, -7.0)
+				var tag_rect := Rect2(tag_pos - Vector2(3.0, 1.0), Vector2(nsz.x + 6.0, 13.0))
+				draw_rect(tag_rect, Color(0.04, 0.07, 0.11, 0.85))
+				draw_string(hud.font_semibold, tag_pos + Vector2(0.0, 9.0), nname, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ncol.lightened(0.2))
+
+		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
+		var wp_matched: bool = false
+		for lm: Dictionary in landmarks:
+			var v_lpos: Variant = lm.get("pos", Vector3.ZERO)
+			var lpos: Vector3 = v_lpos if v_lpos is Vector3 else Vector3.ZERO
+			var v_lcol: Variant = lm.get("color", Color("#38bdf8"))
+			var lcol: Color = v_lcol if v_lcol is Color else Color("#38bdf8")
+			var ltype: String = str(lm.get("type", ""))
+			var lid: String = str(lm.get("id", ""))
+			var lshort: String = str(lm.get("short", lm.get("name", "")))
+			var lp_px: Vector2 = _world_to_map(lpos.x, lpos.z)
+			var is_wp: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
+			var is_hov: bool = (not hovered_landmark.is_empty() and str(hovered_landmark.get("id", "")) == lid and str(hovered_landmark.get("name", "")) == str(lm.get("name", "")))
+			if is_wp:
+				wp_matched = true
+			var rad: float = 11.5 if (is_wp or is_hov) else 9.2
+			hud.draw_vector_blip(self, lp_px, rad, lcol, ltype, lid, pulse_time, is_wp or is_hov)
+			if lshort != "" and hud.font_semibold != null:
+				var ts: Vector2 = hud.font_semibold.get_string_size(lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+				var pill := Rect2(lp_px + Vector2(-ts.x * 0.5 - 5.0, rad + 4.0), Vector2(ts.x + 10.0, 16.0))
+				draw_rect(pill, Color(0.04, 0.06, 0.10, 0.88))
+				draw_rect(pill, lcol if (is_wp or is_hov) else Color(0.28, 0.38, 0.52, 0.65), false, 1.0)
+				draw_string(hud.font_semibold, pill.position + Vector2(5.0, 12.0), lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffffff") if is_wp else Color("#dbe6f3"))
+
+		if not wp_matched:
+			hud.draw_vector_blip(self, _world_to_map(wp_pos.x, wp_pos.z), 10.0, Color("#38bdf8"), "custom", "custom", pulse_time, true)
+
+		var pl_px: Vector2 = _world_to_map(ppos.x, ppos.z)
+		var pyaw: float = hud._get_player_yaw()
+		var fwd := Vector2(-sin(pyaw), -cos(pyaw))
+		var right := Vector2(cos(pyaw), -sin(pyaw))
+		var cone := PackedVector2Array([
+			pl_px,
+			pl_px + fwd * 30.0 - right * 16.0,
+			pl_px + fwd * 34.0,
+			pl_px + fwd * 30.0 + right * 16.0,
+		])
+		draw_colored_polygon(cone, Color(0.75, 0.92, 1.0, 0.18))
+		var p_arrow := PackedVector2Array([
+			pl_px + fwd * 10.0,
+			pl_px - fwd * 6.5 + right * 6.5,
+			pl_px - fwd * 3.0,
+			pl_px - fwd * 6.5 - right * 6.5,
+		])
+		draw_colored_polygon(p_arrow, Color("#ffffff"))
+		p_arrow.append(p_arrow[0])
+		draw_polyline(p_arrow, Color("#0a0f18"), 1.6, true)
+
+		if rect.has_point(hover_px) and hovered_landmark.is_empty():
+			draw_arc(hover_px, 7.0, 0.0, TAU, 20, Color(0.50, 0.85, 1.0, 0.70), 1.2, true)
+			draw_line(hover_px + Vector2(-10, 0), hover_px + Vector2(-4, 0), Color(0.50, 0.85, 1.0, 0.70), 1.2)
+			draw_line(hover_px + Vector2(4, 0), hover_px + Vector2(10, 0), Color(0.50, 0.85, 1.0, 0.70), 1.2)
+			draw_line(hover_px + Vector2(0, -10), hover_px + Vector2(0, -4), Color(0.50, 0.85, 1.0, 0.70), 1.2)
+			draw_line(hover_px + Vector2(0, 4), hover_px + Vector2(0, 10), Color(0.50, 0.85, 1.0, 0.70), 1.2)
+
+		var nc := Vector2(24.0, 24.0)
+		draw_circle(nc, 13.0, Color(0.05, 0.08, 0.12, 0.92))
+		draw_arc(nc, 13.0, 0.0, TAU, 24, Color("#7dd3fc"), 1.5, true)
+		if hud.font_bold != null:
+			var nsz: Vector2 = hud.font_bold.get_string_size("N", HORIZONTAL_ALIGNMENT_CENTER, -1, 12)
+			draw_string(hud.font_bold, nc + Vector2(-nsz.x * 0.5, 4.5), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#ffffff"))
+
+	func _draw_exit_badge(pos: Vector2, txt: String) -> void:
+		if hud == null or hud.font_bold == null:
+			return
+		var sz: Vector2 = hud.font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+		var r := Rect2(pos - Vector2(sz.x * 0.5 + 7.0, 9.0), Vector2(sz.x + 14.0, 18.0))
+		draw_rect(r, Color(0.08, 0.25, 0.17, 0.92))
+		draw_rect(r, Color("#4ade80"), false, 1.2)
+		draw_string(hud.font_bold, r.position + Vector2(7.0, 13.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ecfdf5"))
