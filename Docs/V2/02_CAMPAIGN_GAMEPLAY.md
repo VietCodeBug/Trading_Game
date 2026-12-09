@@ -4,8 +4,8 @@
 IAN (24) arrives in Margin Bay with a suitcase and a dream of making a living from trading. His landlord is unimpressed. He starts with an empty dirty rental, not a furnished home. The game ends when he chooses what financial freedom means to him. Wealth may rise and fall naturally, even after a mansion is unlocked. Nothing forces the player to lose; a fall from wealth follows actual expenses, positions, or chosen commitments.
 
 ## Loop
-Minute: walk, inspect, pick up, place, clean, use, talk, choose, receive feedback.
-Day: check phone/bills, eat and shower, choose shift or trade, handle market/news and physical events, shop, furnish, settle bills, sleep and read report.
+Minute: inspect quotes and sources, choose size and protection, place or skip the order, read the outcome. Walking, working and handling objects compete for time away from the desk.
+Day: compare the session calendar with shifts and bills, choose exposure before leaving the terminal, then reconcile fills, wages and cash at day end. A deliberate no-trade day is a valid plan. See [the trading loop](17_FOREX_CORE_VI.md).
 Week: review cash vs equity, expenses, resale value, arrears, progress and new opportunities. Choose upgrade, reserve, work or market exposure.
 Chapter: new home/career opportunity, measurable tasks, ending gate. No required lucky trade.
 

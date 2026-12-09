@@ -21,6 +21,8 @@ Revision 2.1 | Design baseline | English content and technical identifiers
 | [14 Sống ở Margin Bay (VI)](14_MARGIN_BAY_LIFE_GAMEPLAY_VI.md) | World, gameplay, production | Branch proposal for neighborhood life, work, trading, housing and campaign playtests |
 | [15 Ca chơi Margin Bay (VI)](15_CA_CHOI_MARGIN_BAY_VI.md) | Gameplay, narrative | Three connected chapters; [playable offline prototype](../../Prototype/MarginBay-CaiNapHop.html) |
 | [16 Margin Bay districts (VI)](16_MARGIN_BAY_DISTRICTS_VI.md) | Level design | Approved concept, compact street plan, buildings and release scope A–D |
+| [17 Thiết kế phiên forex (VI)](17_FOREX_CORE_VI.md) | Design, production | Trading-first loop, mind map, research and scope decisions · designed |
+| [18 Logic sự kiện hài (VI)](18_COMEDY_EVENT_LOGIC_VI.md) | Gameplay, narrative, QA | Runtime diagrams, six encounters, deterministic fill fixtures · designed |
 | [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
 
 ## Authority and changes
@@ -28,7 +30,7 @@ This V2 folder supersedes Docs/00–08. Keep old documents as historical referen
 
 ## Design pillars
 1. Rags to riches to rags: assets, clothing and homes reflect actual player choices.
-2. Life is the gameplay: clean, shop, cook, work, trade, move, talk, furnish.
+2. Forex decisions drive play: interpret information, size a position, manage exposure or sit out, then review the fill. Life in Margin Bay gives those choices deadlines, a need for cash and a recovery path.
 3. Consequences without rigging: market moves independently of the player; no forced bankruptcy or hidden punishment.
 4. Comedy through timing, physical reactions, awkward social situations and financial satire.
 5. Finite campaign with credits and optional sandbox; never an endless mandatory grind.
@@ -38,4 +40,4 @@ This V2 folder supersedes Docs/00–08. Keep old documents as historical referen
 CHR_ = character; Q_ = mission; EVT_ = event; LOC_ = location; IT_ = item SKU; AST_ = model or other art asset; AN_ = animation; SFX_ = sound; UI_ = interface; JOB_ = job; QA_ = test; RX_ = reaction; MEM_ = NPC memory fact; ENC_ = encounter script. Item SKU may map to shared mesh with material variants. No ID reuse after retirement. Documents 10–12 extend and clarify 05; keep release scope in 01. Do not invent new characters or expand maps to implement NPC routines.
 
 ## Current implementation status
-Documentation only. No playable build, imported models, rigged assets, or performance test has been verified. Image concepts are references, not final assets. Engine and target hardware remain to be confirmed.
+The branch includes a [turn-based HTML scenario](../../Prototype/MarginBay-CaiNapHop.html). The production game and the event specifications in 17–18 are at design stage. Image concepts are references, not final assets. Engine and target hardware remain to be confirmed.
