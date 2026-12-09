@@ -17,6 +17,8 @@ Revision 2.1 | Design baseline | English content and technical identifiers
 | [10 NPC behavior and memory](10_NPC_BEHAVIOR_MEMORY.md) | Gameplay engineer, narrative | State machine, traits, schedules, factual memory, relationships |
 | [11 NPC character reactions](11_NPC_CHARACTER_REACTIONS.md) | Narrative, animator | Reaction rules, personalities, English dialogue |
 | [12 NPC encounters and QA](12_NPC_ENCOUNTERS_QA.md) | Gameplay, QA | Scene scripts, integration tests, tickets |
+| [13 Forex newsroom (VI)](13_FOREX_NEWS_GAMEPLAY_VI.md) | Narrative | Optional broadcast scripts and examples |
+| [14 Sống ở Margin Bay (VI)](14_MARGIN_BAY_LIFE_GAMEPLAY_VI.md) | World, gameplay, production | Branch proposal for neighborhood life, work, trading, housing and campaign playtests |
 | [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
 
 ## Authority and changes
