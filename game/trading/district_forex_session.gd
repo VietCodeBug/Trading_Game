@@ -67,15 +67,16 @@ func advance_to(at_minute: int) -> void:
 	if not has_session() or at_minute <= clock_minute:
 		return
 	var first_new := quote_index
-	var stop_fill: Dictionary = {}
+	var limit_fill: Dictionary = {}
 	while quote_index < BULLETINS.size():
 		var event_minute := start_minute + int(BULLETINS[quote_index].offset)
 		if event_minute > at_minute:
 			break
 		quote_index += 1
 		clock_minute = event_minute
-		if _stop_is_triggered():
-			stop_fill = _close("stop")
+		var reason := _triggered_limit()
+		if not reason.is_empty():
+			limit_fill = _close(reason)
 	clock_minute = at_minute
 	if quote_index < BULLETINS.size() or first_new != quote_index or not position.is_empty():
 		_save()
@@ -83,11 +84,11 @@ func advance_to(at_minute: int) -> void:
 		changed.emit()
 		for i in range(first_new, quote_index):
 			bulletin_published.emit(i)
-	if not stop_fill.is_empty():
-		fill_recorded.emit(stop_fill)
+	if not limit_fill.is_empty():
+		fill_recorded.emit(limit_fill)
 
 
-func open_position(side: int, stop: int) -> String:
+func open_position(side: int, stop: int, target := 0) -> String:
 	if not has_session():
 		return "Bắt đầu phiên tập trước khi đặt lệnh."
 	if not position.is_empty():
@@ -95,15 +96,16 @@ func open_position(side: int, stop: int) -> String:
 	if side != 1 and side != -1:
 		return "Chiều lệnh không hợp lệ."
 	var current := quote()
-	if stop < 0 or (stop > 0 and (stop >= current.x if side == 1 else stop <= current.y)):
-		return "Stop của Long phải thấp hơn Bid. Stop của Short phải cao hơn Ask."
+	var error := _validate_limits(side, stop, target)
+	if not error.is_empty():
+		return error
 	var entry := current.y if side == 1 else current.x
 	var margin := margin_for(entry)
 	if balance < margin + FEE:
 		return "Số dư demo không đủ ký quỹ và phí vào lệnh."
 
 	var uid := "%s-%d" % [session_id, fills.size() + 1]
-	position = {"id": uid, "side": side, "entry": entry, "stop": stop, "margin": margin}
+	position = {"id": uid, "side": side, "entry": entry, "stop": stop, "target": target, "margin": margin}
 	balance -= FEE
 	var fill := _append_fill("entry", entry, "manual", -FEE)
 	_save()
@@ -122,10 +124,40 @@ func close_position() -> String:
 	return ""
 
 
-func _stop_is_triggered() -> bool:
-	if position.is_empty() or int(position.stop) == 0:
-		return false
-	return quote().x <= int(position.stop) if int(position.side) == 1 else quote().y >= int(position.stop)
+func update_limits(stop: int, target: int) -> String:
+	if position.is_empty():
+		return "Mở vị thế trước khi đặt chốt lời hoặc cắt lỗ."
+	var error := _validate_limits(int(position.side), stop, target)
+	if not error.is_empty():
+		return error
+	position["stop"] = stop
+	position["target"] = target
+	_save()
+	changed.emit()
+	return ""
+
+
+func _validate_limits(side: int, stop: int, target: int) -> String:
+	var exit_price := quote().x if side == 1 else quote().y
+	if stop < 0 or (stop > 0 and (stop - exit_price) * side >= 0):
+		return "Cắt lỗ Long phải dưới Bid. Cắt lỗ Short phải trên Ask."
+	if target < 0 or (target > 0 and (target - exit_price) * side <= 0):
+		return "Chốt lời Long phải trên Bid. Chốt lời Short phải dưới Ask."
+	return ""
+
+
+func _triggered_limit() -> String:
+	if position.is_empty():
+		return ""
+	var side := int(position.side)
+	var exit_price := quote().x if side == 1 else quote().y
+	var stop := int(position.stop)
+	var target := int(position.target)
+	if stop > 0 and (exit_price - stop) * side <= 0:
+		return "stop"
+	if target > 0 and (exit_price - target) * side >= 0:
+		return "target"
+	return ""
 
 
 func _close(reason: String) -> Dictionary:
@@ -143,7 +175,7 @@ func _append_fill(kind: String, price: int, reason: String, net: int) -> Diction
 	var fill := {
 		"id": "%s-%s" % [position.id, kind], "minute": clock_minute, "kind": kind,
 		"quote": quote_index, "side": position.side, "entry": position.entry, "price": price,
-		"stop": position.stop, "reason": reason, "fee": FEE, "net": net, "balance": balance,
+		"stop": position.stop, "target": position.target, "reason": reason, "fee": FEE, "net": net, "balance": balance,
 	}
 	fills.append(fill)
 	return fill
@@ -179,6 +211,8 @@ func load_saved() -> bool:
 	quote_index = cursor
 	balance = int(data.balance)
 	position = saved_position
+	if not position.is_empty() and not position.has("target"):
+		position["target"] = 0
 	fills.assign(saved_fills)
 	return true
 

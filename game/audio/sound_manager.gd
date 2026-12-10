@@ -122,7 +122,7 @@ func _process(delta: float) -> void:
 		_ensure_initialized()
 
 	_update_loop_fade(_rain_player, _rain_target_active, _rain_target_db, delta, 2.5)
-	_update_loop_fade(_ambient_player, _ambient_target_active, -20.0, delta, 1.8)
+	_update_loop_fade(_ambient_player, _ambient_target_active, -13.0, delta, 2.4)
 	_update_loop_fade(_water_player, _water_target_active, -10.0, delta, 8.0)
 	_update_loop_fade(_pee_player, _pee_target_active, -10.5, delta, 10.0)
 	_update_loop_fade(_moto_player, _moto_target_active, -14.5, delta, 6.0)

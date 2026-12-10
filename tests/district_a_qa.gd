@@ -150,12 +150,25 @@ func _test_apartment_and_jobs() -> void:
 	var bed_used := _interact_at(_furniture_action("FurnBed"))
 	var bed_correct := player.day_number == 2 and is_equal_approx(player.game_minutes, 15.0) and is_equal_approx(player.mood, 65.0)
 	var fridge_used := _interact_at(_furniture_action("FurnFridge"))
-	var restored := is_equal_approx(player.hunger, 53.0) and is_equal_approx(player.thirst, 48.0)
+	var fridge_open_only: bool = hud._fridge_overlay.visible and player.hunger == 25.0 and player.thirst == 24.0
+	var consumed := _press_button(hud._fridge_overlay, "Dùng")
+	var restored := player.hunger == 80.0 and player.thirst == 39.0 and world.fridge.items.size() == 2
+	hud.close_phone()
 	var desk_used := _interact_at(_furniture_action("FurnDeskPC"))
 	var seated := player.is_seated and player.seated_is_pc_desk
 	_key(KEY_E)
-	_check("DA-07", bed_used and bed_correct and fridge_used and restored and desk_used and seated and not player.is_seated,
-		"Bed rolls over midnight, fridge restores needs, PC seat and stand work")
+	_check("DA-07", bed_used and bed_correct and fridge_used and fridge_open_only and consumed and restored and desk_used and seated and not player.is_seated,
+		"Bed rolls over midnight, opening the fridge only shows inventory, Dùng restores needs, PC seat and stand work")
+	_interact_at(_furniture_action("FurnFridge"))
+	player.advance_time(56)
+	hud._refresh_fridge_freshness()
+	var expired: bool = hud._fridge_use_buttons[0].disabled and not world.use_fridge_item(0, true)
+	var removed := _press_button(hud._fridge_overlay, "Bỏ")
+	var loaded := load("res://game/city/district_fridge.gd").new() as RefCounted
+	loaded.initialize(world.fridge_now())
+	_check("DA-22", expired and removed and loaded.items.size() == 1 and loaded.items[0].id == "tra_sua",
+		"Expired food cannot be eaten, can be discarded, and the rest persists")
+	hud.close_phone()
 
 
 func _test_tradex() -> void:
@@ -179,6 +192,23 @@ func _test_tradex() -> void:
 	_press_button(invest_screen, "Bán 1")
 	_check("DA-09", buy_cash == 305 and bought_shares == 1 and player.cash == 425 and stock.shares == 0,
 		"Buy $115 / sell $120: wallet $420 -> $%d -> $%d, shares 0 -> %d -> %d" % [buy_cash, player.cash, bought_shares, stock.shares])
+	stock.price = 100.0
+	_press_button(invest_screen, "Mua 1")
+	_press_button(invest_screen, "Mua 1")
+	hud._stock_stop.text = "90"
+	hud._stock_target.text = "110"
+	var armed := _press_button(invest_screen, "Lưu")
+	stock.price = 114.0
+	hud._check_stock_limits(stock)
+	hud._check_stock_limits(stock)
+	var target_hit: bool = player.cash == 453 and stock.shares == 0 and not stock.has("target")
+	_press_button(invest_screen, "Mua 1")
+	hud._stock_stop.text = "110"
+	_press_button(invest_screen, "Lưu")
+	stock.price = 105.0
+	hud._check_stock_limits(stock)
+	_check("DA-23", armed and target_hit and player.cash == 444 and stock.shares == 0 and not stock.has("stop"),
+		"TradeX automatically closes the full holding once on the next executable quote")
 	hud.close_phone()
 
 
@@ -205,6 +235,20 @@ func _test_food() -> void:
 	_check("DA-11", player.carried_item_id.is_empty() and is_equal_approx(player.hunger, 52.0)
 		and is_equal_approx(player.thirst, 20.0) and is_equal_approx(player.mood, 26.0),
 		"Bánh Mì Trứng from 20/20/20: satiety %.0f, hydration %.0f, mood %.0f" % [player.hunger, player.thirst, player.mood])
+
+	player.cash = 4
+	hud.open_phone_app("food")
+	_press_button(screen, "Đặt $4")
+	hud.close_phone()
+	var picked_for_storage := _pickup_last_item("food_bag")
+	var hunger := player.hunger
+	var opened_fridge := _interact_at(_furniture_action("FurnFridge"))
+	var stored := _press_button(hud._fridge_overlay, "Cất phần ăn đang mang")
+	var last := world.fridge.items.back() as Dictionary
+	_check("DA-24", picked_for_storage and opened_fridge and stored and last.id == "banh_mi"
+		and int(last.expires) > world.fridge_now() and player.carried_item_id.is_empty() and player.hunger == hunger,
+		"GrabBite order moves from the player's hands to the fridge without eating it")
+	hud.close_phone()
 
 
 func _test_parcel() -> void:

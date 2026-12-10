@@ -12,6 +12,9 @@ class Pet:
 	var walk_speed: float
 	var clock := 0.0
 	var is_cat: bool
+	var animation: AnimationPlayer
+	var idle_animation: StringName
+	var walk_animation: StringName
 
 class Bird:
 	var root: Node3D
@@ -41,6 +44,47 @@ func setup(pedestrian_height: float) -> void:
 	_add_bird(Vector3(-24.3, y, -19.9), 0.5)
 	_add_bird(Vector3(-22.8, y, -20.8), 1.8)
 	_add_bird(Vector3(21.7, y, 21.8), 4.4)
+	_add_bird(Vector3(-19.8, y, -8.0), 2.3)
+	_add_bird(Vector3(21.8, y + 0.62, 25.4), 7.2, true)
+	_add_bird(Vector3(-25.5, y, 22.6), 9.3, true)
+	_add_animated_pet("ShibaInu", PackedVector3Array([
+		Vector3(-18.8, y, -7.2), Vector3(-22.4, y, -6.65),
+		Vector3(-25.8, y, -6.65), Vector3(-22.3, y, -7.5),
+	]), 0.21, 0.90)
+	_add_animated_pet("Fox", PackedVector3Array([
+		Vector3(28.8, y, 24.3), Vector3(31.3, y, 25.8),
+		Vector3(30.2, y, 28.2), Vector3(26.0, y, 26.1),
+	]), 0.22, 1.18)
+
+
+func _add_animated_pet(model: String, path: PackedVector3Array, size_factor: float, speed: float) -> void:
+	var scene: PackedScene = load("res://game/assets/district_a/animals/%s.glb" % model)
+	if scene == null:
+		return
+	var pet := Pet.new()
+	pet.root = Node3D.new()
+	pet.root.name = "Bay%s" % model
+	pet.path = path
+	pet.walk_speed = speed
+	pet.root.position = path[0]
+	add_child(pet.root)
+	var mesh := scene.instantiate() as Node3D
+	mesh.scale = Vector3.ONE * size_factor
+	mesh.rotation.y = PI
+	pet.root.add_child(mesh)
+	pet.animation = mesh.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if pet.animation == null:
+		pet.root.queue_free()
+		return
+	for clip in pet.animation.get_animation_list():
+		if clip.ends_with("Walk"):
+			pet.walk_animation = clip
+		elif clip.ends_with("Idle"):
+			pet.idle_animation = clip
+	for clip in [pet.walk_animation, pet.idle_animation]:
+		if not clip.is_empty():
+			pet.animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_pets.append(pet)
 
 
 func set_player(player: Node3D) -> void:
@@ -66,6 +110,11 @@ func _advance_pet(pet: Pet, delta: float) -> void:
 		pet.root.position = pet.root.position.move_toward(next, pet.walk_speed * delta)
 		var target_yaw := atan2(-direction.x, -direction.z)
 		pet.root.rotation.y = lerp_angle(pet.root.rotation.y, target_yaw, 1.0 - exp(-6.0 * delta))
+	if pet.animation:
+		var clip := pet.walk_animation if walking else pet.idle_animation
+		if not clip.is_empty() and clip != pet.animation.current_animation:
+			pet.animation.play(clip, 0.15)
+		return
 	pet.clock += delta * (7.5 if walking else 2.2)
 	pet.torso.position.y = sin(pet.clock * 2.0) * (0.019 if walking else 0.008)
 	pet.tail.rotation.y = sin(pet.clock) * (0.2 if pet.is_cat else 0.48)
@@ -154,21 +203,22 @@ func _add_pet(is_cat: bool, path: PackedVector3Array) -> void:
 	_pets.append(pet)
 
 
-func _add_bird(perch: Vector3, phase: float) -> void:
+func _add_bird(perch: Vector3, phase: float, gull := false) -> void:
 	var bird := Bird.new()
 	bird.root = Node3D.new()
-	bird.root.name = "BayPigeon"
+	bird.root.name = "BayGull" if gull else "BayPigeon"
 	add_child(bird.root)
 	bird.perch = perch
 	bird.clock = phase
 	bird.root.position = perch
-	var feathers := _paint(Color("#78808b"))
-	var dark := _paint(Color("#424c64"))
-	var neck := _paint(Color("#5a7779"))
-	var beak := _paint(Color("#db9665"))
+	bird.root.scale = Vector3(1.27, 1.12, 1.12) if gull else Vector3.ONE
+	var feathers := _paint(Color("#e2e1d5") if gull else Color("#78808b"))
+	var dark := _paint(Color("#606a73") if gull else Color("#424c64"))
+	var neck := _paint(Color("#eee7d5") if gull else Color("#5a7779"))
+	var beak := _paint(Color("#efa64a") if gull else Color("#db9665"))
 	_sphere(bird.root, Vector3(0.0, 0.116, 0.0), Vector3(0.15, 0.17, 0.29), feathers)
 	_sphere(bird.root, Vector3(0.0, 0.176, -0.092), Vector3(0.101, 0.124, 0.109), neck)
-	_sphere(bird.root, Vector3(0.0, 0.222, -0.121), Vector3(0.096, 0.091, 0.104), dark)
+	_sphere(bird.root, Vector3(0.0, 0.222, -0.121), Vector3(0.096, 0.091, 0.104), neck if gull else dark)
 	var bill := _cone(bird.root, Vector3(0.0, 0.219, -0.185), 0.021, 0.067, beak)
 	bill.rotation_degrees.x = -90.0
 	_sphere(bird.root, Vector3(0.0, 0.069, 0.138), Vector3(0.08, 0.035, 0.14), dark)

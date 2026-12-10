@@ -32,9 +32,13 @@ func interact(player: RigTestPlayer) -> void:
 	if active:
 		player.toast_requested.emit("BIG AL · %d/%d vệt rác. Cầm chổi, đứng sát vệt và giữ chuột trái." % [cleaned, SPOTS.size()], Color("#ffcd78"))
 		return
-	if last_paid_day == player.day_number:
+	if not accept(player):
 		player.toast_requested.emit("BIG AL · Phiếu hôm nay đã ký. Mai quay lại nhé.", Color("#a7d5bc"))
-		return
+
+
+func accept(player: RigTestPlayer) -> bool:
+	if active or last_paid_day == player.day_number:
+		return false
 	active = true
 	cleaned = 0
 	spots.clear()
@@ -42,6 +46,7 @@ func interact(player: RigTestPlayer) -> void:
 		spots.append(_make_spot(SPOTS[i], i + 1))
 	sound_requested.emit("ui_open", -7.0, 0.87)
 	player.toast_requested.emit("BIG AL · Quét %d vệt trên vỉa hè rồi quay về lĩnh $%d. Chổi ở cạnh kho." % [SPOTS.size(), WAGE], Color("#ffcd78"))
+	return true
 
 
 func sweep_at(head_pos: Vector3, player: RigTestPlayer) -> void:
@@ -59,7 +64,7 @@ func sweep_at(head_pos: Vector3, player: RigTestPlayer) -> void:
 		sound_requested.emit("broom_sweep", -12.0, 0.75)
 		var info := "BIG AL · Đã quét %d/%d vệt" % [cleaned, SPOTS.size()]
 		if cleaned == SPOTS.size():
-			info += ". Về bảng việc lĩnh công."
+			info += ". Về quầy việc lĩnh công."
 		player.toast_requested.emit(info, Color("#a7d5bc"))
 		return
 

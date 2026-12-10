@@ -16,6 +16,8 @@ class Vehicle:
 	var body: AnimatableBody3D
 	var collider: CollisionShape3D
 	var headlight: SpotLight3D
+	var engine: AudioStreamPlayer3D
+	var engine_tone: float
 	var lane: int
 	var progress: float
 	var speed: float
@@ -30,9 +32,15 @@ var _ew_lamps: Array[StandardMaterial3D] = []
 var _ns_lamps: Array[StandardMaterial3D] = []
 var _clock := 0.0
 var _phase := -1
+var _engine_loop: AudioStreamWAV
 
 
 func setup(spawn_model: Callable, yaw_offset_degrees: float, sidewalk_y: float) -> void:
+	var source: AudioStreamWAV = load("res://game/assets/audio/traffic_motor_loop.wav")
+	if source != null:
+		_engine_loop = source.duplicate()
+		_engine_loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		_engine_loop.loop_end = int(roundf(_engine_loop.get_length() * _engine_loop.mix_rate))
 	_build_signals(sidewalk_y)
 	_add_vehicle(spawn_model, "CarSedanBlue", 0, -24.0, 7.8, Vector3(1.85, 1.45, 4.15), yaw_offset_degrees)
 	_add_vehicle(spawn_model, "PortPickup", 0, -44.0, 6.8, Vector3(1.94, 1.53, 4.45), yaw_offset_degrees)
@@ -44,7 +52,7 @@ func setup(spawn_model: Callable, yaw_offset_degrees: float, sidewalk_y: float) 
 	_set_signal_phase(0)
 
 
-func advance(delta: float, player: Node3D, bike: Node3D) -> void:
+func advance(delta: float, player: Node3D, bike: Node3D, hear_traffic := true) -> void:
 	_clock = fposmod(_clock + delta, HALF_CYCLE * 2.0)
 	var direction_group := 0 if _clock < HALF_CYCLE else 1
 	var direction_time := fmod(_clock, HALF_CYCLE)
@@ -69,8 +77,27 @@ func advance(delta: float, player: Node3D, bike: Node3D) -> void:
 			vehicle.body.hide()
 			vehicle.collider.set_deferred("disabled", true)
 			vehicle.respawn_delay = 1.4 + float(vehicle.lane) * 0.45
+			if vehicle.engine:
+				vehicle.engine.stop()
 		else:
 			vehicle.body.position = _lane_position(vehicle.lane, vehicle.progress)
+			_update_engine(vehicle, player, hear_traffic)
+
+
+func _update_engine(vehicle: Vehicle, listener: Node3D, enabled: bool) -> void:
+	var engine := vehicle.engine
+	if engine == null:
+		return
+	var audible := enabled and is_instance_valid(listener) and listener.global_position.distance_squared_to(vehicle.body.global_position) < 2025.0
+	if not audible:
+		if engine.playing:
+			engine.stop()
+		return
+	var throttle := clampf(vehicle.speed / vehicle.cruise, 0.0, 1.0)
+	engine.pitch_scale = vehicle.engine_tone * lerpf(0.78, 1.20, throttle)
+	engine.volume_db = lerpf(-21.0, -9.0, throttle)
+	if not engine.playing:
+		engine.play(fposmod(float(vehicle.lane) * 0.29 + vehicle.half_length, 1.8))
 
 
 func set_night(amount: float) -> void:
@@ -224,6 +251,17 @@ func _add_vehicle(spawn_model: Callable, model: String, lane: int, progress: flo
 	vehicle.headlight.spot_range = 13.0
 	vehicle.headlight.spot_angle = 33.0
 	vehicle.body.add_child(vehicle.headlight)
+	if _engine_loop != null:
+		vehicle.engine = AudioStreamPlayer3D.new()
+		vehicle.engine.name = "EngineAudio"
+		vehicle.engine.stream = _engine_loop
+		vehicle.engine.position = Vector3(0.0, 0.42, -vehicle.half_length * 0.58)
+		vehicle.engine.unit_size = 9.0
+		vehicle.engine.max_distance = 45.0
+		vehicle.engine.panning_strength = 1.15
+		vehicle.engine.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
+		vehicle.engine_tone = clampf(1.13 - (size.z - 3.5) * 0.16, 0.80, 1.48)
+		vehicle.body.add_child(vehicle.engine)
 	_vehicles.append(vehicle)
 
 

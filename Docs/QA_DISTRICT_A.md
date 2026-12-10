@@ -2,6 +2,24 @@
 
 **Ngày chạy 09/12/2026**
 
+## Cập nhật 10/12/2026 · Điện thoại, Phòng 101 và phố Khu A
+
+**Codex: phát triển**
+
+| Hạng mục | Trong bản chạy |
+|---|---|
+| Điện thoại | Hình nền bến cảng Margin Bay xuất hiện ở màn hình cầm tay 3D và màn hình chính mở bằng `P`. Bảy biểu tượng có ký hiệu riêng. VibeMusic hiển thị hai ảnh bìa có sẵn, danh sách phát có hình thu nhỏ. |
+| Tủ lạnh Phòng 101 | Bấm `E` mở ngăn mát. Mỗi món có ảnh và báo còn tươi, sắp hỏng hoặc đã hỏng theo giờ trong game. Bấm **Dùng** để ăn hoặc uống, **Bỏ** để dọn, hoặc **Cất phần ăn đang mang** sau khi lấy túi GrabBite. Ngăn mát giữ tối đa 9 phần và lưu theo hồ sơ. |
+| Việc làm | Mở **Việc làm** trên điện thoại để xem công và ghim GPS cho Big Al, kho hàng, Bưu Cục. Có thể nhận ca quét từ app. Cầm chổi quét đủ 3 vệt rồi dùng `E` tại quầy **Big Al / Work Desk** để lĩnh $12. Quầy đặt cạnh kho, chỗ trước đây có bảng thử tưới nước. |
+| TradeX | Sau khi mua cổ phiếu, chọn mã rồi đặt **Cắt lỗ (SL)** và **Chốt lời (TP)**. Khi giá khớp chạm mức, toàn bộ vị thế của mã được bán một lần. EUR/USD tại PC Phòng 101 cho đặt hai mức lúc mở hoặc sửa vị thế Long/Short đang chạy, lưu theo phiên và ghi giá thực thi Bid/Ask vào biên lai. |
+| Đường phố | Bảy xe có tiếng máy theo vị trí và thay đổi cao độ theo tốc độ. Tiếng xe ngoài đường tắt khi vào Phòng 101 hoặc nội thất cửa hàng. Thêm chó Shiba, cáo và ba chim, trong đó có hai mòng biển. Bốn mặt tiền có biển tiếng Anh **Mina Market**, **Margin Brew**, **Rita’s Diner** và **Tech 24/7**. |
+
+Cách làm hình dùng ImageGen tích hợp ngày 10/12/2026. Brief nền là tranh in lụa dọc về bến cảng hư cấu, mực xanh ngọc, đèn hổ phách, vùng tối để icon dễ đọc. Brief biển là bốn dải men cổ điển, mỗi cửa hàng có kiểu chữ, màu và câu tên riêng. File dùng trong game nằm ở [nền Margin Bay](../game/assets/ui/margin_bay_wallpaper.webp), [bộ icon](../game/assets/ui/phone_icons/) và [biển hiệu](../game/assets/district_a/signs/). Bố cục tham khảo các cách chừa vùng dễ đọc, dùng chữ in và biển mặt phố. [Pinterest về hình nền](https://guide.pinterest.com/design/best-wallpaper-4k-for-mobile/) · [Pinterest về chữ in](https://guide.pinterest.com/design/gen-z-font-trends/) · [Pinterest về biển mặt phố](https://guide.pinterest.com/food-and-drink/famous-old-baltimore-restaurants-from-the-70s/)
+
+3D Garden yêu cầu đăng nhập để tải tài nguyên. Chó Shiba và cáo trong bản này lấy từ Ultimate Animated Animal Pack của Quaternius, giấy phép CC0. [3D Garden Tools](https://www.3dgarden.app/tools) · [Gói thú Quaternius](https://quaternius.com/packs/ultimateanimatedanimals.html) · [Nguồn hai file GLB và giấy phép](https://github.com/trebeljahr/quaternius-showcase/blob/main/LICENSES.md)
+
+Godot chạy **24/24 ca District A**, **8/8 ca Forex và Việc làm**, **12/12 ca điều khiển** và bài mô phỏng giao thông với **7 xe, 6 pha đèn, 0 vi phạm**. Có ca riêng cho tủ lạnh mở mà chỉ số giữ nguyên, bỏ đồ hỏng, cất GrabBite, tự khớp SL/TP và lưu phiếu EUR/USD. Bản render Windows 1280×800 đã được kiểm tra ở màn hình điện thoại, VibeMusic, Việc làm, ngăn mát, TradeX, quầy Big Al và mặt tiền. Đã đo được tín hiệu tiếng xe ở điểm xuất phát và xác minh các nguồn tiếng xe dừng trong Phòng 101. Godot vẫn có cảnh báo giải phóng tài nguyên âm thanh khi kết thúc lượt Forex headless. [District A](../tests/district_a_qa.gd) · [Forex và Việc làm](../tests/district_forex_qa.gd) · [Giao thông](../tests/district_a_traffic_qa.gd) · [Điều khiển](../tests/player_motion_qa.gd)
+
 ## Cập nhật 10/12/2026 · EUR/USD và ca quét phố
 
 - `FX-01` Long 100 EUR mở tại `1,0813`. Stop `1,0806` khớp theo bid `1,0802` khi Rumb đính chính. Lỗ giá `$0,11`, phí hai lần khớp `$0,10`, số dư `$19,79`.

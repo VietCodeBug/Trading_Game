@@ -552,23 +552,17 @@ static func create_prop_mesh(prop_id: String) -> Node3D:
 			root.add_child(case_mesh)
 
 			var screen := MeshInstance3D.new()
-			var sm := BoxMesh.new()
-			sm.size = Vector3(0.068, 0.144, 0.003)
+			var sm := QuadMesh.new()
+			sm.size = Vector2(0.071, 0.145)
 			screen.mesh = sm
-			screen.position = Vector3(0, 0.078, 0.005)
-			screen.material_override = _make_mat_static(Color("#0e1c2b"), 0.12, 0.0, Color("#15354f"), 1.0)
+			screen.position = Vector3(0, 0.078, 0.0056)
+			var display := StandardMaterial3D.new()
+			display.albedo_texture = load("res://game/assets/ui/margin_bay_wallpaper.webp")
+			display.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			display.uv1_scale.x = 0.87
+			display.uv1_offset.x = 0.065
+			screen.material_override = display
 			root.add_child(screen)
-
-			# Mini candlestick chart bars right on the phone trading screen!
-			for bi in 5:
-				var cb := MeshInstance3D.new()
-				var cm := BoxMesh.new()
-				cm.size = Vector3(0.008, 0.024 + float((bi * 7) % 4) * 0.012, 0.002)
-				cb.mesh = cm
-				cb.position = Vector3(-0.022 + float(bi) * 0.011, 0.078 + (0.008 if bi % 2 == 0 else -0.006), 0.0072)
-				var col := Color("#22e585") if bi != 2 else Color("#ff5252")
-				cb.material_override = _make_mat_static(col, 0.2, 0.0, col, 1.8)
-				root.add_child(cb)
 
 			# Rear camera island so phone looks authentic from 3rd-person / close-up back view too!
 			var cam_bump := MeshInstance3D.new()

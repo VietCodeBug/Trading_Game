@@ -72,6 +72,18 @@ func _test_quote_fixtures() -> void:
 	_expect(opened and loaded and resumed and loaded_again.balance == 1979 and loaded_again.fills.size() == 2,
 		"FX-05 Reload before and after the stop without duplicating fills or fees")
 
+	var target := _fixture("target")
+	var short_target := target.open_position(-1, 0).is_empty()
+	var wrong_side := not target.update_limits(0, 10814).is_empty()
+	var updated := target.update_limits(10820, 10806).is_empty()
+	var reloaded := Forex.new("user://target.json")
+	var persisted := reloaded.load_saved() and int(reloaded.position.get("target", 0)) == 10806
+	reloaded.advance_to(1025)
+	reloaded.advance_to(1040)
+	_expect(short_target and wrong_side and updated and persisted and reloaded.position.is_empty()
+		and reloaded.fills.size() == 2 and reloaded.fills.back().reason == "target"
+		and int(reloaded.fills.back().price) == 10804, "FX-06 Edited short take profit persists and fills once at the ask")
+
 
 func _test_room_101() -> void:
 	var starting_wallet := player.cash
@@ -115,7 +127,9 @@ func _test_room_101() -> void:
 
 func _test_street_shift() -> void:
 	var previous_cash := player.cash
-	var started := _interact_at("street_shift") and world.street_shift.active
+	hud.open_phone_app("jobs")
+	var started := _press(hud.phone_screens["jobs"], "Nhận ca") and world.street_shift.active
+	hud.close_phone()
 	player.pickup_world_item("broom", "Chổi quét")
 	player.set_mouse_locked(true)
 	for spot in Shift.SPOTS:
@@ -126,9 +140,12 @@ func _test_street_shift() -> void:
 		_click(false)
 		await _frames(14)
 	var finished := world.street_shift.cleaned == Shift.SPOTS.size()
+	hud.open_phone_app("jobs")
+	var remote_unpaid := hud._jobs_button.disabled and player.cash == previous_cash
+	hud.close_phone()
 	var paid := _interact_at("street_shift") and player.cash == previous_cash + 12
 	var repeated := _interact_at("street_shift") and not world.street_shift.active and player.cash == previous_cash + 12
-	_expect(started and finished and paid and repeated, "JOB-01 Working broom strokes clear three spots; signed shift pays $12 once")
+	_expect(started and finished and remote_unpaid and paid and repeated, "JOB-01 Phone starts the shift, broom clears three spots and Big Al pays $12 once at the desk")
 
 
 func _test_resume() -> void:

@@ -13,8 +13,14 @@ var last_result: Label
 var report: Label
 var receipt: Label
 var status: Label
+var position_summary: Label
+var position_card: PanelContainer
 var controls: VBoxContainer
 var stop_field: LineEdit
+var target_field: LineEdit
+var limit_fields: HBoxContainer
+var update_button: Button
+var edited_position_id := ""
 var start_button: Button
 var replay_button: Button
 var open_button: Button
@@ -29,10 +35,10 @@ func setup(source: ForexSession, submit: Callable = Callable()) -> void:
 	terminal = submit.is_valid()
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 7)
-	summary = _text(15 if terminal else 12, Color("#8ef1cb"))
+	summary = _text(15 if terminal else 12, Color("#b7dfba"))
 	add_child(summary)
 	chart = QuoteChart.new()
-	chart.custom_minimum_size.y = 88 if terminal else 68
+	chart.custom_minimum_size.y = 116 if terminal else 85
 	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(chart)
 	if terminal:
@@ -41,16 +47,13 @@ func setup(source: ForexSession, submit: Callable = Callable()) -> void:
 		var note := _text(11, Color("#acc2d5"))
 		note.text = "Xem báo giá và biên lai. Gửi lệnh tại bàn PC Phòng 101."
 		add_child(note)
+	position_card = PanelContainer.new()
+	position_card.add_theme_stylebox_override("panel", _stamped_card(Color("#284238"), Color("#96b690")))
+	add_child(position_card)
+	position_summary = _text(13 if terminal else 11, Color("#e3eac8"))
+	position_card.add_child(position_summary)
 	result_card = PanelContainer.new()
-	var result_style := StyleBoxFlat.new()
-	result_style.bg_color = Color("#25353f")
-	result_style.border_color = Color("#b98d53")
-	result_style.border_width_left = 3
-	result_style.content_margin_left = 10.0
-	result_style.content_margin_right = 10.0
-	result_style.content_margin_top = 6.0
-	result_style.content_margin_bottom = 6.0
-	result_card.add_theme_stylebox_override("panel", result_style)
+	result_card.add_theme_stylebox_override("panel", _stamped_card(Color("#3b3426"), Color("#c49b60")))
 	add_child(result_card)
 	last_result = _text(13 if terminal else 11, Color("#ffdaa0"))
 	result_card.add_child(last_result)
@@ -86,15 +89,44 @@ func _build_trade_controls() -> void:
 	for choice in [long_button, short_button]:
 		choice.toggle_mode = true
 		choice.button_group = direction
-	stop_field = LineEdit.new()
-	stop_field.placeholder_text = "Stop tùy chọn · vd 1,0806"
-	stop_field.max_length = 10
-	stop_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ticket.add_child(stop_field)
 	open_button = _button(ticket, "Xác nhận lệnh", func() -> void: _submit("open"))
 	_button(ticket, "Đứng ngoài", func() -> void: _clear_ticket("Đứng ngoài. Phiên và bản tin vẫn tiếp diễn."))
+	limit_fields = HBoxContainer.new()
+	add_child(limit_fields)
+	stop_field = _price_field("Cắt lỗ · SL", Color("#f2a795"))
+	target_field = _price_field("Chốt lời · TP", Color("#8ef1cb"))
+	update_button = _button(limit_fields, "Lưu SL / TP", func() -> void: _submit("limits"))
 	status = _text(12, Color("#efc481"))
 	add_child(status)
+
+
+func _stamped_card(paper: Color, stripe: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = paper
+	style.border_color = stripe
+	style.border_width_left = 3
+	style.content_margin_left = 11.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 7.0
+	style.content_margin_bottom = 7.0
+	return style
+
+
+func _price_field(caption: String, color: Color) -> LineEdit:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	limit_fields.add_child(column)
+	var caption_label := _text(12, color)
+	caption_label.text = caption
+	column.add_child(caption_label)
+	var field := LineEdit.new()
+	field.placeholder_text = "Ví dụ 1,0806"
+	field.max_length = 10
+	field.custom_minimum_size.y = 31
+	field.add_theme_stylebox_override("normal", _stamped_card(Color("#192c26"), color.darkened(0.40)))
+	field.add_theme_stylebox_override("focus", _stamped_card(Color("#233931"), color))
+	column.add_child(field)
+	return field
 
 
 func _pick_side(value: int) -> void:
@@ -109,6 +141,7 @@ func _clear_ticket(message := "") -> void:
 	long_button.set_pressed_no_signal(false)
 	short_button.set_pressed_no_signal(false)
 	stop_field.clear()
+	target_field.clear()
 	_refresh_ticket()
 	status.text = message
 
@@ -127,19 +160,25 @@ func _refresh_ticket() -> void:
 
 func _submit(action: String) -> void:
 	var stop := 0
-	if action == "open":
-		stop = _parse_stop(stop_field.text)
-		if stop < 0:
-			status.text = "Nhập mức Stop tối đa 4 chữ số thập phân hoặc để trống."
+	var target := 0
+	if action in ["open", "limits"]:
+		stop = _parse_price(stop_field.text)
+		target = _parse_price(target_field.text)
+		if stop < 0 or target < 0:
+			status.text = "Nhập giá tối đa 4 chữ số thập phân. Để trống nếu bỏ mức đó."
 			return
-	var error: String = trade.call(action, side, stop)
+	var error: String = trade.call(action, side, stop, target)
 	if error.is_empty():
-		_clear_ticket("Lệnh đã ghi vào nhật ký." if action in ["open", "close"] else "")
+		if action == "limits":
+			status.text = "Đã lưu mức chốt lời và cắt lỗ."
+		else:
+			_clear_ticket("Lệnh đã ghi vào nhật ký." if action in ["open", "close"] else "")
+			_refresh_limits()
 	else:
 		status.text = error
 
 
-func _parse_stop(value: String) -> int:
+func _parse_price(value: String) -> int:
 	var clean := value.strip_edges().replace(",", ".")
 	if clean.is_empty():
 		return 0
@@ -158,11 +197,17 @@ func _refresh() -> void:
 		replay_button.visible = started and session.can_replay()
 		close_button.visible = has_position
 		controls.visible = started and not has_position
+		limit_fields.visible = started
+		update_button.visible = has_position
 		status.visible = started
 		_refresh_ticket()
+		_refresh_limits()
+		if has_position:
+			status.text = "Thoát theo báo giá kế tiếp chạm mức. Xóa số và lưu để bỏ mức."
 	chart.cursor = session.quote_index if started else -1
 	chart.queue_redraw()
 	result_card.hide()
+	position_card.visible = has_position
 	if not started:
 		summary.text = "EUR/USD  ·  DEMO $20,00"
 		report.text = "Phiên tập tại bàn PC Phòng 101. Tin đầu sau 5 phút game, văn bản sau 35 phút."
@@ -172,24 +217,38 @@ func _refresh() -> void:
 	summary.text = "Bid %s  ·  Ask %s   |   Demo %s" % [
 		ForexSession.format_quote(prices.x), ForexSession.format_quote(prices.y), ForexSession.format_money(session.balance),
 	]
-	var note := "PHIÊN RUMB · %s\n" % ForexSession.format_clock(session.start_minute)
+	var note := "Phiên Rumb  /  %s" % ForexSession.format_clock(session.start_minute)
 	if has_position:
 		var direction := int(session.position.side)
 		var exit_quote := prices.x if direction == 1 else prices.y
 		var floating := direction * (exit_quote - int(session.position.entry))
-		note += "%s 100 EUR @ %s  ·  Ký quỹ %s\nStop %s  ·  P/L giá hiện tại %s" % [
+		position_summary.text = "%s 100 EUR @ %s  ·  Ký quỹ %s\nSL %s  ·  TP %s  ·  P/L %s" % [
 			"Long" if direction == 1 else "Short", ForexSession.format_quote(int(session.position.entry)),
 			ForexSession.format_money(int(session.position.margin)),
-			ForexSession.format_quote(int(session.position.stop)) if int(session.position.stop) > 0 else "Chưa đặt",
+			_limit_text(int(session.position.stop), "—"),
+			_limit_text(int(session.position.target), "—"),
 			ForexSession.format_money(floating),
 		]
 	else:
-		note += "Không có vị thế · %d lần khớp · phí %s" % [session.fills.size(), ForexSession.format_money(ForexSession.FEE * session.fills.size())]
+		note += "\nKhông có vị thế · %d lần khớp · phí %s" % [session.fills.size(), ForexSession.format_money(ForexSession.FEE * session.fills.size())]
 		if not session.fills.is_empty() and session.fills.back().kind == "exit":
 			last_result.text = _format_fill(session.fills.back())
 			result_card.show()
 	report.text = note
 	receipt.text = _build_journal()
+
+
+func _refresh_limits() -> void:
+	var current_id := String(session.position.get("id", ""))
+	if current_id == edited_position_id:
+		return
+	edited_position_id = current_id
+	stop_field.text = _limit_text(int(session.position.get("stop", 0)))
+	target_field.text = _limit_text(int(session.position.get("target", 0)))
+
+
+func _limit_text(value: int, empty := "") -> String:
+	return ForexSession.format_quote(value) if value > 0 else empty
 
 
 func _build_journal() -> String:
@@ -215,6 +274,8 @@ func _format_fill(fill: Dictionary) -> String:
 	if fill.kind == "entry":
 		return "Mở %s 100 EUR @ %s · phí vào %s" % [direction, price, ForexSession.format_money(int(fill.fee))]
 	var reason := "Stop %s" % ForexSession.format_quote(int(fill.stop)) if fill.reason == "stop" else "Đóng tay"
+	if fill.reason == "target":
+		reason = "Chốt lời %s" % ForexSession.format_quote(int(fill.target))
 	return "%s %s · vào %s → thoát %s\nP/L giá %s · phí vào + ra %s · ròng %s\nSố dư %s" % [
 		reason, direction, ForexSession.format_quote(int(fill.entry)), price,
 		ForexSession.format_money(int(fill.price_pnl)), ForexSession.format_money(int(fill.fee) * 2),
@@ -245,9 +306,16 @@ class QuoteChart extends Control:
 	var cursor := -1
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#0a1421"))
-		for fraction in [0.25, 0.50, 0.75]:
-			draw_line(Vector2(0.0, size.y * fraction), Vector2(size.x, size.y * fraction), Color("#23394a"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#101f1b"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#486454"), false)
+		for fraction in [0.28, 0.48, 0.68, 0.88]:
+			draw_line(Vector2(0.0, size.y * fraction), Vector2(size.x, size.y * fraction), Color("#2e4438"))
+		var labels := ["Mở phiên", "Bản tin", "Đính chính"]
+		for i in labels.size():
+			var x := lerpf(13.0, size.x - 70.0, float(i) / 2.0)
+			draw_line(Vector2(x, 24), Vector2(x, size.y - 15), Color("#31493c"))
+			var ink := Color("#e8d3a6") if i == cursor else Color("#819889")
+			draw_string(ThemeDB.fallback_font, Vector2(x, size.y - 4), labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, ink)
 		_draw_quote_line(false, Color("#67e1ba"))
 		_draw_quote_line(true, Color("#e9b776"))
 		draw_string(ThemeDB.fallback_font, Vector2(size.x - 66.0, 15.0), "Bid", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#67e1ba"))
@@ -258,7 +326,7 @@ class QuoteChart extends Control:
 		for i in range(cursor + 1):
 			var prices: Vector2i = ForexSession.QUOTES[i]
 			var normalized := (float(prices.y if ask else prices.x) - 10797.0) / 17.0
-			points.append(Vector2(13.0 + (size.x - 26.0) * float(i) / 2.0, size.y * (0.9 - normalized * 0.8)))
+			points.append(Vector2(13.0 + (size.x - 83.0) * float(i) / 2.0, 24.0 + (size.y - 44.0) * (1.0 - normalized)))
 		if points.size() > 1:
 			draw_polyline(points, color, 2.2, true)
 		for point in points:

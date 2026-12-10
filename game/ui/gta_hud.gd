@@ -97,6 +97,21 @@ const ForexSession := preload("res://game/trading/district_forex_session.gd")
 const ForexPanel := preload("res://game/ui/district_forex_panel.gd")
 var _forex: ForexSession
 var _forex_terminal_open := false
+var _fridge_open := false
+var _fridge_overlay: PanelContainer
+var _fridge_rows: VBoxContainer
+var _fridge_store: Button
+var _fridge_count: Label
+var _fridge_minute := -1
+var _fridge_expiry_labels: Array[Label] = []
+var _fridge_use_buttons: Array[Button] = []
+var _jobs_button: Button
+var _jobs_progress: Label
+var _stock_limit_box: PanelContainer
+var _stock_limit_title: Label
+var _stock_stop: LineEdit
+var _stock_target: LineEdit
+var _stock_limit_index := -1
 var _forex_terminal_overlay: ColorRect
 var _forex_news: VBoxContainer
 var _phone_art_atlases: Dictionary = {}
@@ -216,14 +231,17 @@ var _pulse_time: float = 0.0
 var _last_pin_signature: String = ""
 
 const PHONE_ICON_DIR: String = "res://game/assets/ui/phone_icons/"
+const HARBOR_WALLPAPER := "res://game/assets/ui/margin_bay_wallpaper.webp"
+const RoomFridge := preload("res://game/city/district_fridge.gd")
 
 const PHONE_APPS: Array[Dictionary] = [
-	{"id": "invest", "label": "Đầu tư", "file": "icon_invest.png", "color": Color("#10b981"), "glyph": "📈"},
-	{"id": "music", "label": "Nghe nhạc", "file": "icon_music.png", "color": Color("#a855f7"), "glyph": "🎵"},
-	{"id": "food", "label": "Đặt đồ ăn", "file": "icon_food.png", "color": Color("#f97316"), "glyph": "🍔"},
-	{"id": "shop", "label": "Mua đồ", "file": "icon_shop.png", "color": Color("#0ea5e9"), "glyph": "🛒"},
-	{"id": "chat", "label": "Nhắn tin", "file": "icon_chat.png", "color": Color("#22c55e"), "glyph": "💬"},
-	{"id": "news", "label": "Đọc báo", "file": "icon_news.png", "color": Color("#6366f1"), "glyph": "📰"},
+	{"id": "invest", "label": "TradeX", "file": "harbor_trade.svg", "color": Color("#c7d6ac"), "glyph": "↗"},
+	{"id": "music", "label": "VibeMusic", "file": "harbor_vibe.svg", "color": Color("#dcbd9e"), "glyph": "♫"},
+	{"id": "food", "label": "GrabBite", "file": "harbor_bite.svg", "color": Color("#e6bb7d"), "glyph": "🍜"},
+	{"id": "shop", "label": "ShopZone", "file": "harbor_shop.svg", "color": Color("#afc9c9"), "glyph": "▣"},
+	{"id": "chat", "label": "Tin nhắn", "file": "harbor_chat.svg", "color": Color("#c6c6a0"), "glyph": "…"},
+	{"id": "news", "label": "Báo Khu A", "file": "harbor_news.svg", "color": Color("#e3d2ac"), "glyph": "▤"},
+	{"id": "jobs", "label": "Việc làm", "file": "harbor_jobs.svg", "color": Color("#d9a366"), "glyph": "✓"},
 ]
 
 const FALLBACK_MUSIC_TRACKS: Array[Dictionary] = [
@@ -431,18 +449,31 @@ func open_phone_app(app_id: String = "home") -> void:
 	if _dialogue_open:
 		close_dialogue()
 	_forex_terminal_open = false
+	_fridge_open = false
 	_set_phone_open_safe(true)
 	_open_phone_screen(app_id)
 
 
 func close_phone() -> void:
 	_forex_terminal_open = false
+	_fridge_open = false
 	_set_phone_open_safe(false)
+
+
+func open_room_fridge() -> void:
+	if _fridge_overlay == null:
+		_build_fridge_overlay()
+	_forex_terminal_open = false
+	_fridge_open = true
+	_set_phone_open_safe(true)
+	_fridge_overlay.show()
+	_refresh_fridge_rows()
 
 
 func open_forex_terminal() -> void:
 	if _forex_terminal_overlay == null or not player.seated_is_pc_desk:
 		return
+	_fridge_open = false
 	_forex_terminal_open = true
 	_set_phone_open_safe(true)
 	_forex_terminal_overlay.show()
@@ -467,9 +498,14 @@ func _process(delta: float) -> void:
 	var is_phone: bool = _is_phone_open() and (not is_menu) and (not is_dlg)
 	if not is_phone:
 		_forex_terminal_open = false
+		_fridge_open = false
 	if _forex_terminal_overlay != null:
 		_forex_terminal_overlay.visible = _forex_terminal_open
-	var show_phone := is_phone and not _forex_terminal_open
+	if _fridge_overlay != null:
+		_fridge_overlay.visible = _fridge_open
+		if _fridge_open and int(world.call("fridge_now")) != _fridge_minute:
+			_refresh_fridge_freshness()
+	var show_phone := is_phone and not _forex_terminal_open and not _fridge_open
 	var is_placing: bool = _p_bool("placement_mode", false) and (not is_menu) and (not is_phone) and (not is_dlg)
 
 	if menu_overlay != null and menu_overlay.visible != is_menu:
@@ -568,7 +604,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _forex_terminal_open and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+	if (_forex_terminal_open or _fridge_open) and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		close_phone()
 		get_viewport().set_input_as_handled()
 		return
@@ -707,7 +743,7 @@ func _set_phone_open_safe(open: bool) -> void:
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	if phone_panel != null:
-		phone_panel.visible = open and not _forex_terminal_open
+		phone_panel.visible = open and not _forex_terminal_open and not _fridge_open
 		if phone_panel.visible:
 			_refresh_phone_icons_if_missing()
 			_refresh_phone_ui()
@@ -1727,10 +1763,12 @@ func _build_android_smartphone_overlay() -> void:
 	screen_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	oled_frame.add_child(screen_stack)
 
-	# Layer 0: Night-City Android Gradient Wallpaper
-	var wallpaper := AndroidWallpaperControl.new()
+	var wallpaper := TextureRect.new()
 	wallpaper.name = "AndroidWallpaper"
 	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wallpaper.texture = _load_ui_texture(HARBOR_WALLPAPER)
+	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_stack.add_child(wallpaper)
 
@@ -1794,6 +1832,7 @@ func _build_android_smartphone_overlay() -> void:
 		"shop": _build_android_app_shop(),
 		"chat": _build_android_app_chat(),
 		"news": _build_android_app_news(),
+		"jobs": _build_android_app_jobs(),
 	}
 	if _forex:
 		pages_map["forex"] = _build_android_app_forex()
@@ -1931,28 +1970,25 @@ func _build_android_home_screen() -> Control:
 	root.add_theme_constant_override("margin_bottom", 12)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 16)
+	vb.add_theme_constant_override("separation", 12)
 	root.add_child(vb)
 
 	# 1. Clock & Weather Hero Widget
 	var hero_card := PanelContainer.new()
-	hero_card.add_theme_stylebox_override("panel", _glass_style(Color(0.055, 0.085, 0.16, 0.64), 18, Color(0.45, 0.66, 0.88, 0.30), 1, 14, 12))
+	hero_card.add_theme_stylebox_override("panel", _glass_style(Color(0.055, 0.10, 0.09, 0.84), 5, Color("#9d8862"), 1, 14, 9))
 	vb.add_child(hero_card)
 
 	var hvb := VBoxContainer.new()
 	hvb.add_theme_constant_override("separation", 2)
 	hero_card.add_child(hvb)
 
-	lbl_phone_hero_clock = _make_label("16:30", 36, Color("#ffffff"), font_black, true)
-	lbl_phone_hero_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_phone_hero_clock = _make_label("16:30", 33, Color("#f3dfb0"), font_black, true)
 	hvb.add_child(lbl_phone_hero_clock)
 
 	lbl_phone_hero_weather = _make_label("☀️ Nắng đẹp · Khu vực A", 12, Color("#fde68a"), font_bold, true)
-	lbl_phone_hero_weather.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hvb.add_child(lbl_phone_hero_weather)
 
 	lbl_phone_hero_sub = _make_label("Ngày 1 · Margin Bay · Ví $420", 10, Color("#cbd5e1"), font_semibold)
-	lbl_phone_hero_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hvb.add_child(lbl_phone_hero_sub)
 
 	# 2. 3x2 Grid of 6 Android App Icons
@@ -1961,9 +1997,9 @@ func _build_android_home_screen() -> Control:
 	vb.add_child(grid_center)
 
 	var app_grid := GridContainer.new()
-	app_grid.columns = 3
-	app_grid.add_theme_constant_override("h_separation", 16)
-	app_grid.add_theme_constant_override("v_separation", 16)
+	app_grid.columns = 4
+	app_grid.add_theme_constant_override("h_separation", 6)
+	app_grid.add_theme_constant_override("v_separation", 11)
 	grid_center.add_child(app_grid)
 
 	for app: Dictionary in PHONE_APPS:
@@ -1974,7 +2010,7 @@ func _build_android_home_screen() -> Control:
 		var app_glyph: String = str(app["glyph"])
 
 		var tile_vb := VBoxContainer.new()
-		tile_vb.custom_minimum_size = Vector2(78, 86)
+		tile_vb.custom_minimum_size = Vector2(64, 72)
 		tile_vb.add_theme_constant_override("separation", 5)
 		tile_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 		app_grid.add_child(tile_vb)
@@ -1984,7 +2020,7 @@ func _build_android_home_screen() -> Control:
 		tile_vb.add_child(icon_center)
 
 		var icon_holder := Control.new()
-		icon_holder.custom_minimum_size = Vector2(64, 64)
+		icon_holder.custom_minimum_size = Vector2(51, 51)
 		icon_center.add_child(icon_holder)
 
 		var tex: Texture2D = _load_phone_icon_texture(app_file)
@@ -2120,6 +2156,192 @@ func _make_app_shell(title: String, accent: Color, bg_tint: Color) -> Array:
 	return [root, hdr_hb, body_margin]
 
 
+func _build_fridge_overlay() -> void:
+	_fridge_overlay = PanelContainer.new()
+	_fridge_overlay.name = "Room101FridgeInventory"
+	_fridge_overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_fridge_overlay.offset_left = -252.0
+	_fridge_overlay.offset_right = 252.0
+	_fridge_overlay.offset_top = -226.0
+	_fridge_overlay.offset_bottom = 226.0
+	_fridge_overlay.add_theme_stylebox_override("panel", _flat_style(Color("#13282a"), 9, Color("#7eaa9b"), 2, 16, 14))
+	hud_root.add_child(_fridge_overlay)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 9)
+	_fridge_overlay.add_child(content)
+	var header := HBoxContainer.new()
+	content.add_child(header)
+	var title := _make_label("Ngăn mát  /  Phòng 101", 20, Color("#f7e7bf"), font_black)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close := _make_button("Đóng [Esc]", 11, 30)
+	_style_button(close, false, Color("#9bcaba"))
+	close.pressed.connect(close_phone)
+	header.add_child(close)
+	_fridge_count = _make_label("", 11, Color("#a9cbc1"), font_bold)
+	content.add_child(_fridge_count)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_child(scroll)
+	_fridge_rows = VBoxContainer.new()
+	_fridge_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fridge_rows.add_theme_constant_override("separation", 6)
+	scroll.add_child(_fridge_rows)
+	_fridge_store = _make_button("Cất phần ăn đang mang", 12, 35)
+	_style_button(_fridge_store, true, Color("#9bcaba"))
+	_fridge_store.pressed.connect(func() -> void:
+		if world.call("store_fridge_food"):
+			_refresh_fridge_rows()
+	)
+	content.add_child(_fridge_store)
+
+
+func _refresh_fridge_rows() -> void:
+	for row in _fridge_rows.get_children():
+		_fridge_rows.remove_child(row)
+		row.queue_free()
+	_fridge_expiry_labels.clear()
+	_fridge_use_buttons.clear()
+	var fridge: RoomFridge = world.get("fridge")
+	_fridge_count.text = "%d / %d phần ăn" % [fridge.items.size(), RoomFridge.CAPACITY]
+	_fridge_store.disabled = not fridge.has_room() or String(player.get("carried_item_id")) != "food_bag"
+	if fridge.items.is_empty():
+		_fridge_rows.add_child(_make_label("Ngăn mát trống. Có thể cất phần ăn nhận từ GrabBite.", 13, Color("#b1cbc1")))
+	for i in fridge.items.size():
+		var food: Dictionary = RoomFridge.FOODS[fridge.items[i].id]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color("#193736"), 6, Color("#46716a"), 1, 7, 6))
+		_fridge_rows.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		card.add_child(row)
+		row.add_child(_image_card(_phone_tile("margin_bay_editorial", int(food.tile), 2, 3, "harbor_bite.svg"), Vector2(77, 59)))
+		var labels := VBoxContainer.new()
+		labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(labels)
+		labels.add_child(_make_label(String(food.name), 15, Color("#f4e2bd"), font_bold))
+		var expiry := _make_label("", 11, Color("#9bcaba"))
+		_fridge_expiry_labels.append(expiry)
+		labels.add_child(expiry)
+		var action := _make_button("Dùng", 11, 30)
+		_style_button(action, true, Color("#9bcaba"))
+		action.pressed.connect(_submit_fridge_item.bind(i, true))
+		row.add_child(action)
+		_fridge_use_buttons.append(action)
+		var discard := _make_button("Bỏ", 11, 30)
+		_style_button(discard, false, Color("#df9f85"))
+		discard.pressed.connect(_submit_fridge_item.bind(i, false))
+		row.add_child(discard)
+	_refresh_fridge_freshness()
+
+
+func _submit_fridge_item(index: int, eat: bool) -> void:
+	if world.call("use_fridge_item", index, eat):
+		_refresh_fridge_rows()
+
+
+func _refresh_fridge_freshness() -> void:
+	_fridge_minute = int(world.call("fridge_now"))
+	var fridge: RoomFridge = world.get("fridge")
+	for i in fridge.items.size():
+		var remaining := int(fridge.items[i].expires) - _fridge_minute
+		var ttl := "%d giờ %02d phút" % [floori(remaining / 60.0), remaining % 60] if remaining >= 60 else "%d phút" % remaining
+		var badge := _fridge_expiry_labels[i]
+		badge.text = "Đã hỏng" if remaining <= 0 else ("Sắp hỏng · " if remaining <= 90 else "Còn tươi · ") + ttl
+		badge.add_theme_color_override("font_color", Color("#f2a68d") if remaining <= 0 else (Color("#f7ca83") if remaining <= 90 else Color("#a9d5b9")))
+		_fridge_use_buttons[i].disabled = remaining <= 0
+
+
+func _build_android_app_jobs() -> Control:
+	var shell := _make_app_shell("Việc làm  /  Big Al", Color("#b77c4d"), Color("#372b21"))
+	var body: MarginContainer = shell[2]
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	list.add_child(_image_card(_phone_tile("margin_bay_editorial", 4, 2, 3, "harbor_jobs.svg"), Vector2(0, 102)))
+	var shift := _job_card(list, "Quét vỉa hè", "BIG AL", 12, "harbor_jobs.svg")
+	_jobs_progress = _make_label("", 11, Color("#d5bea0"))
+	_jobs_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shift.add_child(_jobs_progress)
+	var actions := HBoxContainer.new()
+	shift.add_child(actions)
+	_jobs_button = _make_button("Nhận ca", 11, 32)
+	_style_button(_jobs_button, true, Color("#d9a366"))
+	_jobs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_jobs_button.pressed.connect(func() -> void:
+		var street_shift: Node = world.get("street_shift")
+		street_shift.call("accept", player)
+		_pin_work("street_shift", "Quầy việc Big Al")
+		_refresh_phone_jobs()
+	)
+	actions.add_child(_jobs_button)
+	_job_pin(actions, "Chỉ đường", "street_shift", "Quầy việc Big Al")
+	var warehouse := _job_card(list, "Bốc xếp", "KHO HÀNG", 22, "harbor_shop.svg")
+	_job_pin(warehouse, "Chỉ đường", "warehouse_job", "Kho hàng")
+	var post := _job_card(list, "Phân loại hàng", "BƯU CỤC", 15, "harbor_news.svg")
+	_job_pin(post, "Chỉ đường", "shipping_station", "Quầy Bưu Cục")
+	return shell[0]
+
+
+func _job_card(parent: VBoxContainer, title: String, location: String, pay: int, icon: String) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _flat_style(Color("#292520"), 5, Color("#735c43"), 1, 8, 7))
+	parent.add_child(card)
+	var column := VBoxContainer.new()
+	card.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var badge := _image_card(_load_phone_icon_texture(icon), Vector2(31, 31))
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	header.add_child(badge)
+	var labels := VBoxContainer.new()
+	labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(labels)
+	labels.add_child(_make_label(location, 9, Color("#cda986"), font_bold))
+	labels.add_child(_make_label(title, 14, Color("#f2e1c1"), font_black))
+	header.add_child(_make_label("$%d" % pay, 14, Color("#f2c37d"), font_black))
+	return column
+
+
+func _job_pin(parent: Container, title: String, id: String, place: String) -> void:
+	var button := _make_button(title, 11, 30)
+	_style_button(button, false, Color("#d9a366"))
+	button.pressed.connect(_pin_work.bind(id, place))
+	parent.add_child(button)
+
+
+func _pin_work(id: String, place: String) -> void:
+	if world != null and world.has_method("work_destination"):
+		_set_waypoint_safe(world.call("work_destination", id), place)
+		_show_toast("GPS · %s" % place, Color("#d9a366"))
+
+
+func _refresh_phone_jobs() -> void:
+	if world == null or not world.has_method("work_destination"):
+		_jobs_button.disabled = true
+		_jobs_progress.text = "Có ca làm tại Khu A."
+		return
+	var shift: Node = world.get("street_shift")
+	var active := bool(shift.get("active"))
+	var paid := int(shift.get("last_paid_day")) == _p_int("day_number", 1)
+	var cleaned := int(shift.get("cleaned"))
+	_jobs_button.disabled = active or paid
+	_jobs_button.text = "Đã nhận ca" if active else ("Đã lĩnh công" if paid else "Nhận ca")
+	if paid:
+		_jobs_progress.text = "Phiếu hôm nay đã ký."
+	elif active and cleaned == 3:
+		_jobs_progress.text = "3/3 vệt sạch. Về quầy Big Al lĩnh công."
+	elif active:
+		_jobs_progress.text = "%d/3 vệt sạch. Cầm chổi rồi giữ chuột trái tại vệt." % cleaned
+	else:
+		_jobs_progress.text = "Quét 3 vệt, lĩnh công tại quầy Big Al."
+
+
 # ------------------------------------------------------------------------------
 # ANDROID APP 1: 📈 Đầu tư (TradeX)
 # ------------------------------------------------------------------------------
@@ -2161,6 +2383,7 @@ func _tick_tradex_market() -> void:
 		if candles.size() > 22:
 			candles.pop_front()
 		st["price"] = next_p
+		_check_stock_limits(st)
 	if phone_panel != null and phone_panel.visible and _active_phone_screen == "invest":
 		_refresh_tradex_ui()
 
@@ -2211,6 +2434,7 @@ func _build_android_app_invest() -> Control:
 	tradex_chart_ctrl.custom_minimum_size = Vector2(0, 96)
 	tradex_chart_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cvb.add_child(tradex_chart_ctrl)
+	_build_stock_limits(vb)
 
 	# 3 Live-Ticking Stock Rows
 	_stock_ui_rows.clear()
@@ -2308,18 +2532,96 @@ func _trade_stock(stock_idx: int, is_buy: bool) -> void:
 		if shares <= 0:
 			_show_toast("Bạn chưa sở hữu cổ phiếu %s nào để bán!" % sym, Color("#f59e0b"))
 			return
-		var profit: float = float(price_int) - float(st["avg_cost"])
-		shares -= 1
-		st["shares"] = shares
-		if shares == 0:
-			st["avg_cost"] = 0.0
-		var mood_delta: float = 5.0 if profit >= 0.0 else -3.0
-		var p_str: String = ("Lời +$%d!" % int(roundf(profit))) if profit >= 0.0 else ("Lỗ -$%d!" % int(roundf(absf(profit))))
-		_apply_cash_and_mood(price_int, mood_delta, "💵 Đã bán 1 %s thu $%d (%s)" % [sym, price_int, p_str], Color("#4ade80") if profit >= 0.0 else Color("#fb923c"))
+		_sell_stock(st, 1, price_int, "Bán tay")
 
 	_selected_stock_idx = stock_idx
 	_refresh_tradex_ui()
 	_refresh_phone_ui()
+
+
+func _build_stock_limits(parent: VBoxContainer) -> void:
+	_stock_limit_box = PanelContainer.new()
+	_stock_limit_box.add_theme_stylebox_override("panel", _flat_style(Color("#19302d"), 5, Color("#628c79"), 1, 8, 7))
+	parent.add_child(_stock_limit_box)
+	var column := VBoxContainer.new()
+	_stock_limit_box.add_child(column)
+	_stock_limit_title = _make_label("", 11, Color("#e7ddba"), font_bold)
+	column.add_child(_stock_limit_title)
+	var fields := HBoxContainer.new()
+	column.add_child(fields)
+	_stock_stop = _stock_price_field(fields, "Cắt lỗ · SL", Color("#f0af9e"))
+	_stock_target = _stock_price_field(fields, "Chốt lời · TP", Color("#a7d9bd"))
+	var save := _make_button("Lưu", 11, 27)
+	_style_button(save, true, Color("#a7d9bd"))
+	save.pressed.connect(_save_stock_limits)
+	fields.add_child(save)
+	column.add_child(_make_label("Theo giá khớp USD. Ô trống sẽ bỏ mức.", 10, Color("#aac1af")))
+	_stock_limit_box.hide()
+
+
+func _stock_price_field(parent: HBoxContainer, caption: String, color: Color) -> LineEdit:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(column)
+	column.add_child(_make_label(caption, 10, color))
+	var field := LineEdit.new()
+	field.placeholder_text = "$"
+	field.max_length = 6
+	field.custom_minimum_size.y = 27
+	field.add_theme_font_size_override("font_size", 11)
+	column.add_child(field)
+	return field
+
+
+func _save_stock_limits() -> void:
+	var st := _stocks[_selected_stock_idx]
+	var stop := _whole_stock_price(_stock_stop.text)
+	var target := _whole_stock_price(_stock_target.text)
+	var price := roundi(float(st.price))
+	if stop < 0 or target < 0 or (stop > 0 and stop >= price) or (target > 0 and target <= price):
+		_show_toast("TradeX · Nhập số USD nguyên. SL dưới $%d, TP trên $%d." % [price, price], Color("#f0af9e"))
+		return
+	if int(st.shares) <= 0:
+		return
+	st["stop"] = stop
+	st["target"] = target
+	_stock_limit_index = -1
+	_refresh_tradex_ui()
+	_show_toast("TradeX · Đã lưu mức thoát %s." % st.sym, Color("#a7d9bd"))
+
+
+func _whole_stock_price(value: String) -> int:
+	var clean := value.strip_edges()
+	if clean.is_empty():
+		return 0
+	if not clean.is_valid_int() or int(clean) <= 0:
+		return -1
+	return int(clean)
+
+
+func _check_stock_limits(stock: Dictionary) -> void:
+	if int(stock.shares) <= 0:
+		return
+	var price := roundi(float(stock.price))
+	var stop := int(stock.get("stop", 0))
+	var target := int(stock.get("target", 0))
+	if stop > 0 and price <= stop:
+		_sell_stock(stock, int(stock.shares), price, "Cắt lỗ")
+	elif target > 0 and price >= target:
+		_sell_stock(stock, int(stock.shares), price, "Chốt lời")
+
+
+func _sell_stock(stock: Dictionary, count: int, price: int, reason: String) -> void:
+	var profit := (float(price) - float(stock.avg_cost)) * count
+	stock["shares"] = int(stock.shares) - count
+	if int(stock.shares) == 0:
+		stock["avg_cost"] = 0.0
+		stock.erase("stop")
+		stock.erase("target")
+		_stock_limit_index = -1
+	var tint := Color("#a7d9bd") if profit >= 0.0 else Color("#f0af9e")
+	_apply_cash_and_mood(price * count, 5.0 if profit >= 0.0 else -3.0,
+		"TradeX · %s %d %s @ $%d · P/L %+.0f" % [reason, count, stock.sym, price, profit], tint)
 
 
 func _apply_cash_and_mood(delta_cash: int, delta_mood: float, toast_msg: String, toast_col: Color) -> void:
@@ -2372,6 +2674,15 @@ func _refresh_tradex_ui() -> void:
 
 	if _selected_stock_idx >= 0 and _selected_stock_idx < _stocks.size():
 		var sel: Dictionary = _stocks[_selected_stock_idx]
+		if _stock_limit_box != null:
+			_stock_limit_box.visible = int(sel.shares) > 0
+			_stock_limit_title.text = "%s  /  THOÁT TOÀN BỘ VỊ THẾ" % sel.sym
+			if _stock_limit_index != _selected_stock_idx:
+				_stock_limit_index = _selected_stock_idx
+				var sl := int(sel.get("stop", 0))
+				var tp := int(sel.get("target", 0))
+				_stock_stop.text = str(sl) if sl > 0 else ""
+				_stock_target.text = str(tp) if tp > 0 else ""
 		var sp: float = float(sel["price"])
 		var sb: float = float(sel["base"])
 		var spct: float = ((sp - sb) / maxf(1.0, sb)) * 100.0
@@ -2389,7 +2700,7 @@ func _refresh_tradex_ui() -> void:
 # ANDROID APP 2: 🎵 Nghe nhạc (VibeMusic)
 # ------------------------------------------------------------------------------
 func _build_android_app_music() -> Control:
-	var shell: Array = _make_app_shell("🎵 VibeMusic · Lo-Fi", Color("#a855f7"), Color("#1e1036"))
+	var shell: Array = _make_app_shell("VibeMusic  /  Lo-Fi", Color("#b87f65"), Color("#3b2b34"))
 	var root: Control = shell[0] as Control
 	var body_margin: MarginContainer = shell[2] as MarginContainer
 
@@ -2397,33 +2708,33 @@ func _build_android_app_music() -> Control:
 	vb.add_theme_constant_override("separation", 9)
 	body_margin.add_child(vb)
 
-	# Modern Album Art Card
 	var art_frame := PanelContainer.new()
-	art_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	art_frame.custom_minimum_size = Vector2(0, 152)
-	art_frame.add_theme_stylebox_override("panel", _glass_style(Color("#120b24"), 16, Color("#c084fc"), 2, 0, 0))
+	art_frame.custom_minimum_size = Vector2(0, 156)
+	art_frame.add_theme_stylebox_override("panel", _flat_style(Color("#3b2b34"), 6, Color("#b28565"), 1, 8, 8))
 	vb.add_child(art_frame)
+	var album := HBoxContainer.new()
+	album.add_theme_constant_override("separation", 13)
+	art_frame.add_child(album)
 
 	music_art_ctrl = AlbumArtControl.new()
-	music_art_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_art_ctrl.custom_minimum_size.x = 102
 	music_art_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	art_frame.add_child(music_art_ctrl)
+	album.add_child(music_art_ctrl)
 
-	# Track Title, Artist & State
 	var meta_vb := VBoxContainer.new()
-	meta_vb.add_theme_constant_override("separation", 2)
-	vb.add_child(meta_vb)
+	meta_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_vb.add_theme_constant_override("separation", 4)
+	album.add_child(meta_vb)
 
-	lbl_music_title = _make_label("Slay the Bells", 16, Color("#ffffff"), font_black, true)
-	lbl_music_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_music_title = _make_label("Slay the Bells", 20, Color("#f6dfb1"), font_black)
+	lbl_music_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meta_vb.add_child(lbl_music_title)
 
-	lbl_music_artist = _make_label("VibeMusic", 11, Color("#d8b4fe"), font_semibold)
-	lbl_music_artist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_music_artist = _make_label("VibeMusic", 11, Color("#e0bbaa"), font_semibold)
 	meta_vb.add_child(lbl_music_artist)
 
-	lbl_music_state = _make_label("⏸ Sẵn sàng phát nhạc", 10, Color("#94a3b8"), font_semibold)
-	lbl_music_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_music_state = _make_label("Đang tạm dừng", 10, Color("#bda5a7"), font_semibold)
 	meta_vb.add_child(lbl_music_state)
 
 	# Transport Buttons: ⏮ Trước / ▶ Phát-Dừng / ⏭ Sau
@@ -2433,7 +2744,7 @@ func _build_android_app_music() -> Control:
 
 	var btn_prev := _make_button("⏮ Trước", 11, 36)
 	btn_prev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_button(btn_prev, false, Color("#a855f7"))
+	_style_button(btn_prev, false, Color("#d3a587"))
 	btn_prev.pressed.connect(func() -> void:
 		_play_ui_sfx("ui_click")
 		_music_prev()
@@ -2442,7 +2753,7 @@ func _build_android_app_music() -> Control:
 
 	btn_music_play = _make_button("▶ Phát", 12, 36)
 	btn_music_play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_button(btn_music_play, true, Color("#a855f7"))
+	_style_button(btn_music_play, true, Color("#d3a587"))
 	btn_music_play.pressed.connect(func() -> void:
 		_play_ui_sfx("ui_click")
 		_music_toggle_play()
@@ -2451,7 +2762,7 @@ func _build_android_app_music() -> Control:
 
 	var btn_next := _make_button("⏭ Sau", 11, 36)
 	btn_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_button(btn_next, false, Color("#a855f7"))
+	_style_button(btn_next, false, Color("#d3a587"))
 	btn_next.pressed.connect(func() -> void:
 		_play_ui_sfx("ui_click")
 		_music_next()
@@ -2460,7 +2771,7 @@ func _build_android_app_music() -> Control:
 
 	# Volume Slider
 	var vol_card := PanelContainer.new()
-	vol_card.add_theme_stylebox_override("panel", _flat_style(Color(0.08, 0.09, 0.16, 0.90), 10, Color(0.32, 0.22, 0.50, 0.55), 1, 10, 6))
+	vol_card.add_theme_stylebox_override("panel", _flat_style(Color("#28242b"), 5, Color("#6c4d52"), 1, 10, 6))
 	vb.add_child(vol_card)
 
 	var vol_vb := VBoxContainer.new()
@@ -2472,7 +2783,7 @@ func _build_android_app_music() -> Control:
 	var vlbl := _make_label("🔊 Âm lượng nhạc", 10, Color("#e9d5ff"), font_bold)
 	vlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol_hdr.add_child(vlbl)
-	lbl_music_vol = _make_label("75%", 10, Color("#c084fc"), font_black)
+	lbl_music_vol = _make_label("75%", 10, Color("#e2b78f"), font_black)
 	vol_hdr.add_child(lbl_music_vol)
 
 	sld_music_vol = HSlider.new()
@@ -2492,13 +2803,15 @@ func _build_android_app_music() -> Control:
 	vol_vb.add_child(sld_music_vol)
 
 	# Playlist Selector
-	vb.add_child(_make_label("DANH SÁCH PHÁT LO-FI:", 10, Color("#c4b5fd"), font_bold))
+	vb.add_child(_make_label("Danh sách phát", 12, Color("#e0bbaa"), font_bold))
 	music_track_buttons.clear()
 	for i: int in range(FALLBACK_MUSIC_TRACKS.size()):
 		var tr_info: Dictionary = FALLBACK_MUSIC_TRACKS[i]
-		var tb := _make_button("♪ %d. %s — %s" % [i + 1, str(tr_info["title"]), str(tr_info["artist"])], 10, 28)
+		var tb := _make_button("%s  ·  %s" % [tr_info.title, tr_info.artist], 10, 33)
 		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.icon = AlbumArtControl.COVERS[i] if i < AlbumArtControl.COVERS.size() else _load_phone_icon_texture("harbor_vibe.svg")
+		tb.add_theme_constant_override("icon_max_width", 21)
 		var tidx: int = i
 		tb.pressed.connect(func() -> void:
 			_play_ui_sfx("ui_click")
@@ -2586,11 +2899,11 @@ func _refresh_music_ui() -> void:
 	if lbl_music_artist != null:
 		lbl_music_artist.text = str(info.get("artist", "VibeMusic"))
 	if lbl_music_state != null:
-		lbl_music_state.text = "● Đang phát nhạc Lo-Fi..." if playing else "⏸ Đang tạm dừng"
-		lbl_music_state.add_theme_color_override("font_color", Color("#86efac") if playing else Color("#94a3b8"))
+		lbl_music_state.text = "● Đang phát" if playing else "Tạm dừng"
+		lbl_music_state.add_theme_color_override("font_color", Color("#b5d8ab") if playing else Color("#d4b5ac"))
 	if btn_music_play != null:
 		btn_music_play.text = "⏸ Dừng" if playing else "▶ Phát"
-		_style_button(btn_music_play, true, Color("#a855f7") if playing else Color("#7c3aed"))
+		_style_button(btn_music_play, true, Color("#d3a587"))
 	if sm != null and sm.has_method("get_music_volume") and sld_music_vol != null:
 		var sm_vol: float = clampf(float(sm.call("get_music_volume")), 0.0, 1.0)
 		_local_music_volume = sm_vol
@@ -2598,7 +2911,7 @@ func _refresh_music_ui() -> void:
 		if lbl_music_vol != null:
 			lbl_music_vol.text = "%d%%" % int(roundf(sm_vol * 100.0))
 	for i: int in range(music_track_buttons.size()):
-		_style_button(music_track_buttons[i], i == idx, Color("#a855f7"))
+		_style_button(music_track_buttons[i], i == idx, Color("#d3a587"))
 	if music_art_ctrl != null:
 		music_art_ctrl.track_idx = idx
 		music_art_ctrl.is_playing = playing
@@ -3030,7 +3343,7 @@ func _build_forex_terminal() -> void:
 	_forex_terminal_overlay.add_child(center)
 	var desk := PanelContainer.new()
 	desk.custom_minimum_size = Vector2(756, 552)
-	desk.add_theme_stylebox_override("panel", _flat_style(Color("#142739"), 8, Color("#4b7b8e"), 1, 18, 15))
+	desk.add_theme_stylebox_override("panel", _flat_style(Color("#172520"), 7, Color("#a39365"), 2, 16, 13))
 	center.add_child(desk)
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 11)
@@ -3038,13 +3351,21 @@ func _build_forex_terminal() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
 	layout.add_child(header)
-	var title := _make_label("TRADEX  /  BÀN PHÒNG 101", 21, Color("#ebf3e7"), font_black)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
+	var mark := _image_card(_load_phone_icon_texture("harbor_trade.svg"), Vector2(36, 36))
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	header.add_child(mark)
+	var branding := VBoxContainer.new()
+	branding.add_theme_constant_override("separation", -2)
+	branding.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(branding)
+	branding.add_child(_make_label("TradeX", 20, Color("#f1e1bb"), font_black))
+	branding.add_child(_make_label("EUR/USD  /  Bàn Phòng 101", 11, Color("#bac3a5"), font_bold))
 	var back := _make_button("Cất [Esc]", 11, 30)
+	_style_button(back, false, Color("#dbbd86"))
 	back.pressed.connect(close_phone)
 	header.add_child(back)
 	var leave := _make_button("Rời bàn", 12, 30)
+	_style_button(leave, false, Color("#dbbd86"))
 	leave.pressed.connect(func() -> void:
 		close_phone()
 		player.stand_up_from_desk()
@@ -3110,6 +3431,8 @@ func _open_phone_screen(screen_id: String) -> void:
 		_refresh_tradex_ui()
 	elif screen_id == "music":
 		_refresh_music_ui()
+	elif screen_id == "jobs":
+		_refresh_phone_jobs()
 	elif screen_id == "shop":
 		_refresh_room_theme_buttons()
 	_refresh_phone_ui()
@@ -4448,53 +4771,6 @@ class PunchHoleCameraControl:
 		draw_arc(c, 6.2, 0.0, TAU, 20, Color(0.22, 0.30, 0.42, 0.80), 1.1, true)
 		draw_circle(c, 3.2, Color("#0f1c30"))
 		draw_circle(c + Vector2(-1.4, -1.4), 1.2, Color(0.55, 0.82, 1.0, 0.75))
-
-
-class AndroidWallpaperControl:
-	extends Control
-
-	func _draw() -> void:
-		if size.x <= 1.0 or size.y <= 1.0:
-			return
-		# Rich Night-City Vertical Gradient (Twilight Indigo -> Deep Violet -> Midnight Teal)
-		var steps: int = 24
-		var c_top := Color("#0a1026")
-		var c_mid := Color("#171d40")
-		var c_bot := Color("#0a2335")
-		for i: int in range(steps):
-			var t0: float = float(i) / float(steps)
-			var t1: float = float(i + 1) / float(steps)
-			var col: Color = c_top.lerp(c_mid, t0 * 2.0) if t0 < 0.5 else c_mid.lerp(c_bot, (t0 - 0.5) * 2.0)
-			draw_rect(Rect2(0.0, t0 * size.y, size.x, (t1 - t0) * size.y + 1.0), col)
-
-		# Ambient Night-City Bokeh Glow Orbs
-		draw_circle(Vector2(size.x * 0.22, size.y * 0.24), 84.0, Color(0.22, 0.58, 0.95, 0.13))
-		draw_circle(Vector2(size.x * 0.82, size.y * 0.38), 96.0, Color(0.65, 0.32, 0.92, 0.12))
-		draw_circle(Vector2(size.x * 0.50, size.y * 0.78), 110.0, Color(0.08, 0.72, 0.65, 0.11))
-
-		# Distant Margin Bay Skyline Silhouette at bottom
-		var base_y: float = size.y - 46.0
-		var blds: Array[Array] = [
-			[0.0, 38.0, 92.0], [34.0, 44.0, 128.0], [74.0, 36.0, 84.0],
-			[108.0, 52.0, 148.0], [156.0, 42.0, 108.0], [194.0, 48.0, 134.0],
-			[238.0, 44.0, 98.0], [278.0, 46.0, 118.0],
-		]
-		var sil_col := Color(0.03, 0.05, 0.095, 0.72)
-		var win_col := Color(1.0, 0.84, 0.45, 0.28)
-		for b: Array in blds:
-			var bx: float = float(b[0])
-			var bw: float = float(b[1])
-			var bh: float = float(b[2])
-			var by: float = base_y - bh
-			draw_rect(Rect2(bx, by, bw, bh + 46.0), sil_col)
-			var wy: float = by + 10.0
-			while wy < base_y - 12.0:
-				var wx: float = bx + 6.0
-				while wx < bx + bw - 8.0:
-					if (int(wx + wy) % 3) != 0:
-						draw_rect(Rect2(wx, wy, 4.0, 5.0), win_col)
-					wx += 10.0
-				wy += 13.0
 
 
 class TradeXChartControl:

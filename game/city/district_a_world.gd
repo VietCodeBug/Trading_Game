@@ -19,6 +19,7 @@ const SKY_SHADER_PATH := "res://game/assets/district_a/sky_district_a.gdshader"
 const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
 const ForexSession := preload("res://game/trading/district_forex_session.gd")
 const StreetShift := preload("res://game/city/district_street_shift.gd")
+const RoomFridge := preload("res://game/city/district_fridge.gd")
 const Traffic := preload("res://game/city/district_a_traffic.gd")
 const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
@@ -71,7 +72,7 @@ const FURN_CATALOG := {
 		"name": "Tủ lạnh Mini",
 		"col": Vector3(0.76, 1.55, 0.76),
 		"interact_id": "apt_fridge",
-		"prompt": "[E] Ăn mì & uống nước mát (+28 Đói, +24 Khát)   |   [F] Di chuyển",
+		"prompt": "[E] Mở ngăn mát   |   [F] Di chuyển",
 		"interact_off": Vector3(0.0, 0.0, 0.95),
 		"radius": 2.25,
 		"is_rug": false,
@@ -250,6 +251,7 @@ var _interior_npcs: Array[NpcResident] = []
 var _active_dialogue_npc: NpcResident = null
 var forex_session := ForexSession.new()
 var street_shift: StreetShift
+var fridge := RoomFridge.new()
 
 func _ready() -> void:
 	_setup_sky_and_lighting()
@@ -301,15 +303,17 @@ func _physics_process(delta: float) -> void:
 	_tick_room_litter()
 	_update_world_items(delta)
 	advance_forex_clock()
+	if _tracked_player is RigTestPlayer:
+		fridge.checkpoint(_game_clock_minute())
 
-func _forex_minute() -> int:
+func _game_clock_minute() -> int:
 	var player := _tracked_player as RigTestPlayer
 	return (player.day_number - 1) * 1440 + floori(player.game_minutes)
 
 func advance_forex_clock() -> void:
 	var player := _tracked_player as RigTestPlayer
 	if is_instance_valid(player) and not player.menu_open and forex_session.has_session():
-		forex_session.advance_to(_forex_minute())
+		forex_session.advance_to(_game_clock_minute())
 
 func use_forex_terminal(player: RigTestPlayer) -> void:
 	if player.seated_is_pc_desk and is_inside_room101(player.global_position):
@@ -317,17 +321,19 @@ func use_forex_terminal(player: RigTestPlayer) -> void:
 		if hud and hud.has_method("open_forex_terminal"):
 			hud.call("open_forex_terminal")
 
-func capture_forex_order(action: String, side := 0, stop := 0) -> String:
+func capture_forex_order(action: String, side := 0, stop := 0, target := 0) -> String:
 	var player := _tracked_player as RigTestPlayer
 	if not is_instance_valid(player) or not player.seated_is_pc_desk or not is_inside_room101(player.global_position) or player.menu_open:
 		return "Ngồi tại bàn PC Phòng 101 để gửi lệnh."
 	advance_forex_clock()
 	match action:
 		"start", "replay":
-			if not forex_session.start(_forex_minute(), action == "replay"):
+			if not forex_session.start(_game_clock_minute(), action == "replay"):
 				return "Phiên đang chạy hoặc còn vị thế mở."
 		"open":
-			return forex_session.open_position(side, stop)
+			return forex_session.open_position(side, stop, target)
+		"limits":
+			return forex_session.update_limits(stop, target)
 		"close":
 			return forex_session.close_position()
 		_:
@@ -347,8 +353,9 @@ func _on_forex_bulletin(index: int) -> void:
 
 func _on_forex_fill(fill: Dictionary) -> void:
 	_play_sfx("scan_beep" if fill.kind == "entry" else "cash_register", -8.0, 0.94)
-	if fill.kind == "exit" and fill.reason == "stop":
-		_tracked_player.toast_requested.emit("TRADEX · Stop khớp %s. Xem biên lai ở EUR/USD." % ForexSession.format_quote(int(fill.price)), Color("#fbbf24"))
+	if fill.kind == "exit" and fill.reason in ["stop", "target"]:
+		var reason := "Chốt lời" if fill.reason == "target" else "Cắt lỗ"
+		_tracked_player.toast_requested.emit("TRADEX · %s khớp %s." % [reason, ForexSession.format_quote(int(fill.price))], Color("#fbbf24"))
 
 func _process(delta: float) -> void:
 	beacon_time += delta
@@ -764,9 +771,7 @@ func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
 			return true
 
 		"apt_fridge":
-			_play_sfx("eat_crunch", -4.0, 1.0)
-			player.modify_stats(28.0, 24.0, 10.0, 6.0, 0, "🍜 Ăn mì & uống nước mát — Đói +28%, Khát +24%")
-			return true
+			return _open_room_fridge()
 
 		"apt_pc":
 			_play_sfx("ui_click", -5.0, 1.0)
@@ -893,14 +898,57 @@ func _handle_furniture_interact(entry: Dictionary, player: RigTestPlayer) -> boo
 			player.advance_time(45.0)
 			return true
 		"FurnFridge":
-			_play_sfx("eat_crunch", -4.0, 1.0)
-			player.modify_stats(28.0, 24.0, 10.0, 6.0, 0, "🍜 Ăn mì & uống nước mát — Đói +28%, Khát +24%")
-			return true
+			return _open_room_fridge()
 		"FurnTVStand":
 			_play_sfx("ui_click", -5.0, 1.1)
 			player.modify_stats(-1.0, -1.0, 1.0, 8.0, 0, "📺 Xem bản tin Tài chính trên TV — Cảm xúc +8%")
 			return true
 	return false
+
+
+func _open_room_fridge() -> bool:
+	var hud := _get_hud()
+	if not hud or not hud.has_method("open_room_fridge"):
+		return false
+	fridge.initialize(_game_clock_minute())
+	_play_sfx("ui_open", -9.0, 0.80)
+	hud.call("open_room_fridge")
+	return true
+
+
+func fridge_now() -> int:
+	return _game_clock_minute()
+
+
+func use_fridge_item(index: int, eat: bool) -> bool:
+	var player := _tracked_player as RigTestPlayer
+	if not is_instance_valid(player) or not is_inside_room101(player.global_position):
+		return false
+	if index < 0 or index >= fridge.items.size():
+		return false
+	var item := fridge.items[index]
+	var now := fridge_now()
+	if eat and int(item.expires) <= now:
+		return false
+	fridge.remove(index, now)
+	if eat:
+		var effects: Vector3 = FOOD_EFFECTS[item.id]
+		var sound := "drink_gulp" if effects.x == 0.0 else "eat_crunch"
+		_play_sfx(sound, -4.0, 1.0)
+		player.modify_stats(effects.x, effects.y, 4.0, effects.z, 0, "NGĂN MÁT · Đã dùng %s." % RoomFridge.FOODS[item.id].name)
+	return true
+
+
+func store_fridge_food() -> bool:
+	var player := _tracked_player as RigTestPlayer
+	if not is_instance_valid(player) or not is_inside_room101(player.global_position) or not fridge.has_room():
+		return false
+	var id := String(player.carried_item_meta.get("food_id", ""))
+	if not RoomFridge.FOODS.has(id) or not player.release_carried_item("food_bag"):
+		return false
+	fridge.store(id, fridge_now())
+	_play_sfx("ui_click", -7.0, 0.8)
+	return true
 
 # ==============================================================================
 # Interactive NPC Dialogue with Subtitles & Choices (NO Robotic TTS!)
@@ -1074,8 +1122,8 @@ func _spawn_startup_world_items() -> void:
 	spawn_world_item("broom", Vector3(-16.2, SIDEWALK_Y + 0.68, -9.2), "Chổi quét", {}, true, Vector3(12.0, 22.0, -14.0))
 	spawn_world_item("broom", Vector3(12.2, SIDEWALK_Y + 0.68, 8.8), "Chổi quét", {}, true, Vector3(-12.0, -155.0, 14.0))
 
-	# 2. Xô nước Greenbound right beside Sand Pouring Patch
-	spawn_world_item("bucket", Vector3(10.5, SIDEWALK_Y + 0.25, 8.2), "Xô nước Greenbound", {}, true, Vector3.ZERO)
+	# 2. Xô nước Greenbound đặt cạnh kho hàng.
+	spawn_world_item("bucket", Vector3(11.2, SIDEWALK_Y + 0.25, 9.0), "Xô nước Greenbound", {}, true, Vector3.ZERO)
 
 	# 3. Máy Scan 3D sitting on Mina Mart checkout stand
 	spawn_world_item("scanner", Vector3(13.8, 1.15, -8.2), "Máy Scan 3D", {}, true, Vector3(0.0, 32.0, 0.0))
@@ -2497,16 +2545,7 @@ func _build_ne_commercial_block() -> void:
 	if not mart_node:
 		_box(self, "MinaMartFallback", mart_pos + Vector3(0, 3.0, 0), Vector3(11.4, 6.0, 8.4), _mat(Color("#2e7d52"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopMinaMartCol", mart_pos + Vector3(0.0, 3.1, 0.0), Vector3(11.6, 6.2, 8.6))
-	_add_glowing_sign(
-		self,
-		"MINA NOODLES MART — SIÊU THỊ KHU A",
-		mart_pos + Vector3(0.0, 4.70, 4.74),
-		Vector2(9.2, 0.96),
-		Color("#0b3622"),
-		Color("#fef08a"),
-		54,
-		0.0
-	)
+	_shopfront_sign("mina_market", mart_pos + Vector3(0, 4.66, 4.80), 7.9, 0.0)
 	_add_floating_tag(self, "🚪 [E] VÀO MINA MART", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
 	interactables.append({
 		"id": "enter_shop:mina_mart",
@@ -2545,9 +2584,7 @@ func _build_ne_commercial_block() -> void:
 	if not cafe_node:
 		_box(self, "CoffeeFallback", cafe_pos + Vector3(0, 2.8, 0), Vector3(8.0, 5.6, 7.6), _mat(Color("#5c3d2e"), 0.75, 0.1), false)
 	_add_collider_box(self, "ShopCoffeeCol", cafe_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.2, 5.6, 7.6))
-	var cafe_lbl := _label3d("MARGIN BREW CAFÉ — CÀ PHÊ ĐÁ $5", 32, Color("#fde68a"), false)
-	cafe_lbl.position = cafe_pos + Vector3(0.0, 4.23, 4.02)
-	add_child(cafe_lbl)
+	_shopfront_sign("margin_brew", cafe_pos + Vector3(0, 4.23, 4.08), 6.2, 0.0)
 	_add_floating_tag(self, "🚪 [E] VÀO MARGIN BREW CAFÉ", cafe_pos + Vector3(0.0, 2.45, 4.45), Color("#fde68a"))
 	interactables.append({
 		"id": "enter_shop:coffee",
@@ -2571,10 +2608,7 @@ func _build_sw_food_and_tech_block() -> void:
 	if not diner_node:
 		_box(self, "DinerFallback", diner_pos + Vector3(0, 2.8, 0), Vector3(10.2, 5.6, 8.0), _mat(Color("#c94336"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopDinerCol", diner_pos + Vector3(0.0, 2.9, 0.0), Vector3(10.4, 5.8, 8.2))
-	var diner_lbl := _label3d("BẾP RITA · PHỞ BÒ & CƠM BÌNH DÂN", 34, Color("#fde68a"), false)
-	diner_lbl.position = diner_pos + Vector3(0.0, 4.58, -4.34)
-	diner_lbl.rotation_degrees.y = 180.0
-	add_child(diner_lbl)
+	_shopfront_sign("ritas_diner", diner_pos + Vector3(0, 4.58, -4.39), 7.6, 180.0)
 	_add_floating_tag(self, "🚪 [E] VÀO QUÁN PHỞ", diner_pos + Vector3(0.0, 2.45, -4.65), Color("#fbbf24"))
 	interactables.append({
 		"id": "enter_shop:diner",
@@ -2594,10 +2628,7 @@ func _build_sw_food_and_tech_block() -> void:
 	if not tech_node:
 		_box(self, "TechFallback", tech_pos + Vector3(0, 2.8, 0), Vector3(8.4, 5.6, 7.6), _mat(Color("#22497a"), 0.65, 0.2), false)
 	_add_collider_box(self, "ShopTech247Col", tech_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.6, 5.6, 7.6))
-	var tech_lbl := _label3d("TECH 24/7 — TIỆN LỢI & SỬA PC", 30, Color("#7dd3fc"), false)
-	tech_lbl.position = tech_pos + Vector3(0.0, 3.75, -4.84)
-	tech_lbl.rotation_degrees.y = 180.0
-	add_child(tech_lbl)
+	_shopfront_sign("tech247", tech_pos + Vector3(0, 3.75, -4.88), 6.0, 180.0)
 	_add_floating_tag(self, "🚪 [E] VÀO TECH 24/7", tech_pos + Vector3(0.0, 2.45, -4.45), Color("#38bdf8"))
 	interactables.append({
 		"id": "enter_shop:tech247",
@@ -2619,7 +2650,7 @@ func _build_sw_food_and_tech_block() -> void:
 	})
 
 # ==============================================================================
-# 7. SE Block — Kho Hàng, Việc Làm & Greenbound Sand Pouring Test Patch
+# 7. SE Block — Kho hàng và quầy việc Big Al
 # ==============================================================================
 func _build_se_warehouse_and_jobs() -> void:
 	var ware_pos := Vector3(15.0, SIDEWALK_Y, 15.0)
@@ -2645,28 +2676,7 @@ func _build_se_warehouse_and_jobs() -> void:
 		"interior_id": "",
 	})
 
-	var sand_pos := Vector3(10.5, SIDEWALK_Y, 7.8)
-	var sand_mat := _mat(Color("#b59465"), 0.94, 0.0)
-	var rim_mat := _mat(Color("#6b5c4d"), 0.85, 0.05)
-	_box(self, "SandPatchRim", sand_pos + Vector3(0.0, 0.03, 0.0), Vector3(4.8, 0.06, 3.8), rim_mat, true)
-	_box(self, "SandPourPatch", sand_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.5, 0.06, 3.5), sand_mat, true)
-	var sand_lbl := _label3d("KHU TƯỚI NƯỚC GREENBOUND\nNhặt [E] Xô nước · Giữ Chuột trái để tưới!", 20, Color("#7dd3fc"), true)
-	sand_lbl.position = sand_pos + Vector3(0.0, 1.35, 0.0)
-	add_child(sand_lbl)
-
-	var jb := Node3D.new()
-	jb.name = "DistrictJobBoard"
-	jb.position = STREET_SHIFT_POINT + Vector3(0.68, 0.0, 0.68)
-	jb.rotation_degrees.y = -135.0
-	add_child(jb)
-	var post_m := _mat(Color("#323b47"), 0.45, 0.72)
-	var board_m := _mat(Color("#b88d5e"), 0.84, 0.0)
-	_box(jb, "PostL", Vector3(-0.98, 1.15, 0), Vector3(0.10, 2.3, 0.10), post_m, true)
-	_box(jb, "PostR", Vector3(0.98, 1.15, 0), Vector3(0.10, 2.3, 0.10), post_m, true)
-	_box(jb, "Board", Vector3(0, 1.55, 0), Vector3(2.05, 1.28, 0.12), board_m, true)
-	var jb_lbl := _label3d("SÂN VIỆC BIG AL\n[E] Nhận ca quét phố · $12\nChổi ở cạnh kho hàng", 19, Color("#fff8e1"), false)
-	jb_lbl.position = Vector3(0.0, 1.58, 0.10)
-	jb.add_child(jb_lbl)
+	_build_work_desk()
 	street_shift = StreetShift.new()
 	street_shift.name = "StreetCleaningShift"
 	add_child(street_shift)
@@ -2675,6 +2685,33 @@ func _build_se_warehouse_and_jobs() -> void:
 		"id": "street_shift", "pos": STREET_SHIFT_POINT,
 		"radius": 2.15, "prompt": "[E] Xem ca quét phố", "interior_id": "",
 	})
+
+
+func _build_work_desk() -> void:
+	var booth := Node3D.new()
+	booth.name = "BigAlWorkDesk"
+	booth.position = STREET_SHIFT_POINT + Vector3(0.0, 0.0, 1.25)
+	booth.rotation_degrees.y = 180.0
+	add_child(booth)
+	var teal := _mat(Color("#155452"), 0.78, 0.0)
+	var pine := _mat(Color("#b8824f"), 0.84, 0.0)
+	var cream := _mat(Color("#d6b481"), 0.80, 0.0)
+	_box(booth, "FrontCounter", Vector3(0, 0.46, 0.43), Vector3(2.0, 0.92, 0.48), teal, true)
+	_box(booth, "CounterTop", Vector3(0, 0.96, 0.47), Vector3(2.2, 0.10, 0.65), pine, false)
+	_box(booth, "BackWall", Vector3(0, 1.12, -0.66), Vector3(2.10, 2.24, 0.10), teal, true)
+	for x in [-0.98, 0.98]:
+		_box(booth, "Post", Vector3(x, 1.12, 0.40), Vector3(0.12, 2.24, 0.12), pine, false)
+	_box(booth, "Canopy", Vector3(0, 2.24, -0.06), Vector3(2.38, 0.12, 1.74), cream, false)
+	_box(booth, "Ledger", Vector3(-0.53, 1.032, 0.48), Vector3(0.26, 0.043, 0.19), cream, false)
+	_add_glowing_sign(booth, "BIG AL  /  WORK DESK", Vector3(0, 1.97, 0.52), Vector2(2.13, 0.31), Color("#274642"), Color("#ffe0a1"), 17, 0.0)
+	_add_omni_light(booth, "DeskLamp", Vector3(0, 1.82, 0.32), Color("#ffd49a"), 1.4, 3.0)
+
+
+func work_destination(id: String) -> Vector3:
+	for entry: Dictionary in interactables:
+		if entry.id == id:
+			return entry.pos
+	return STREET_SHIFT_POINT
 
 func sweep_street_at(head_pos: Vector3, player: RigTestPlayer) -> void:
 	if street_shift and active_interior_id.is_empty():
@@ -2805,7 +2842,10 @@ func _build_live_traffic() -> void:
 
 func _update_traffic(delta: float) -> void:
 	if _traffic:
-		_traffic.advance(delta, _tracked_player, rental_bike_node)
+		var outside := active_interior_id.is_empty()
+		if _tracked_player is RigTestPlayer:
+			outside = outside and not is_inside_room101(_tracked_player.global_position)
+		_traffic.advance(delta, _tracked_player, rental_bike_node, outside)
 
 func _build_ambient_animals() -> void:
 	_animals = AmbientAnimals.new()
@@ -3588,7 +3628,7 @@ func _register_minimap_data() -> void:
 		{"id": "diner", "name": "Bếp Rita · Quán Phở", "short": "Bếp Rita", "pos": Vector3(-13.5, SIDEWALK_Y, 9.0), "color": Color("#f97316"), "type": "food"},
 		{"id": "tech247", "name": "Tech 24/7", "short": "Tech 24/7", "pos": Vector3(-26.0, SIDEWALK_Y, 9.2), "color": Color("#60a5fa"), "type": "tech"},
 		{"id": "warehouse", "name": "Sân việc Big Al", "short": "Sân Big Al", "pos": Vector3(15.0, SIDEWALK_Y, 9.4), "color": Color("#facc15"), "type": "warehouse"},
-		{"id": "street_board", "name": "Bảng ca quét phố", "short": "Ca quét phố", "pos": STREET_SHIFT_POINT, "color": Color("#e8aa59"), "type": "job"},
+		{"id": "street_board", "name": "Quầy việc Big Al", "short": "Big Al", "pos": STREET_SHIFT_POINT, "color": Color("#e8aa59"), "type": "job"},
 		{"id": "courtyard", "name": "Sân tròn Phố Trọ", "short": "Sân tròn", "pos": HOUSING_COURT, "color": Color("#dfb477"), "type": "courtyard"},
 		{"id": "clock_plaza", "name": "Quảng trường Đồng Hồ", "short": "Đồng Hồ", "pos": CLOCK_PLAZA, "color": Color("#f2c985"), "type": "plaza"},
 	]
@@ -3661,6 +3701,30 @@ func _build_apt_fallback(apt_root: Node3D) -> void:
 	_box(apt_root, "FB_FrontR", Vector3(3.05, 1.6, 4.5), Vector3(4.3, 3.2, 0.25), brick, false)
 	_box(apt_root, "FB_Lintel", Vector3(0, 2.8, 4.5), Vector3(1.85, 0.8, 0.25), brick, false)
 	_box(apt_root, "FB_Upper", Vector3(0, 7.6, 0), Vector3(10.4, 8.8, 9.2), plaster, false)
+
+func _shopfront_sign(key: String, pos: Vector3, width: float, yaw: float) -> void:
+	var holder := Node3D.new()
+	holder.name = "ShopSign_%s" % key
+	holder.position = pos
+	holder.rotation_degrees.y = yaw
+	add_child(holder)
+	var sign_size := Vector2(width, width / 6.0)
+	_box(holder, "EnamelFrame", Vector3.ZERO, Vector3(sign_size.x + 0.09, sign_size.y + 0.09, 0.09), _mat(Color("#242e2a"), 0.58, 0.22), false)
+	var art: Texture2D = load(ASSET_DIR + "signs/%s.webp" % key)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = art
+	material.roughness = 0.76
+	material.emission_enabled = true
+	material.emission_texture = art
+	material.emission_energy_multiplier = 0.36
+	var quad := QuadMesh.new()
+	quad.size = sign_size
+	var face := MeshInstance3D.new()
+	face.mesh = quad
+	face.position.z = 0.051
+	face.material_override = material
+	holder.add_child(face)
+
 
 func _add_glowing_sign(
 	parent: Node3D,
