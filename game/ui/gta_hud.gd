@@ -221,8 +221,8 @@ const PHONE_APPS: Array[Dictionary] = [
 ]
 
 const FALLBACK_MUSIC_TRACKS: Array[Dictionary] = [
-	{"id": "music_lofi_1", "title": "Margin Bay Chill", "artist": "Lo-Fi Trader"},
-	{"id": "music_lofi_2", "title": "Coffee & Candles", "artist": "District A Beats"},
+	{"id": "slay_the_bells", "title": "Slay the Bells", "artist": "VibeMusic"},
+	{"id": "steady_flame", "title": "Steady Flame", "artist": "VibeMusic"},
 	{"id": "music_night_drive", "title": "Neon Night Drive", "artist": "Synth City"},
 ]
 
@@ -2375,11 +2375,11 @@ func _build_android_app_music() -> Control:
 	meta_vb.add_theme_constant_override("separation", 2)
 	vb.add_child(meta_vb)
 
-	lbl_music_title = _make_label("Margin Bay Chill", 16, Color("#ffffff"), font_black, true)
+	lbl_music_title = _make_label("Slay the Bells", 16, Color("#ffffff"), font_black, true)
 	lbl_music_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	meta_vb.add_child(lbl_music_title)
 
-	lbl_music_artist = _make_label("Lo-Fi Trader", 11, Color("#d8b4fe"), font_semibold)
+	lbl_music_artist = _make_label("VibeMusic", 11, Color("#d8b4fe"), font_semibold)
 	lbl_music_artist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	meta_vb.add_child(lbl_music_artist)
 
@@ -2543,9 +2543,9 @@ func _refresh_music_ui() -> void:
 			info = raw_info as Dictionary
 
 	if lbl_music_title != null:
-		lbl_music_title.text = str(info.get("title", "Margin Bay Chill"))
+		lbl_music_title.text = str(info.get("title", "Slay the Bells"))
 	if lbl_music_artist != null:
-		lbl_music_artist.text = str(info.get("artist", "Lo-Fi Trader"))
+		lbl_music_artist.text = str(info.get("artist", "VibeMusic"))
 	if lbl_music_state != null:
 		lbl_music_state.text = "● Đang phát nhạc Lo-Fi..." if playing else "⏸ Đang tạm dừng"
 		lbl_music_state.add_theme_color_override("font_color", Color("#86efac") if playing else Color("#94a3b8"))
@@ -4458,12 +4458,20 @@ class MiniSparklineControl:
 class AlbumArtControl:
 	extends Control
 
+	const COVERS := [preload("res://game/assets/ui/covers/slay_the_bells.webp"), preload("res://game/assets/ui/covers/steady_flame.webp")]
+
 	var anim_time: float = 0.0
 	var is_playing: bool = false
 	var track_idx: int = 0
 
 	func _draw() -> void:
 		if size.x <= 1.0 or size.y <= 1.0:
+			return
+		if track_idx >= 0 and track_idx < COVERS.size():
+			var cover: Texture2D = COVERS[track_idx]
+			var fit := minf(size.x / cover.get_width(), size.y / cover.get_height())
+			var extent := cover.get_size() * fit
+			draw_texture_rect(cover, Rect2((size - extent) / 2.0, extent), false)
 			return
 		var palettes: Array[Array] = [
 			[Color("#3b0764"), Color("#7e22ce"), Color("#ec4899")],

@@ -36,8 +36,8 @@ const LOOP_FILES := {
 }
 
 const MUSIC_TRACKS := [
-	{"id": "music_lofi_1", "title": "Margin Bay Chill", "artist": "Lo-Fi Trader"},
-	{"id": "music_lofi_2", "title": "Coffee & Candles", "artist": "District A Beats"},
+	{"id": "slay_the_bells", "file": "slay_the_bells.ogg", "title": "Slay the Bells", "artist": "VibeMusic"},
+	{"id": "steady_flame", "file": "steady_flame.ogg", "title": "Steady Flame", "artist": "VibeMusic"},
 	{"id": "music_night_drive", "title": "Neon Night Drive", "artist": "Synth City"},
 ]
 
@@ -330,10 +330,12 @@ func _preload_all_streams() -> void:
 			_loop_streams[key] = stream
 	for entry in MUSIC_TRACKS:
 		var track_id := String(entry["id"])
-		var path := AUDIO_DIR + track_id + ".wav"
+		var path := AUDIO_DIR + str(entry.get("file", track_id + ".wav"))
 		if ResourceLoader.exists(path):
 			var stream := load(path)
 			_configure_wav_loop(stream)
+			if stream is AudioStreamOggVorbis:
+				stream.loop = true
 			_music_streams[track_id] = stream
 
 
