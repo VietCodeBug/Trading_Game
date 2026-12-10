@@ -2,6 +2,17 @@
 
 **Ngày chạy 09/12/2026**
 
+## Cập nhật 10/12/2026 · EUR/USD và ca quét phố
+
+- `FX-01` Long 100 EUR mở tại `1,0813`. Stop `1,0806` khớp theo bid `1,0802` khi Rumb đính chính. Lỗ giá `$0,11`, phí hai lần khớp `$0,10`, số dư `$19,79`.
+- `FX-02` Short 100 EUR mở tại `1,0811`, đóng theo ask `1,0804`. Lãi giá `$0,07`, lỗ ròng `$0,03` sau phí, số dư `$19,97`.
+- `FX-03` Đứng ngoài hoặc nhập stop sai giữ số dư `$20` và không sinh phí. Hai mốc giá vẫn giống lượt Long và Short.
+- `FX-04` Chạy từ thao tác ngồi PC và xác nhận phiếu. Bản đồ giữ nguyên giờ và quote. Nghỉ giường 45 phút xử lý tin và stop theo đúng thứ tự. MarginNews và TradeX trên điện thoại đọc lại được hai tin, quote và journal. Ví giữ nguyên.
+- `FX-05` và `FX-05B` tải lại giữa hai tin và sau lần khớp stop. Giữ cùng session, giờ, số dư và biên lai. Không ghi trùng lệnh hoặc phí.
+- `JOB-01` Nhận ca từ bảng, dùng thao tác quét thật làm sạch ba vệt, về nhận `$12`. Tương tác lại trong cùng ngày giữ nguyên ví.
+
+Đã mở bản render Windows 1280×800 để kiểm tra phiếu Short, lịch tin trên điện thoại và biên lai `$19,97`. Một lượt headless có cảnh báo khi giải phóng stream `land.wav` và `city_ambient_loop.wav` lúc thoát. [Bộ kiểm thử Forex và ca quét phố](../tests/district_forex_qa.gd)
+
 ## Tái kiểm sau cập nhật District A
 
 - Godot 4.7.2 chạy **21/21 ca District A**. Sáu lỗi Godot ghi ở baseline bên dưới đều qua tái kiểm. Bưu Cục vẫn có ca làm `$15`; thùng rác giờ nhận túi rác từ phòng 101 và tăng tâm trạng khi vứt, bỏ thưởng `$8` khi tương tác tay không.
@@ -91,6 +102,7 @@ $godotQa = 'D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.e
 & $godotQa --headless --path . --fixed-fps 60 --script res://tests/district_a_qa.gd
 & $godotQa --headless --path . --fixed-fps 60 --script res://tests/player_motion_qa.gd
 & $godotQa --headless --path . --script res://tests/district_a_traffic_qa.gd
+& $godotQa --headless --path . --fixed-fps 60 --script res://tests/district_forex_qa.gd
 node tests/margin_bay_prototype_qa.cjs 64c99b7
 ```
 

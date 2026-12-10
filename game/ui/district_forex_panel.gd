@@ -1,0 +1,265 @@
+extends VBoxContainer
+
+const ForexSession := preload("res://game/trading/district_forex_session.gd")
+
+var session: ForexSession
+var trade: Callable
+var terminal := false
+var side := 0
+var summary: Label
+var chart: QuoteChart
+var result_card: PanelContainer
+var last_result: Label
+var report: Label
+var receipt: Label
+var status: Label
+var controls: VBoxContainer
+var stop_field: LineEdit
+var start_button: Button
+var replay_button: Button
+var open_button: Button
+var close_button: Button
+var long_button: Button
+var short_button: Button
+
+
+func setup(source: ForexSession, submit: Callable = Callable()) -> void:
+	session = source
+	trade = submit
+	terminal = submit.is_valid()
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation", 7)
+	summary = _text(15 if terminal else 12, Color("#8ef1cb"))
+	add_child(summary)
+	chart = QuoteChart.new()
+	chart.custom_minimum_size.y = 88 if terminal else 68
+	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(chart)
+	if terminal:
+		_build_trade_controls()
+	else:
+		var note := _text(11, Color("#acc2d5"))
+		note.text = "Xem báo giá và biên lai. Gửi lệnh tại bàn PC Phòng 101."
+		add_child(note)
+	result_card = PanelContainer.new()
+	var result_style := StyleBoxFlat.new()
+	result_style.bg_color = Color("#25353f")
+	result_style.border_color = Color("#b98d53")
+	result_style.border_width_left = 3
+	result_style.content_margin_left = 10.0
+	result_style.content_margin_right = 10.0
+	result_style.content_margin_top = 6.0
+	result_style.content_margin_bottom = 6.0
+	result_card.add_theme_stylebox_override("panel", result_style)
+	add_child(result_card)
+	last_result = _text(13 if terminal else 11, Color("#ffdaa0"))
+	result_card.add_child(last_result)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	var history := VBoxContainer.new()
+	history.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	history.add_theme_constant_override("separation", 11)
+	scroll.add_child(history)
+	report = _text(12, Color("#9fc2de"))
+	history.add_child(report)
+	receipt = _text(13 if terminal else 12, Color("#f0eadb"))
+	history.add_child(receipt)
+	session.changed.connect(_refresh)
+	_refresh()
+
+
+func _build_trade_controls() -> void:
+	var actions := HBoxContainer.new()
+	add_child(actions)
+	start_button = _button(actions, "Bắt đầu phiên tập", func() -> void: _submit("start"))
+	replay_button = _button(actions, "Chơi lại phiên tập", func() -> void: _submit("replay"))
+	close_button = _button(actions, "Đóng vị thế tại giá hiện tại", func() -> void: _submit("close"))
+	controls = VBoxContainer.new()
+	add_child(controls)
+	var ticket := HBoxContainer.new()
+	controls.add_child(ticket)
+	var direction := ButtonGroup.new()
+	long_button = _button(ticket, "Long 100 EUR", func() -> void: _pick_side(1))
+	short_button = _button(ticket, "Short 100 EUR", func() -> void: _pick_side(-1))
+	for choice in [long_button, short_button]:
+		choice.toggle_mode = true
+		choice.button_group = direction
+	stop_field = LineEdit.new()
+	stop_field.placeholder_text = "Stop tùy chọn · vd 1,0806"
+	stop_field.max_length = 10
+	stop_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ticket.add_child(stop_field)
+	open_button = _button(ticket, "Xác nhận lệnh", func() -> void: _submit("open"))
+	_button(ticket, "Đứng ngoài", func() -> void: _clear_ticket("Đứng ngoài. Phiên và bản tin vẫn tiếp diễn."))
+	status = _text(12, Color("#efc481"))
+	add_child(status)
+
+
+func _pick_side(value: int) -> void:
+	side = value
+	long_button.set_pressed_no_signal(value == 1)
+	short_button.set_pressed_no_signal(value == -1)
+	_refresh_ticket()
+
+
+func _clear_ticket(message := "") -> void:
+	side = 0
+	long_button.set_pressed_no_signal(false)
+	short_button.set_pressed_no_signal(false)
+	stop_field.clear()
+	_refresh_ticket()
+	status.text = message
+
+
+func _refresh_ticket() -> void:
+	open_button.disabled = side == 0
+	var quote := session.quote()
+	if side == 0:
+		status.text = "Chọn chiều hoặc đứng ngoài · 100 EUR · phí $0,05/lần khớp"
+	else:
+		var entry := quote.y if side == 1 else quote.x
+		status.text = "Giá vào %s · ký quỹ %s · phí vào $0,05" % [
+			ForexSession.format_quote(entry), ForexSession.format_money(ForexSession.margin_for(entry)),
+		]
+
+
+func _submit(action: String) -> void:
+	var stop := 0
+	if action == "open":
+		stop = _parse_stop(stop_field.text)
+		if stop < 0:
+			status.text = "Nhập mức Stop tối đa 4 chữ số thập phân hoặc để trống."
+			return
+	var error: String = trade.call(action, side, stop)
+	if error.is_empty():
+		_clear_ticket("Lệnh đã ghi vào nhật ký." if action in ["open", "close"] else "")
+	else:
+		status.text = error
+
+
+func _parse_stop(value: String) -> int:
+	var clean := value.strip_edges().replace(",", ".")
+	if clean.is_empty():
+		return 0
+	var parts := clean.split(".")
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int() or parts[1].length() > 4:
+		return -1
+	var pips := int(parts[0]) * 10000 + int(parts[1].rpad(4, "0"))
+	return pips if pips > 0 and not clean.contains("-") and not clean.contains("+") else -1
+
+
+func _refresh() -> void:
+	var started := session.has_session()
+	var has_position := not session.position.is_empty()
+	if terminal:
+		start_button.visible = not started
+		replay_button.visible = started and session.can_replay()
+		close_button.visible = has_position
+		controls.visible = started and not has_position
+		status.visible = started
+		_refresh_ticket()
+	chart.cursor = session.quote_index if started else -1
+	chart.queue_redraw()
+	result_card.hide()
+	if not started:
+		summary.text = "EUR/USD  ·  DEMO $20,00"
+		report.text = "Phiên tập tại bàn PC Phòng 101. Tin đầu sau 5 phút game, văn bản sau 35 phút."
+		receipt.text = ""
+		return
+	var prices := session.quote()
+	summary.text = "Bid %s  ·  Ask %s   |   Demo %s" % [
+		ForexSession.format_quote(prices.x), ForexSession.format_quote(prices.y), ForexSession.format_money(session.balance),
+	]
+	var note := "PHIÊN RUMB · %s\n" % ForexSession.format_clock(session.start_minute)
+	if has_position:
+		var direction := int(session.position.side)
+		var exit_quote := prices.x if direction == 1 else prices.y
+		var floating := direction * (exit_quote - int(session.position.entry))
+		note += "%s 100 EUR @ %s  ·  Ký quỹ %s\nStop %s  ·  P/L giá hiện tại %s" % [
+			"Long" if direction == 1 else "Short", ForexSession.format_quote(int(session.position.entry)),
+			ForexSession.format_money(int(session.position.margin)),
+			ForexSession.format_quote(int(session.position.stop)) if int(session.position.stop) > 0 else "Chưa đặt",
+			ForexSession.format_money(floating),
+		]
+	else:
+		note += "Không có vị thế · %d lần khớp · phí %s" % [session.fills.size(), ForexSession.format_money(ForexSession.FEE * session.fills.size())]
+		if not session.fills.is_empty() and session.fills.back().kind == "exit":
+			last_result.text = _format_fill(session.fills.back())
+			result_card.show()
+	report.text = note
+	receipt.text = _build_journal()
+
+
+func _build_journal() -> String:
+	var records: Array[Dictionary] = []
+	for i in session.quote_index:
+		var news: Dictionary = ForexSession.BULLETINS[i]
+		records.append({"minute": session.start_minute + int(news.offset), "order": i, "text": "%s\n%s" % [news.title, news.source]})
+	for i in session.fills.size():
+		var fill := session.fills[i]
+		records.append({"minute": int(fill.minute), "order": i + ForexSession.BULLETINS.size(), "text": _format_fill(fill)})
+	records.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.order < b.order if a.minute == b.minute else a.minute < b.minute
+	)
+	var lines: PackedStringArray = ["NHẬT KÝ PHIÊN"]
+	for record in records:
+		lines.append("%s  ·  %s" % [ForexSession.format_clock(record.minute), record.text])
+	return "\n\n".join(lines)
+
+
+func _format_fill(fill: Dictionary) -> String:
+	var direction := "Long" if int(fill.side) == 1 else "Short"
+	var price := ForexSession.format_quote(int(fill.price))
+	if fill.kind == "entry":
+		return "Mở %s 100 EUR @ %s · phí vào %s" % [direction, price, ForexSession.format_money(int(fill.fee))]
+	var reason := "Stop %s" % ForexSession.format_quote(int(fill.stop)) if fill.reason == "stop" else "Đóng tay"
+	return "%s %s · vào %s → thoát %s\nP/L giá %s · phí vào + ra %s · ròng %s\nSố dư %s" % [
+		reason, direction, ForexSession.format_quote(int(fill.entry)), price,
+		ForexSession.format_money(int(fill.price_pnl)), ForexSession.format_money(int(fill.fee) * 2),
+		ForexSession.format_money(int(fill.net)), ForexSession.format_money(int(fill.balance)),
+	]
+
+
+func _text(font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
+
+
+func _button(parent: Node, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = 32
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+
+class QuoteChart extends Control:
+	var cursor := -1
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#0a1421"))
+		for fraction in [0.25, 0.50, 0.75]:
+			draw_line(Vector2(0.0, size.y * fraction), Vector2(size.x, size.y * fraction), Color("#23394a"))
+		_draw_quote_line(false, Color("#67e1ba"))
+		_draw_quote_line(true, Color("#e9b776"))
+		draw_string(ThemeDB.fallback_font, Vector2(size.x - 66.0, 15.0), "Bid", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#67e1ba"))
+		draw_string(ThemeDB.fallback_font, Vector2(size.x - 32.0, 15.0), "Ask", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e9b776"))
+
+	func _draw_quote_line(ask: bool, color: Color) -> void:
+		var points := PackedVector2Array()
+		for i in range(cursor + 1):
+			var prices: Vector2i = ForexSession.QUOTES[i]
+			var normalized := (float(prices.y if ask else prices.x) - 10797.0) / 17.0
+			points.append(Vector2(13.0 + (size.x - 26.0) * float(i) / 2.0, size.y * (0.9 - normalized * 0.8)))
+		if points.size() > 1:
+			draw_polyline(points, color, 2.2, true)
+		for point in points:
+			draw_circle(point, 3.0, color)

@@ -882,6 +882,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: Key = event.physical_keycode
+		if kc in [KEY_ENTER, KEY_KP_ENTER] and seated_is_pc_desk and not phone_app_open and not menu_open:
+			if arena and arena.has_method("use_forex_terminal"):
+				arena.use_forex_terminal(self)
+				return
 		if kc == KEY_ESCAPE:
 			if phone_app_open:
 				set_phone_app_open(false)
@@ -2092,12 +2096,14 @@ func _update_broom_pose(delta: float, show_body: bool) -> void:
 	var action_held := fp_viewmodel.action_hold or rig.preview_anim_id == "AN_JOB_SWEEP"
 	var sweeping := (action_held and is_on_floor() and not menu_open
 		and not phone_app_open and not dialogue_open and not dev_panel_open)
+	var stroke_contact := false
 	_broom_blend = move_toward(_broom_blend, 1.0 if sweeping else 0.0, delta * 6.0)
 	if sweeping:
 		var prev_phase := _broom_phase
 		_broom_phase = fposmod(_broom_phase + delta / 0.82, 1.0)
 		if prev_phase < 0.16 and _broom_phase >= 0.16:
 			_play_sfx("broom_sweep", -6.0, randf_range(0.94, 1.06))
+		stroke_contact = prev_phase < 0.43 and _broom_phase >= 0.43
 	elif _broom_blend <= 0.0:
 		_broom_phase = 0.0
 
@@ -2118,6 +2124,8 @@ func _update_broom_pose(delta: float, show_body: bool) -> void:
 		if not contact.is_empty():
 			low.y = (contact.position as Vector3).y + 0.081
 	low.y += lift + (1.0 - _broom_blend) * 0.11
+	if stroke_contact and rig.preview_anim_id.is_empty() and arena and arena.has_method("sweep_street_at"):
+		arena.sweep_street_at(low, self)
 
 	var upper := model_root.to_global(Vector3(
 		dominant_side * (0.11 + stroke * 0.13), 1.03 if is_crouching else 1.36, 0.27,

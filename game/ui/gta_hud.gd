@@ -93,6 +93,12 @@ var phone_sms_badge: PanelContainer
 var lbl_phone_sms_badge: Label
 var _active_phone_screen: String = "home"
 var _local_phone_open: bool = false
+const ForexSession := preload("res://game/trading/district_forex_session.gd")
+const ForexPanel := preload("res://game/ui/district_forex_panel.gd")
+var _forex: ForexSession
+var _forex_terminal_open := false
+var _forex_terminal_overlay: ColorRect
+var _forex_news: VBoxContainer
 var _phone_art_atlases: Dictionary = {}
 
 # Android App 1: TradeX (Live-ticking stocks)
@@ -261,11 +267,16 @@ func setup(target_player: RigTestPlayer, target_world: Node) -> void:
 	player = target_player
 	world = target_world
 	layer = 20
+	if world is DistrictAWorld:
+		_forex = world.forex_session
 
 	_init_fonts()
 	_init_tradex_stocks()
 	_init_default_sms()
 	_build_ui()
+	if _forex:
+		_build_forex_terminal()
+		_forex.changed.connect(_refresh_forex_news)
 
 	if player != null:
 		if player.has_signal("state_changed") and not player.is_connected("state_changed", _on_player_state_changed):
@@ -419,12 +430,22 @@ func push_phone_sms(sender: String, body: String) -> void:
 func open_phone_app(app_id: String = "home") -> void:
 	if _dialogue_open:
 		close_dialogue()
+	_forex_terminal_open = false
 	_set_phone_open_safe(true)
 	_open_phone_screen(app_id)
 
 
 func close_phone() -> void:
+	_forex_terminal_open = false
 	_set_phone_open_safe(false)
+
+
+func open_forex_terminal() -> void:
+	if _forex_terminal_overlay == null or not player.seated_is_pc_desk:
+		return
+	_forex_terminal_open = true
+	_set_phone_open_safe(true)
+	_forex_terminal_overlay.show()
 
 
 # ==============================================================================
@@ -444,6 +465,11 @@ func _process(delta: float) -> void:
 	var is_dev: bool = _is_dev_open()
 	var is_dlg: bool = _dialogue_open and (not is_menu)
 	var is_phone: bool = _is_phone_open() and (not is_menu) and (not is_dlg)
+	if not is_phone:
+		_forex_terminal_open = false
+	if _forex_terminal_overlay != null:
+		_forex_terminal_overlay.visible = _forex_terminal_open
+	var show_phone := is_phone and not _forex_terminal_open
 	var is_placing: bool = _p_bool("placement_mode", false) and (not is_menu) and (not is_phone) and (not is_dlg)
 
 	if menu_overlay != null and menu_overlay.visible != is_menu:
@@ -457,9 +483,9 @@ func _process(delta: float) -> void:
 		gameplay_layer.visible = not is_menu
 	if dev_drawer != null and dev_drawer.visible != is_dev:
 		dev_drawer.visible = is_dev
-	if phone_panel != null and phone_panel.visible != is_phone:
-		phone_panel.visible = is_phone
-		if is_phone:
+	if phone_panel != null and phone_panel.visible != show_phone:
+		phone_panel.visible = show_phone
+		if show_phone:
 			_refresh_phone_icons_if_missing()
 			_refresh_phone_ui()
 			_refresh_tradex_ui()
@@ -542,6 +568,10 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _forex_terminal_open and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		close_phone()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not _dialogue_open:
 		if _is_menu_open() and _active_menu_tab != 0:
 			_select_menu_tab(0)
@@ -677,8 +707,8 @@ func _set_phone_open_safe(open: bool) -> void:
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 	if phone_panel != null:
-		phone_panel.visible = open
-		if open:
+		phone_panel.visible = open and not _forex_terminal_open
+		if phone_panel.visible:
 			_refresh_phone_icons_if_missing()
 			_refresh_phone_ui()
 			_refresh_tradex_ui()
@@ -1765,6 +1795,8 @@ func _build_android_smartphone_overlay() -> void:
 		"chat": _build_android_app_chat(),
 		"news": _build_android_app_news(),
 	}
+	if _forex:
+		pages_map["forex"] = _build_android_app_forex()
 	for k: Variant in pages_map.keys():
 		var key_str: String = str(k)
 		var pg: Control = pages_map[k] as Control
@@ -1792,7 +1824,9 @@ func _build_android_smartphone_overlay() -> void:
 	_style_button(btn_back, false, Color("#7dd3fc"))
 	btn_back.pressed.connect(func() -> void:
 		_play_ui_sfx("ui_click")
-		if _active_phone_screen != "home":
+		if _active_phone_screen == "forex":
+			_open_phone_screen("invest")
+		elif _active_phone_screen != "home":
 			_open_phone_screen("home")
 		else:
 			_set_phone_open_safe(false)
@@ -2150,6 +2184,11 @@ func _build_android_app_invest() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 8)
 	scroll.add_child(vb)
+	if _forex:
+		var forex_button := _make_button("EUR/USD · Báo giá và nhật ký", 12, 36)
+		_style_button(forex_button, true, Color("#43cfa4"))
+		forex_button.pressed.connect(func() -> void: _open_phone_screen("forex"))
+		vb.add_child(forex_button)
 
 	# Featured Candlestick / Sparkline Chart Card
 	var chart_card := PanelContainer.new()
@@ -2918,6 +2957,11 @@ func _build_android_app_news() -> Control:
 	vb.add_child(w_card)
 	lbl_phone_weather_status = _make_label("☀️ Nắng đẹp · 16:30", 11, Color("#eeecbb"), font_bold)
 	w_card.add_child(lbl_phone_weather_status)
+	if _forex:
+		_forex_news = VBoxContainer.new()
+		_forex_news.add_theme_constant_override("separation", 6)
+		vb.add_child(_forex_news)
+		_refresh_forex_news()
 
 	vb.add_child(_news_card(
 		"ĐÓNG CỬA PHIÊN",
@@ -2965,6 +3009,87 @@ func _news_card(section: String, headline: String, body: String, photo: Texture2
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(summary)
 	return card
+
+
+func _build_android_app_forex() -> Control:
+	var shell := _make_app_shell("TradeX · EUR/USD", Color("#8ef1cb"), Color("#15283a"))
+	var fx_panel := ForexPanel.new()
+	fx_panel.setup(_forex)
+	shell[2].add_child(fx_panel)
+	return shell[0]
+
+
+func _build_forex_terminal() -> void:
+	_forex_terminal_overlay = ColorRect.new()
+	_forex_terminal_overlay.color = Color(0.03, 0.07, 0.13, 0.85)
+	_forex_terminal_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_forex_terminal_overlay.hide()
+	hud_root.add_child(_forex_terminal_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_forex_terminal_overlay.add_child(center)
+	var desk := PanelContainer.new()
+	desk.custom_minimum_size = Vector2(756, 552)
+	desk.add_theme_stylebox_override("panel", _flat_style(Color("#142739"), 8, Color("#4b7b8e"), 1, 18, 15))
+	center.add_child(desk)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 11)
+	desk.add_child(layout)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	layout.add_child(header)
+	var title := _make_label("TRADEX  /  BÀN PHÒNG 101", 21, Color("#ebf3e7"), font_black)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var back := _make_button("Cất [Esc]", 11, 30)
+	back.pressed.connect(close_phone)
+	header.add_child(back)
+	var leave := _make_button("Rời bàn", 12, 30)
+	leave.pressed.connect(func() -> void:
+		close_phone()
+		player.stand_up_from_desk()
+	)
+	header.add_child(leave)
+	var panel := ForexPanel.new()
+	panel.setup(_forex, Callable(world, "capture_forex_order"))
+	layout.add_child(panel)
+
+
+func _refresh_forex_news() -> void:
+	if _forex_news == null:
+		return
+	for child in _forex_news.get_children():
+		_forex_news.remove_child(child)
+		child.queue_free()
+	var title := _make_label("LỊCH EUR/USD · HỌP BÁO RUMB", 12, Color("#c5e5d6"), font_black)
+	_forex_news.add_child(title)
+	if not _forex.has_session():
+		var info := _make_label("Ngồi tại bàn Phòng 101 rồi bấm Enter để mở phiên tập.", 11, Color("#dedfc7"), font_semibold)
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_forex_news.add_child(info)
+		return
+	for i in ForexSession.BULLETINS.size():
+		var news: Dictionary = ForexSession.BULLETINS[i]
+		var clock := ForexSession.format_clock(_forex.start_minute + int(news.offset))
+		var published := i < _forex.quote_index
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color("#f1e8cd"), 4, Color("#85a491"), 1, 9, 7))
+		_forex_news.add_child(card)
+		var content := VBoxContainer.new()
+		card.add_child(content)
+		var source := _make_label("%s · %s" % [clock, news.source], 10, Color("#286356"), font_bold)
+		source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(source)
+		var headline := _make_label(str(news.title) if published else "Chờ phát hành", 13, Color("#263744"), font_black)
+		headline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(headline)
+		if published:
+			var body := _make_label(str(news.body), 11, Color("#384b43"), font_regular)
+			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			content.add_child(body)
+	var journal := _make_button("Mở báo giá và nhật ký EUR/USD", 11, 30)
+	journal.pressed.connect(func() -> void: _open_phone_screen("forex"))
+	_forex_news.add_child(journal)
 
 
 func _open_phone_screen(screen_id: String) -> void:
@@ -3130,7 +3255,7 @@ func _build_menu_tab_controls() -> Control:
 			["1 / 2 / 3", "Tay không / Điện thoại / Vật đang mang"],
 			["Chuột trái", "Dùng vật đang cầm, ăn, quét hoặc đổ nước"],
 			["G", "Ném vật đang mang. Nhắm vào thùng để ném rác."],
-			["R", "Đổ đầy xô khi cầm xô. Ngoài chế độ kê đồ, đưa IAN về điểm đầu."],
+			["R", "Đổ đầy xô khi đang cầm xô."],
 			["W A S D / Space", "Ga, lái và phanh xe thuê / Phanh tay"],
 		],
 		"KÊ ĐỒ PHÒNG 101": [
@@ -3141,6 +3266,7 @@ func _build_menu_tab_controls() -> Control:
 			["Chuột trái", "Đặt khi hình xem trước chuyển xanh"],
 			["Esc / Chuột phải", "Hủy kê đồ"],
 			["E", "Bỏ rác khi đứng cạnh thùng"],
+			["Enter khi ngồi PC", "Mở phiên EUR/USD. Điện thoại xem tin, giá và biên lai."],
 		],
 	}
 	for section: String in controls:

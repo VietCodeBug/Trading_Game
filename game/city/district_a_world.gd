@@ -17,6 +17,8 @@ const ASSET_DIR := "res://game/assets/district_a/"
 const TEX_DIR := "res://game/assets/district_a/textures/"
 const SKY_SHADER_PATH := "res://game/assets/district_a/sky_district_a.gdshader"
 const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
+const ForexSession := preload("res://game/trading/district_forex_session.gd")
+const StreetShift := preload("res://game/city/district_street_shift.gd")
 const Traffic := preload("res://game/city/district_a_traffic.gd")
 const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
@@ -34,6 +36,7 @@ const SIDEWALK_Y := 0.14
 const APT_POS := Vector3(-14.0, SIDEWALK_Y, -14.0)
 const BUU_CUC_PALLET_POS := Vector3(-7.6, 0.75, -8.5)
 const TRASH_BIN_POS := Vector3(-21.2, SIDEWALK_Y, -9.5)
+const STREET_SHIFT_POINT := Vector3(5.92, SIDEWALK_Y, 6.12)
 const ROOM_LITTER_INTERVAL := 45.0
 const MAX_ROOM_LITTER := 3
 const ROOM_LITTER_SPOTS := [Vector2(-1.9, -2.6), Vector2(2.8, 1.7), Vector2(-3.6, -0.6), Vector2(2.9, -1.8), Vector2(0.6, -2.7)]
@@ -245,6 +248,8 @@ var active_interior_id: String = ""
 var _shop_transitioning: bool = false
 var _interior_npcs: Array[NpcResident] = []
 var _active_dialogue_npc: NpcResident = null
+var forex_session := ForexSession.new()
+var street_shift: StreetShift
 
 func _ready() -> void:
 	_setup_sky_and_lighting()
@@ -295,6 +300,55 @@ func _physics_process(delta: float) -> void:
 	_update_traffic(delta)
 	_tick_room_litter()
 	_update_world_items(delta)
+	advance_forex_clock()
+
+func _forex_minute() -> int:
+	var player := _tracked_player as RigTestPlayer
+	return (player.day_number - 1) * 1440 + floori(player.game_minutes)
+
+func advance_forex_clock() -> void:
+	var player := _tracked_player as RigTestPlayer
+	if is_instance_valid(player) and not player.menu_open and forex_session.has_session():
+		forex_session.advance_to(_forex_minute())
+
+func use_forex_terminal(player: RigTestPlayer) -> void:
+	if player.seated_is_pc_desk and is_inside_room101(player.global_position):
+		var hud := _get_hud()
+		if hud and hud.has_method("open_forex_terminal"):
+			hud.call("open_forex_terminal")
+
+func capture_forex_order(action: String, side := 0, stop := 0) -> String:
+	var player := _tracked_player as RigTestPlayer
+	if not is_instance_valid(player) or not player.seated_is_pc_desk or not is_inside_room101(player.global_position) or player.menu_open:
+		return "Ngồi tại bàn PC Phòng 101 để gửi lệnh."
+	advance_forex_clock()
+	match action:
+		"start", "replay":
+			if not forex_session.start(_forex_minute(), action == "replay"):
+				return "Phiên đang chạy hoặc còn vị thế mở."
+		"open":
+			return forex_session.open_position(side, stop)
+		"close":
+			return forex_session.close_position()
+		_:
+			return "Thao tác EUR/USD không hợp lệ."
+	return ""
+
+func _on_forex_bulletin(index: int) -> void:
+	var player := _tracked_player as RigTestPlayer
+	var story: Dictionary = ForexSession.BULLETINS[index]
+	_play_sfx("sms_notify", -9.0, 0.92 + index * 0.13)
+	player.toast_requested.emit("MARGINNEWS · %s" % story.title, Color("#7dd3fc"))
+	if seat_anchor:
+		var light := _add_omni_light(self, "ForexBulletinFlash", seat_anchor.global_position + Vector3.UP * 0.96, Color("#64c4ff"), 1.35, 2.8)
+		var fade := light.create_tween()
+		fade.tween_property(light, "light_energy", 0.0, 1.1)
+		fade.tween_callback(light.queue_free)
+
+func _on_forex_fill(fill: Dictionary) -> void:
+	_play_sfx("scan_beep" if fill.kind == "entry" else "cash_register", -8.0, 0.94)
+	if fill.kind == "exit" and fill.reason == "stop":
+		_tracked_player.toast_requested.emit("TRADEX · Stop khớp %s. Xem biên lai ở EUR/USD." % ForexSession.format_quote(int(fill.price)), Color("#fbbf24"))
 
 func _process(delta: float) -> void:
 	beacon_time += delta
@@ -357,6 +411,13 @@ func _play_npc_blip(blip_key: String) -> void:
 # ==============================================================================
 func spawn_npcs(target_player: Node3D) -> void:
 	_tracked_player = target_player
+	var player := target_player as RigTestPlayer
+	if player and forex_session.load_saved():
+		player.day_number = floori(forex_session.clock_minute / 1440.0) + 1
+		player.game_minutes = float(forex_session.clock_minute % 1440)
+	if not forex_session.bulletin_published.is_connected(_on_forex_bulletin):
+		forex_session.bulletin_published.connect(_on_forex_bulletin)
+		forex_session.fill_recorded.connect(_on_forex_fill)
 	if _animals:
 		_animals.set_player(target_player)
 	for old_npc in npcs:
@@ -526,6 +587,8 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 		else:
 			best_id = "stand_up"
 			best_prompt = "[E] Đứng dậy   |   [V] Đổi góc nhìn"
+			if _tracked_player is RigTestPlayer and _tracked_player.seated_is_pc_desk:
+				best_prompt = "[Enter] Mở TradeX tại PC   |   [E] Đứng dậy"
 	elif _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "parcel" and is_inside_room101(player_pos):
 		best_id = "open_carried_parcel"
 		best_prompt = "[E] Mở kiện và chọn chỗ kê   |   [G] Mở kiện tại chỗ"
@@ -563,6 +626,8 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 				best_prompt = String(item.prompt)
 				if best_id == "trash_zone" and _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "trash":
 					best_prompt = "[E] Bỏ túi rác vào thùng   |   [G] Ném túi rác"
+				if best_id == "street_shift" and _tracked_player is RigTestPlayer:
+					best_prompt = street_shift.interaction_text(_tracked_player.day_number)
 
 		# 3. Rental Motorbike (when outside and not currently riding)
 		if active_interior_id == "":
@@ -780,6 +845,9 @@ func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
 				_action_cooldowns["warehouse"] = 6.0
 				_play_sfx("cash_register", -3.0, 0.95)
 				player.modify_stats(-10.0, -12.0, 4.0, -2.0, 22, "🏭 Hoàn thành ca bốc vác kho hàng! +$22")
+			return true
+		"street_shift":
+			street_shift.interact(player)
 			return true
 
 	return false
@@ -2588,7 +2656,7 @@ func _build_se_warehouse_and_jobs() -> void:
 
 	var jb := Node3D.new()
 	jb.name = "DistrictJobBoard"
-	jb.position = Vector3(6.6, SIDEWALK_Y, 6.8)
+	jb.position = STREET_SHIFT_POINT + Vector3(0.68, 0.0, 0.68)
 	jb.rotation_degrees.y = -135.0
 	add_child(jb)
 	var post_m := _mat(Color("#323b47"), 0.45, 0.72)
@@ -2596,9 +2664,21 @@ func _build_se_warehouse_and_jobs() -> void:
 	_box(jb, "PostL", Vector3(-0.98, 1.15, 0), Vector3(0.10, 2.3, 0.10), post_m, true)
 	_box(jb, "PostR", Vector3(0.98, 1.15, 0), Vector3(0.10, 2.3, 0.10), post_m, true)
 	_box(jb, "Board", Vector3(0, 1.55, 0), Vector3(2.05, 1.28, 0.12), board_m, true)
-	var jb_lbl := _label3d("BẢNG VIỆC LÀM KHU A\n• Phân loại Bưu cục (+$15)\n• Dọn khu thùng rác (+$8)\n• Bốc xếp kho hàng (+$22)\n• Đặt đồ online qua Phone [P]", 18, Color("#fff8e1"), false)
+	var jb_lbl := _label3d("SÂN VIỆC BIG AL\n[E] Nhận ca quét phố · $12\nChổi ở cạnh kho hàng", 19, Color("#fff8e1"), false)
 	jb_lbl.position = Vector3(0.0, 1.58, 0.10)
 	jb.add_child(jb_lbl)
+	street_shift = StreetShift.new()
+	street_shift.name = "StreetCleaningShift"
+	add_child(street_shift)
+	street_shift.sound_requested.connect(_play_sfx)
+	interactables.append({
+		"id": "street_shift", "pos": STREET_SHIFT_POINT,
+		"radius": 2.15, "prompt": "[E] Xem ca quét phố", "interior_id": "",
+	})
+
+func sweep_street_at(head_pos: Vector3, player: RigTestPlayer) -> void:
+	if street_shift and active_interior_id.is_empty():
+		street_shift.sweep_at(head_pos, player)
 
 # ==============================================================================
 # 8. Living Urban Details: Trees, Parked Cars, Streetlamps, Traffic Lights
@@ -3508,6 +3588,7 @@ func _register_minimap_data() -> void:
 		{"id": "diner", "name": "Bếp Rita · Quán Phở", "short": "Bếp Rita", "pos": Vector3(-13.5, SIDEWALK_Y, 9.0), "color": Color("#f97316"), "type": "food"},
 		{"id": "tech247", "name": "Tech 24/7", "short": "Tech 24/7", "pos": Vector3(-26.0, SIDEWALK_Y, 9.2), "color": Color("#60a5fa"), "type": "tech"},
 		{"id": "warehouse", "name": "Sân việc Big Al", "short": "Sân Big Al", "pos": Vector3(15.0, SIDEWALK_Y, 9.4), "color": Color("#facc15"), "type": "warehouse"},
+		{"id": "street_board", "name": "Bảng ca quét phố", "short": "Ca quét phố", "pos": STREET_SHIFT_POINT, "color": Color("#e8aa59"), "type": "job"},
 		{"id": "courtyard", "name": "Sân tròn Phố Trọ", "short": "Sân tròn", "pos": HOUSING_COURT, "color": Color("#dfb477"), "type": "courtyard"},
 		{"id": "clock_plaza", "name": "Quảng trường Đồng Hồ", "short": "Đồng Hồ", "pos": CLOCK_PLAZA, "color": Color("#f2c985"), "type": "plaza"},
 	]

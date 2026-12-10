@@ -19,6 +19,12 @@ Luồng mua → nhận kiện → mở → sắp xếp lấy ý tưởng từ v�
 
 **Codex: phát triển**
 
+### Phiên EUR/USD và ca quét phố
+
+Tới bàn PC Phòng 101, bấm `E` ngồi rồi `Enter` mở **TradeX**. Chọn **Bắt đầu phiên tập** để dùng tài khoản demo `$20`. MarginNews đăng tin Rumb sau 5 phút game và văn bản sau 35 phút. Có thể rời bàn rồi mở `P` → **TradeX** → **EUR/USD** để kiểm tra giá và biên lai. Phiên demo lưu riêng và tiếp tục được khi mở lại game.
+
+Ở **Sân Big Al**, bấm `E` tại bảng việc, nhặt chổi cạnh kho rồi giữ chuột trái trước ba vệt rác. Quay về bảng để lĩnh `$12` vào ví. [Kế hoạch phiên Forex](Docs/PLAN_2026-12-10_FOREX_PHONE_VI.md) · [Sơ đồ sinh hoạt và hoạt động](Docs/SoDo/README.md)
+
 ## Start here
 
 | Document | Purpose |
