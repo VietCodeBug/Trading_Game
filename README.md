@@ -1,5 +1,9 @@
 # BROKE TRADER — Game Design Documentation
 
+<img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
+
+Đây là logo game **Broke Trader**.
+
 > Working title: **BROKE TRADER**  
 > Repository: `VietCodeBug/Trading_Game`  
 > Document set: Gameplay Design / GDD  
