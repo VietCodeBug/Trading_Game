@@ -103,6 +103,12 @@ Dựng thử bằng khối trong X=18…34, Z=30…44. Đây là diện tích đ
 
 ### Phố đêm • Second Chance Casino
 
+**Tên hiển thị trong game** — Dùng tiếng Anh cho biển bàn, menu, lời nhắc và hướng dẫn. Tài liệu kỹ thuật vẫn viết bằng tiếng Việt. Dùng cùng tên **Lucky Six Dice** trên biển và trong UI. “Six” chỉ sáu biểu tượng trên mặt xúc xắc. Mỗi lượt dùng ba viên.
+
+- Lời nhắc khi đến gần — `[E] Play Lucky Six Dice`
+- Hướng dẫn — `Pick a symbol, then lift the bowl to reveal three dice.`
+- Nhãn biểu tượng — `Gourd`, `Crab`, `Shrimp`, `Fish`, `Rooster`, `Deer`.
+
 **Định hướng mới** — Một casino hai sảnh, chung quầy và một sân khấu cuối phòng. Từ ngoài phố trông như rạp hát cũ được cải tạo, mái hiên bóng đèn vàng, biển neon hình đồng xu rơi xuyên qua cây nến đỏ. Giữ tháp đồng hồ cao và dễ nhận ra hơn biển hiệu. Tuyến chợ Barry → bờ kè vẫn đi thẳng được khi casino đóng.
 
 **Khi dựng B** — Thử mặt tiền dài 8 m dọc mép đông, X≈33, Z≈30…38, cửa nhìn về chợ. Kiểm tra khoảng cách với ghế Chartwell và lối vào kè trước khi chốt. Dùng nội thất riêng khoảng 18 × 14 m để không phải nới toàn bộ bản đồ. Khi vào lưu vị trí quay về trên vỉa hè. Giữ nguyên giờ, phiên forex, ví và thông báo điện thoại khi đổi cảnh.
@@ -113,30 +119,30 @@ flowchart TD
   P --> K["Đường ra kè"]
   Q --> V["Sảnh Việt · bàn gỗ"]
   Q --> T["Sảnh Tây · đèn sân khấu"]
-  V --> B["Bầu cua tôm cá"]
-  V --> X["Tài xỉu"]
+  V --> B["Lucky Six Dice"]
+  V --> X["High or Low"]
   T --> R["Roulette"]
-  T --> S["Dãy máy slot"]
+  T --> S["Slot Machines"]
   B --> C["Sân khấu chung"]
   X --> C
   R --> C
   S --> C
-  C --> G["Bingo gọi số"]
-  C --> W["Vòng quay giải thưởng"]
+  C --> G["Bingo"]
+  C --> W["Prize Wheel"]
 ```
 
 Sơ đồ mô tả lối đi. Có thể đi thẳng từ quầy tới sân khấu giữa hai dãy bàn, không cần chơi để qua cửa. Chừa lối chính khoảng 2 m, để người đứng xem phía ngoài vùng tương tác. Nhìn từ cửa thấy ngay bát lắc bên trái, bánh roulette bên phải và bảng số treo ở cuối sảnh.
 
 | Trò | Người chơi làm gì | Nét riêng ở Margin Bay | Đợt |
 |---|---|---|---|
-| Bầu cua tôm cá | Chọn linh vật trên chiếu, nhấc bát xem ba viên xúc xắc | Ông chú cầm sổ vẽ biểu đồ giá tôm | 1 |
+| Lucky Six Dice | Chọn linh vật trên chiếu, nhấc bát xem ba viên xúc xắc | Ông chú cầm sổ vẽ biểu đồ giá tôm | 1 |
 | Roulette | Chọn ô hoặc màu, xem viên bi chạy trên bánh xe nằm ngang | HypeKid gọi đỏ và đen là hai danh mục đầu tư | 1 |
-| Tài xỉu | Chọn cửa, mở cốc xem tổng ba viên và quy tắc bộ ba | Một NPC mang máy tính bỏ túi chỉ để cộng ba số | 2 |
-| Slot | Bấm quay, xem ba trục dừng lần lượt | Biểu tượng mì gói, hóa đơn điện, bò và gấu | 2 |
+| High or Low | Chọn cửa, mở cốc xem tổng ba viên và quy tắc bộ ba | Một NPC mang máy tính bỏ túi chỉ để cộng ba số | 2 |
+| Slot Machines | Bấm quay, xem ba trục dừng lần lượt | Biểu tượng mì gói, hóa đơn điện, bò và gấu | 2 |
 | Bingo | Nhận thẻ, đánh dấu số MC gọi rồi bấm Bingo khi đủ hàng | MC đọc “Số 40, bằng đúng tiền nhà còn thiếu của ai đó ở đây” | 3 |
-| Vòng quay giải thưởng | Quay bánh xe dựng đứng, nhận món ở ô kim chỉ | Quà gồm cốc Margin Brew, áo và chuột PC hình con cua | 3 |
+| Prize Wheel | Quay bánh xe dựng đứng, nhận món ở ô kim chỉ | Quà gồm cốc Margin Brew, áo và chuột PC hình con cua | 3 |
 
-**Nhịp một đêm** — 18:00 bật đèn và mở cửa. Bàn hai bên hoạt động tự do. Sân khấu luân phiên Bingo lúc 20:00, 22:00 và vòng quay lúc 21:00, 23:00. Ngoài suất treo lịch ở quầy, không bắt người chơi đứng chờ. Lúc 03:00 ngừng nhận lượt mới, trả kết quả lượt đang chơi đúng một lần và cho Ian ra phố. Thử nhịp này với tốc độ đồng hồ thực tế trước khi chốt.
+**Nhịp một đêm** — 18:00 bật đèn và mở cửa. Bàn hai bên hoạt động tự do. Sân khấu luân phiên Bingo lúc 20:00, 22:00 và Prize Wheel lúc 21:00, 23:00. Ngoài suất treo lịch ở quầy, không bắt người chơi đứng chờ. Lúc 03:00 ngừng nhận lượt mới, trả kết quả lượt đang chơi đúng một lần và cho Ian ra phố. Thử nhịp này với tốc độ đồng hồ thực tế trước khi chốt.
 
 **Câu chuyện không cần cắt cảnh** — Ban ngày treo poster HypeKid đeo cà vạt quảng cáo “Lớp quản lý rủi ro • 18:00”. Sau tin đính chính Rumb, Ian có thể gặp đúng người trong ảnh ngồi bên roulette. Bấm E mới nghe “Tôi vẫn dạy quản lý rủi ro. Hôm nay học phần thực hành.” Nếu có cờ đã đọc giấy bán màn hình, thêm “Ừ, cái màn hình bán rồi. Giờ tôi dùng màn ở đây.” Không kéo camera, không chặn lối đi.
 
@@ -144,7 +150,7 @@ Sơ đồ mô tả lối đi. Có thể đi thẳng từ quầy tới sân khấ
 
 - Tối 12/12 giữ nguyên kế hoạch tuyến A–B và bảng tin. Khi dựng địa hình B chỉ cần thử mặt tiền, chừa cửa và đo đường đi bộ.
 - Đợt 1 dựng khối nội thất, quầy, hai bàn chơi được và một NPC. Chỉ mở hai bàn đầu. Thử đi từ phòng 101 đến casino, chơi một lượt, xem tin điện thoại rồi về nhà. Nếu mất phiên hoặc lệch ví khi đổi cảnh, sửa trước khi thêm trò.
-- Đợt 2 dùng lại hoạt ảnh lắc và mở bát cho tài xỉu, thay mặt xúc xắc và xử lý luật riêng. Dùng chung một bộ máy slot cho cả dãy. Đợt 3 mới thêm lịch sân khấu, MC và quà. Nếu chưa có hệ thống sở hữu vật phẩm, dùng quà trang trí mẫu khi thử nội bộ.
+- Đợt 2 dùng lại hoạt ảnh lắc và mở bát cho High or Low, thay mặt xúc xắc và xử lý luật riêng. Dùng chung một bộ máy slot cho cả dãy. Đợt 3 mới thêm lịch sân khấu, MC và quà. Nếu chưa có hệ thống sở hữu vật phẩm, dùng quà trang trí mẫu khi thử nội bộ.
 - Mỗi bàn hiển thị luật, phí và phần thưởng trước khi xác nhận. Bản thử giới hạn 3 lượt chung mỗi đêm, $1 tiền ảo từ ví sinh hoạt mỗi lượt. Xem miễn phí. Không đổi tiền thật, không vay, không ảnh hưởng giá forex. Kiểm tra sau playtest xem giới hạn này có đủ để người chơi thử các trò họ thích.
 - QA riêng cho casino — Thử ví $0, đổi bàn, qua 00:00, lưu và tải giữa lượt, đóng cửa khi đang chơi, thoát về đúng vỉa hè. Không cấp lại lượt lúc nửa đêm, không trừ hai lần, không phát quà trùng. Khi Ian ở ngoài phố, không chạy mô phỏng từng máy.
 
