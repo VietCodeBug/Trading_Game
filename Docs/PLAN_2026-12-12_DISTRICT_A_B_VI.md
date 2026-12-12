@@ -101,6 +101,18 @@ Dựng thử bằng khối trong X=18…34, Z=30…44. Đây là diện tích đ
 3. Chạy vòng trọ → đồng hồ → Barry → kè → trọ. Nếu người chơi chỉ đến một lần để đọc bảng, thử cho giấy rao hôm nay xuất hiện thành món đồ ở sạp hôm sau trước khi thêm nhà mới.
 4. Chưa mở sàn giao dịch thứ hai, siêu thị thứ hai, hệ thống mặc cả, minigame chợ hoặc thêm tuyến xe. Chợ phục vụ việc nâng góc PC và kể chuyện về dân trade.
 
+### Góc phố đêm • Second Chance Casino
+
+**Buổi dựng B** — Chừa một mặt tiền rộng khoảng 4 m ở mép đông, gần (32, 34), quay về phía chợ Barry. Đây là nhánh rẽ tự chọn trên đường từ đồng hồ ra kè. Đứng ở quảng trường vẫn thấy đồng hồ là mốc chính. Giữ đường đi thẳng ra kè thông thoáng.
+
+- **Ban ngày** cửa cuốn đóng, dán quảng cáo “Lớp quản lý rủi ro • 18:00”. Bên cạnh là ảnh HypeKid đeo cà vạt.
+- **Từ 18:00 đến trước 03:00** bật biển neon, mở cửa để lộ một máy quay thưởng và ghế. Tận dụng một hốc nhỏ ngay mặt phố, không tải scene riêng. Chỉ nghe tiếng máy khi tới gần.
+- **Sau tin đính chính Rumb**, nếu đã tới giờ mở cửa, đặt HypeKid bên máy với đúng chiếc cà vạt trên poster. Bấm E hỏi chuyện, cậu ta đáp “Tôi vẫn dạy quản lý rủi ro. Hôm nay học phần thực hành.” Nếu Ian đã đọc tin bán màn hình thì thêm câu “Ừ, cái màn hình bán rồi. Giờ tôi dùng màn ở đây.” Chỉ dùng câu phụ khi có dữ liệu đã đọc. Không tự bật thoại hay kéo camera.
+
+**Bản chơi thử sau khi dựng phố** — Một máy, một nút quay, một nút rời. Đề xuất tối đa 3 lượt mỗi đêm, $1 tiền ảo từ ví sinh hoạt mỗi lượt. Hiện chi phí và bảng thưởng trước khi xác nhận. Kết quả ngẫu nhiên độc lập với nến forex. Không đụng vào tài khoản tập, không vay, không đổi tiền thật. Chưa làm roulette, VIP hay nhiệm vụ bắt buộc vào casino.
+
+**Kiểm thử** — Dùng cùng mã đêm cho 23:59 và 00:01 để tránh cấp lại lượt. Lưu số lượt cùng thay đổi ví. Thử ví $0, tải lại save và quay sát 03:00. Khi đóng cửa, xử lý xong lượt đã trả tiền đúng một lần rồi trả điều khiển ở ngoài cửa. Đi thẳng qua chợ tới kè vẫn chơi đủ tuyến chính.
+
 ## 5. Nghiệm thu và chia commit
 
 - [ ] Lượt 1, save mới, tắt GPS. Từ Rita về phòng, mở phiên, đọc tin trên điện thoại rồi đi bộ tới B. Tới muộn vẫn đọc được cả tin đầu và đính chính. Đi ngược về nhà.
