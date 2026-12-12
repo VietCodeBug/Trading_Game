@@ -841,6 +841,8 @@ func _get_active_waypoint_label() -> String:
 
 
 func _get_player_pos() -> Vector3:
+	if world is DistrictAWorld and world.active_interior_id == "second_chance":
+		return Vector3(30.5, -42, 35)
 	if player != null and is_instance_valid(player):
 		return player.global_position if player.is_inside_tree() else player.position
 	return Vector3(-12.5, 0.18, -5.2)
@@ -4284,7 +4286,9 @@ func _update_header_live() -> void:
 	var ppos: Vector3 = _get_player_pos()
 	var dist_m: int = int(roundf(Vector2(ppos.x - wp_pos.x, ppos.z - wp_pos.z).length()))
 	if lbl_radar_district != null:
-		if ppos.y < -20.0:
+		if ppos.z > 30.0 and ppos.x >= 18.0 and ppos.x <= 34.0:
+			lbl_radar_district.text = "B · SECOND CHANCE" if ppos.y < -20.0 else "B · NIGHT MARKET"
+		elif ppos.y < -20.0:
 			lbl_radar_district.text = "KHU A · TRONG TIỆM"
 		else:
 			lbl_radar_district.text = "KHU A · %dm" % dist_m
@@ -4571,6 +4575,24 @@ func _landmark_emoji(ltype: String, lid: String) -> String:
 # ==============================================================================
 func build_gps_route_world(start_xz: Vector2, end_xz: Vector2) -> PackedVector2Array:
 	var pts := PackedVector2Array()
+	var start_b := start_xz.y > 30.0
+	var end_b := end_xz.y > 30.0
+	if start_b != end_b:
+		var gate := Vector2(25, 28)
+		if start_b:
+			pts = build_gps_route_world(end_xz, start_xz)
+			pts.reverse()
+			return pts
+		if start_xz.x < -4.72 and start_xz.y > 4.72:
+			pts = build_gps_route_world(start_xz, Vector2(-4.72, 22.5))
+			pts.append(Vector2(4.72, 22.5))
+			pts.append(Vector2(21.9, 21.1))
+			pts.append(gate)
+		else:
+			pts = build_gps_route_world(start_xz, gate)
+		pts.append(Vector2(25, 32))
+		pts.append(end_xz)
+		return pts
 	pts.append(start_xz)
 	var direct_dist: float = start_xz.distance_to(end_xz)
 	if direct_dist > 13.0:
@@ -4970,6 +4992,7 @@ class MinimapRadarControl:
 			_draw_world_rect(qc.x, qc.y, 31.6, 31.6, Color("#1b2433"), ppos, cos_y, sin_y, center, Color("#2a384d"))
 
 		# 3. Asphalt Main N-S & E-W Avenues
+		_draw_world_rect(26, 37, 16, 14, Color("#254947"), ppos, cos_y, sin_y, center)
 		_draw_world_rect(0.0, 0.0, 8.2, 92.0, Color("#0a0e14"), ppos, cos_y, sin_y, center)
 		_draw_world_rect(0.0, 0.0, 92.0, 8.2, Color("#0a0e14"), ppos, cos_y, sin_y, center)
 
@@ -5094,16 +5117,20 @@ class FullMapCanvas:
 
 	func _get_scale() -> float:
 		var sx: float = (size.x - 48.0) / 72.0
-		var sy: float = (size.y - 48.0) / 56.0
+		var sy: float = (size.y - 48.0) / 76.0
 		return maxf(2.0, minf(sx, sy))
 
 	func _world_to_map(wx: float, wz: float) -> Vector2:
 		var sc: float = _get_scale()
-		return size * 0.5 + Vector2(wx * sc, wz * sc)
+		return size * 0.5 + Vector2(wx * sc, (wz - 7.0) * sc)
 
 	func _map_to_world(px: Vector2) -> Vector2:
 		var sc: float = _get_scale()
-		var d: Vector2 = (px - size * 0.5) / sc
+		var d: Vector2 = (px - size * 0.5) / sc + Vector2(0, 7)
+		if d.y > 30 and d.y <= 44 and d.x >= 18 and d.x <= 34:
+			if d.x >= 31 and d.y <= 39:
+				return Vector2(30.5, 35)
+			return Vector2(clampf(d.x, 22.5, 30.5), clampf(d.y, 31.5, 42.5))
 		return Vector2(clampf(d.x, -35.0, 35.0), clampf(d.y, -28.0, 28.0))
 
 	func _gui_input(event: InputEvent) -> void:
@@ -5263,6 +5290,7 @@ class FullMapCanvas:
 
 	func _draw_neighborhoods() -> void:
 		var blocks := [
+			[Rect2(18, 30, 16, 14), "B", Color("#84c8bb"), Color("#16575a"), true, false],
 			[Rect2(-35.0, -27.0, 31.0, 23.0), "PHỐ TRỌ", Color("#ecc1a0"), Color("#9f5942"), false, false],
 			[Rect2(4.0, -27.0, 31.0, 23.0), "DÃY CỬA HIỆU", Color("#b8d8c6"), Color("#35765c"), true, false],
 			[Rect2(-35.0, 4.0, 31.0, 23.0), "DÃY BẾP", Color("#e7bece"), Color("#8e4a66"), false, true],

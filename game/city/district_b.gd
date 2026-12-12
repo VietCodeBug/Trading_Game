@@ -1,0 +1,316 @@
+extends Node3D
+## Clock Plaza's pedestrian extension. World coordinates except inside Second Chance.
+const Games := preload("res://game/city/second_chance.gd")
+const DOOR := Vector3(30.5, 0.2, 35)
+const HALL := Vector3(160, -42, 0)
+const INK := Color("#1c3043")
+const GOLD := Color("#ffcf72")
+const MINT := Color("#78edce")
+const ROSE := Color("#ff6580")
+
+var city: DistrictAWorld
+var games := Games.new()
+var neon: Node3D
+var marquee: Label3D
+var bulbs: StandardMaterial3D
+var clock_open := false
+var paper: Label3D
+var last_issue := -1
+var host: NpcResident
+var launch: Node3D
+var materials := {}
+
+
+func build(world: DistrictAWorld) -> void:
+	city = world
+	name = "DistrictB"
+	world.add_child(self)
+	bulbs = city._mat(GOLD, 0.3, 0.2, GOLD, 1.6)
+	_promenade()
+	_market()
+	_casino()
+	_hall()
+	_update_hours(false)
+
+
+func _material(color: Color) -> Material:
+	if not materials.has(color):
+		materials[color] = city._mat(color, 0.7, 0.05)
+	return materials[color]
+
+
+func _block(parent: Node3D, key: String, p: Vector3, size: Vector3, color: Color, solid := false) -> Node3D:
+	return city._box(parent, key, p, size, _material(color), solid)
+
+
+func _sign(parent: Node3D, title: String, p: Vector3, width: float, yaw: float, tint := GOLD) -> void:
+	city._add_glowing_sign(parent, title, p, Vector2(width, 0.46), INK, tint, 32, yaw)
+
+
+func _point(key: String, pos: Vector3, prompt: String, inside := false) -> void:
+	city.interactables.append({"id": "bay:" + key, "pos": pos, "prompt": "[E] " + prompt,
+		"interior_id": "second_chance" if inside else "", "radius": 1.85})
+
+
+func _pin(key: String, title: String, pos: Vector3, color: Color) -> void:
+	city.minimap_landmarks.append({"id": key, "name": title, "short": title, "pos": pos,
+		"color": color, "type": "shop"})
+
+
+func _promenade() -> void:
+	# Match the sidewalk height. Leave the north entrance clear between x=22 and 28.
+	_block(self, "BayWalk", Vector3(26, 0.07, 37), Vector3(16, 0.14, 14), Color("#d4ba94"), true)
+	for x in [20, 30]:
+		_block(self, "EntryPlanter", Vector3(x, 0.46, 30.4), Vector3(3.9, 0.65, 0.65), INK, true)
+		_block(self, "Hedge", Vector3(x, 0.88, 30.4), Vector3(3.7, 0.3, 0.56), Color("#44806b"))
+	for x in [22.4, 27.6]:
+		_block(self, "Gate", Vector3(x, 1.94, 29), Vector3(0.2, 3.6, 0.2), INK, true)
+		_block(self, "Inlay", Vector3(x, 0.149, 35), Vector3(0.16, 0.012, 12), Color("#a6684a"))
+	_sign(self, "B   /   NIGHT MARKET", Vector3(25, 3.5, 28.95), 5.45, 180, MINT)
+	_sign(self, "CLOCK PLAZA   /   A", Vector3(25, 3.5, 29.07), 5.45, 0)
+	# Clock plaza newsstand
+	_block(self, "Noticeboard", Vector3(28, 1.19, 20.5), Vector3(0.25, 2.1, 2.3), INK, true)
+	_sign(self, "BAY WIRE", Vector3(27.82, 2, 20.5), 2, -90)
+	paper = city._label3d("ROOM 101", 32, MINT, false)
+	paper.position = Vector3(27.84, 1.23, 20.5)
+	paper.rotation_degrees.y = -90
+	add_child(paper)
+	_point("wire", Vector3(27.35, 0.14, 20.5), "Read Bay Wire")
+	for x in [18.1, 33.9]:
+		_block(self, "SideRail", Vector3(x, 0.7, 37), Vector3(0.2, 1.1, 14), INK, true)
+		_block(self, "RailCap", Vector3(x, 1.27, 37), Vector3(0.26, 0.08, 14), GOLD)
+	# Timber boardwalk and harbor. Cover the non-playable background pad.
+	for i in 12:
+		_block(self, "Planks", Vector3(26, 0.148, 40.15 + i * 0.33), Vector3(16, 0.012, 0.32),
+			Color("#b17b57") if i % 2 else Color("#c48d62"))
+	_block(self, "Harbor", Vector3(26, 0.15, 55), Vector3(28, 0.012, 22), Color("#277c8b"))
+	_build_launch()
+	for i in 9:
+		var x := 18.0 + i * 2
+		city._cyl(self, "Bollard", Vector3(x, 0.76, 43.8), 0.11, 1.25, _material(INK))
+		_block(self, "Foam", Vector3(x, 0.17, 45 + i % 3 * 1.8), Vector3(1.2, 0.012, 0.09), MINT)
+	for y in [0.57, 1.13]:
+		_block(self, "QuayRail", Vector3(26, y, 43.8), Vector3(16, 0.09, 0.1), INK)
+	for x in [19.4, 32.6]:
+		city._spawn_glb_object(city.GLB_TREES, "TreeUrbanOak", self, Vector3(x, 0.14, 41), 15, Vector3.ONE * 0.7)
+		city._cyl(self, "TreeBed", Vector3(x, 0.28, 41), 0.72, 0.28, _material(INK), true)
+	city._spawn_glb_object(city.GLB_PROPS, "ParkBench", self, Vector3(28, 0.15, 41), 0)
+	_point("quay", Vector3(28, 0.14, 42), "Read Chartwell's notebook")
+	_pin("quay", "Chartwell Pier", Vector3(26, 0.14, 42), MINT)
+
+
+func _build_launch() -> void:
+	launch = Node3D.new()
+	launch.name = "HarborLaunch"
+	add_child(launch)
+	launch.position = Vector3(24.4, 0.28, 48.3)
+	launch.rotation.y = -0.29
+	_block(launch, "Hull", Vector3.ZERO, Vector3(4.2, 0.52, 1.6), INK)
+	_block(launch, "Deck", Vector3.UP * 0.28, Vector3(4.4, 0.14, 1.72), Color("#fff2d0"))
+	_block(launch, "Cabin", Vector3(-0.42, 0.93, 0), Vector3(1.7, 1.2, 1.32), Color("#ffae59"))
+	_block(launch, "Windows", Vector3(-0.42, 1.18, 0), Vector3(1.74, 0.45, 1.35), INK)
+	_block(launch, "Roof", Vector3(-0.42, 1.6, 0), Vector3(2, 0.16, 1.54), ROSE)
+	city._cyl(launch, "Beacon", Vector3(-0.42, 1.82, 0), 0.11, 0.27, bulbs)
+	var plate := city._label3d("MARGIN CALL", 48, GOLD, false)
+	plate.position = Vector3(0, 0, -0.82)
+	plate.rotation.y = PI
+	launch.add_child(plate)
+
+
+func _market() -> void:
+	for i in 2:
+		var z := 33.4 + 4.3 * i
+		var accent := Color("#188578") if i == 0 else Color("#cf5a46")
+		_block(self, "Counter", Vector3(20, 0.65, z), Vector3(2.9, 1, 3.3), Color("#754835"), true)
+		_block(self, "OakTop", Vector3(20, 1.17, z), Vector3(3, 0.12, 3.4), GOLD)
+		for side in [-1, 1]:
+			_block(self, "Post", Vector3(20.8, 1.6, z + side * 1.55), Vector3(0.1, 2.9, 0.1), INK)
+		for j in 9:
+			var cloth := accent if j % 2 == 0 else Color("#fff0bf")
+			var row := z + (j - 4) * 0.4
+			_block(self, "Canvas", Vector3(20, 2.99, row), Vector3(3.5, 0.12, 0.4), cloth).rotation.z = -0.15
+			_block(self, "Fringe", Vector3(21.69, 2.62, row), Vector3(0.08, 0.28, 0.4), cloth)
+		_sign(self, "BARRY'S USED TECH" if i == 0 else "MARGIN PRINTS", Vector3(21.55, 0.74, z), 2.93, 90)
+		for j in 3:
+			var p := Vector3(20.8, 1.68, z + j - 1)
+			if i == 0:
+				_block(self, "Stand", p - Vector3.UP * 0.28, Vector3(0.12, 0.42, 0.1), INK)
+				_block(self, "Screen", p, Vector3(0.14, 0.51, 0.86), INK)
+				_block(self, "LCD", p + Vector3.RIGHT * 0.08, Vector3(0.02, 0.42, 0.77), MINT if j != 1 else ROSE)
+			else:
+				_block(self, "PaperStack", p - Vector3.UP * 0.33, Vector3(0.59, 0.24, 0.75), Color("#f7d695"))
+				_block(self, "Twine", p - Vector3.UP * 0.32, Vector3(0.6, 0.25, 0.04), INK)
+		city.minimap_buildings.append({"pos": Vector2(20, z), "size": Vector2(3, 3.4), "color": accent, "label": ""})
+	_point("barry", Vector3(22, 0.14, 33.4), "Inspect Barry's monitors")
+	_point("prints", Vector3(22, 0.14, 37.7), "Read the market paper")
+	_pin("barry", "Barry's Market", Vector3(22.5, 0.14, 33.4), GOLD)
+	for z in [32, 39]:
+		for side in [22, 30]:
+			_block(self, "Pole", Vector3(side, 2.15, z), Vector3(0.09, 4, 0.09), INK, true)
+		_block(self, "Wire", Vector3(26, 4.1, z), Vector3(8, 0.03, 0.03), INK)
+		for j in 11:
+			city._cyl(self, "Lantern", Vector3(22.5 + j * 0.7, 3.94, z), 0.105, 0.32, bulbs)
+		city._add_omni_light(self, "StreetLight", Vector3(25, 3.45, z), GOLD, 1.15, 6)
+
+
+func _casino() -> void:
+	_block(self, "Theater", Vector3(34.5, 3.14, 35), Vector3(6, 6, 8), Color("#632445"), true)
+	_block(self, "Cornice", Vector3(34.4, 6.1, 35), Vector3(6.5, 0.25, 8.4), INK)
+	_block(self, "Entry", Vector3(31.43, 1.58, 35), Vector3(0.14, 2.88, 2.7), INK)
+	_block(self, "Canopy", Vector3(30.65, 3.12, 35), Vector3(2, 0.26, 7.9), INK)
+	for side in [-1, 1]:
+		_block(self, "Brass", Vector3(31.32, 1.39, 35 + side * 0.18), Vector3(0.06, 0.62, 0.06), GOLD)
+		for i in 3:
+			_block(self, "FlutedPier", Vector3(31.34, 3.1, 35 + side * (2.9 + i * 0.36)),
+				Vector3(0.31, 6.1 - i * 0.45, 0.2), GOLD if i == 0 else ROSE)
+	_sign(self, "SECOND CHANCE", Vector3(31.35, 5.12, 35), 5.1, -90, GOLD)
+	var title := city._label3d("C A S I N O", 112, ROSE, false)
+	title.position = Vector3(31.32, 4.25, 35)
+	title.rotation_degrees.y = -90
+	add_child(title)
+	marquee = city._label3d("", 34, MINT, false)
+	marquee.position = Vector3(31.27, 2.51, 35)
+	marquee.rotation_degrees.y = -90
+	add_child(marquee)
+	neon = Node3D.new()
+	add_child(neon)
+	for i in 24:
+		city._cyl(neon, "Bulb", Vector3(29.64, 3.12, 31.32 + i * 0.32), 0.075, 0.14, bulbs)
+	city._add_omni_light(neon, "MarqueeLight", Vector3(29.9, 2.62, 35), ROSE, 2.2, 6)
+	_point("door", DOOR, "Second Chance • 18:00 - 03:00")
+	_pin("casino", "Second Chance", DOOR, ROSE)
+	city.minimap_buildings.append({"pos": Vector2(34.5, 35), "size": Vector2(6, 8), "color": ROSE, "label": ""})
+
+
+func _hall() -> void:
+	var room := city._make_interior_shell("second_chance", "SecondChance", HALL,
+		Vector3(18, 5, 14), _material(Color("#401e38")), _material(INK), _material(GOLD),
+		_material(Color("#15192e")), DOOR, PI / 2)
+	_block(room, "Runner", Vector3.ZERO, Vector3(3.1, 0.02, 13.9), Color("#aa324c"))
+	for side in [-1, 1]:
+		_block(room, "Trim", Vector3(side * 1.51, 0.012, 0), Vector3(0.055, 0.01, 13.9), GOLD)
+		var tint := MINT if side < 0 else ROSE
+		_sign(room, "LUCKY LANE" if side < 0 else "SUNSET CLUB", Vector3(side * 5.6, 3.2, -6.84), 4, 0, tint)
+		for z in [-3, 3]:
+			city._add_omni_light(room, "HouseLight", Vector3(side * 4, 3.5, z), Color("#ffdfbe"), 2.2, 10)
+			city._cyl(room, "Pendant", Vector3(side * 4, 4.25, z), 0.62, 0.32, bulbs)
+		for j in 7:
+			_block(room, "WallRib", Vector3(side * 8.85, 2.5, -6 + j * 2), Vector3(0.2, 5, 0.15), tint)
+	_sign(room, "BAY STAGE", Vector3(0, 3.42, -6.84), 4.7, 0)
+	_block(room, "Stage", Vector3(0, 0.21, -5.9), Vector3(6.5, 0.42, 2.1), INK, true)
+	var spots := [Vector3(-4, 0, 2.6), Vector3(-4, 0, -1.8), Vector3(4, 0, 2.6),
+		Vector3(4, 0, -1.8), Vector3(-1.65, 0, -5.45), Vector3(1.65, 0, -5.45)]
+	for i in spots.size():
+		var p: Vector3 = spots[i]
+		var title: String = Games.TITLES[i]
+		if i < 3:
+			city._cyl(room, "Base", p + Vector3.UP * 0.5, 0.56, 1, _material(INK), true)
+			city._cyl(room, "BrassRim", p + Vector3.UP, 1.14, 0.16, _material(GOLD), true)
+			city._cyl(room, "Felt", p + Vector3.UP * 1.09, 1.07, 0.04, _material(Color("#147064")))
+			if i == 2:
+				_wheel(room, p + Vector3.UP * 1.15, false)
+			else:
+				for j in 3:
+					var die := p + Vector3(j * 0.38 - 0.38, 1.27, 0)
+					_block(room, "Die", die, Vector3.ONE * 0.31, Color("#fff3df")).rotation.y = j * 0.32
+					city._cyl(room, "Pip", die + Vector3.UP * 0.16, 0.047, 0.02, _material(ROSE))
+		elif i == 3:
+			for j in [-1, 0, 1]:
+				var machine := p + Vector3(j * 1.1, 1, 0)
+				_block(room, "Cabinet", machine, Vector3(1, 2, 0.8), INK, true)
+				for k in 3:
+					_block(room, "Reel", machine + Vector3(k * 0.28 - 0.28, 0.34, 0.42),
+						Vector3(0.22, 0.46, 0.06), [MINT, GOLD, ROSE][k])
+		elif i == 4:
+			_block(room, "Board", p + Vector3.UP * 1.5, Vector3(2, 1.7, 0.18), Color("#14645d"))
+			var label := city._label3d("03   14   25\n32   40   51\n61   72   89", 57, GOLD, false)
+			label.position = p + Vector3(0, 1.5, 0.1)
+			room.add_child(label)
+		else:
+			_wheel(room, p + Vector3.UP * 1.45, true)
+		_sign(room, title, p + Vector3(0, 2.71, -0.25), 2.7, 0)
+		_point(str(i), HALL + p + Vector3.BACK * 1.16, "Play " + title, true)
+
+
+func _wheel(parent: Node3D, p: Vector3, upright: bool) -> void:
+	var wheel := Node3D.new()
+	parent.add_child(wheel)
+	wheel.position = p
+	if upright:
+		wheel.rotation.x = PI / 2
+	city._cyl(wheel, "Rim", Vector3.ZERO, 0.82, 0.12, _material(GOLD))
+	city._cyl(wheel, "Hub", Vector3.UP * 0.09, 0.3, 0.12, _material(INK))
+	for j in 16:
+		var angle := j * TAU / 16
+		var offset := Vector3(0, 0.08, 0.55).rotated(Vector3.UP, angle)
+		_block(wheel, "Pocket", offset, Vector3(0.18, 0.06, 0.39), ROSE if j % 2 else INK).rotation.y = angle
+
+
+func _update_hours(value: bool) -> void:
+	clock_open = value
+	neon.visible = value
+	marquee.text = "OPEN   /   FREE PLAY" if value else "CLOSED   /   18:00 - 03:00"
+
+
+static func is_open(minutes: float) -> bool:
+	return minutes >= 1080 or minutes < 180
+
+
+func tick(player: RigTestPlayer) -> void:
+	if not player:
+		return
+	if player.global_position.z > 20:
+		launch.position.y = 0.28 + sin(city.beacon_time * 1.6) * 0.065
+		launch.rotation.x = sin(city.beacon_time * 1.15) * 0.045
+	if not host:
+		host = NpcResident.new()
+		host.name = "HypeKid"
+		host.position = Vector3(6.15, 0.04, 2.35)
+		host.in_interior = true
+		city._shop_interiors.second_chance.root.add_child(host)
+		host.setup("HypeKid", "Risk coach", GOLD, player, -65, [], [], "hypekid", "npc1")
+		_point("hype", HALL + Vector3(5.92, 0.04, 2.9), "Talk to HypeKid", true)
+	var now := is_open(player.game_minutes)
+	if now != clock_open:
+		_update_hours(now)
+	if not now and city.active_interior_id == "second_chance" and not city._shop_transitioning:
+		city.close_active_dialogue()
+		city.exit_shop_interior(player)
+	var issue := city.forex_session.quote_index if city.forex_session.has_session() else 0
+	if issue != last_issue:
+		last_issue = issue
+		paper.text = ["HELP WANTED", "TAX ALERT", "CORRECTION"][issue]
+
+
+func interact(key: String, player: RigTestPlayer) -> void:
+	var hud := city._get_hud()
+	if not hud:
+		return
+	tick(player)
+	if key == "door" and clock_open:
+		city.enter_shop_interior("second_chance", player)
+		return
+	if key.is_valid_int():
+		if clock_open and city.active_interior_id == "second_chance":
+			games.show_table(hud, key.to_int())
+		return
+	var stories := [
+		"Waiting for Rumb's press conference. Start a practice session at the PC in Room 101.",
+		"Rumb: 'A tax on all imports...' The microphone cut out. Nobody has the full quote yet.",
+		"Correction: Rumb's import tax applies to one vending machine on the second floor."
+	]
+	var posts := [
+		"HypeKid: Buying a third monitor. The first two can't fit all my profits.",
+		"HypeKid: Just emailed my resignation. Financial freedom!",
+		"HypeKid: Monitor for sale. Includes a template for asking for your job back."
+	]
+	var pages := {
+		"door": ["Second Chance", "Open 18:00 - 03:00. Tonight: HypeKid's risk management class. Meet at the roulette table."],
+		"hype": ["HypeKid", "Yes, I sold my monitor. Now I use the screens here." if last_issue == 2 else "Welcome to risk management class. Today is the practical exam."],
+		"wire": ["Bay Wire", stories[last_issue] + "\n" + posts[last_issue]],
+		"prints": ["Margin Prints", stories[last_issue]],
+		"barry": ["Barry's Used Tech", "Fresh consignment from HypeKid. Resume still open on screen two." if last_issue == 2 else "Three monitors on display. Two show charts. One just says 'Reconnect'."],
+		"quay": ["Chartwell's notebook", "A headline is half a sentence. The other half cost HypeKid his desk." if last_issue == 2 else "Write down what would change your mind before you open a trade."]
+	}
+	if pages.has(key):
+		hud.call("open_dialogue", pages[key][0], MINT, pages[key][1], [{"label": "Back to the street"}])

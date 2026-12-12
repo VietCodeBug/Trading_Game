@@ -214,6 +214,7 @@ var _rain_particles: GPUParticles3D
 # World ambience
 var _traffic: Traffic
 var _animals: AmbientAnimals
+var district_b := preload("res://game/city/district_b.gd").new()
 var _clock_hands: Array[Node3D] = []
 
 # Rental Motorbike
@@ -272,6 +273,7 @@ func _ready() -> void:
 	_spawn_startup_world_items()
 	_build_waypoint_beacon()
 	_register_minimap_data()
+	district_b.build(self)
 
 	var sm := _get_sound_manager()
 	if sm and sm.has_method("set_city_ambient"):
@@ -364,6 +366,7 @@ func _process(delta: float) -> void:
 
 	_update_day_night_and_weather(delta)
 	_update_plaza_clock()
+	district_b.tick(_tracked_player as RigTestPlayer)
 	_update_unbox_vfx(delta)
 
 	# Clear active NPC talking pose automatically when HUD dialogue closes
@@ -521,7 +524,7 @@ func get_traffic_positions() -> Array[Vector3]:
 func get_district_route_links() -> Array[Dictionary]:
 	return [
 		{"key": "A", "name": "Phố Trọ", "pos": HOUSING_COURT, "active": true, "access": "Sân tròn", "detail": "Nhà IAN, Bưu Cục, bếp Rita và sân việc Big Al."},
-		{"key": "B", "name": "Quảng trường Đồng Hồ", "pos": CLOCK_PLAZA, "active": true, "access": "Đường Cây", "detail": "Đi theo lối sau Bếp Rita qua sân việc tới quảng trường ở bờ nam."},
+		{"key": "B", "name": "Night Market", "pos": Vector3(25, SIDEWALK_Y, 32), "active": true, "access": "Clock Plaza", "detail": "Walk south from Clock Plaza to Barry’s, Second Chance and Chartwell Pier."},
 		{"key": "C", "name": "Bán đảo Cảng", "pos": PORT_APPROACH, "active": false, "access": "Cầu Sắt", "detail": "Cầu từ A là đường ngắn tới cổng kho. Đường kè từ B là lối đi bộ ven vịnh."},
 		{"key": "D", "name": "Đồi Vịnh", "pos": HILL_APPROACH, "active": false, "access": "Bậc thang lên đồi", "detail": "Hai tuyến tương lai là bậc thang từ A và đường vòng lên studio."},
 	]
@@ -692,6 +695,9 @@ func show_all_table_props() -> void:
 			node.visible = true
 
 func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
+	if target_id.begins_with("bay:"):
+		district_b.interact(target_id.trim_prefix("bay:"), player)
+		return true
 	if target_id == "open_carried_parcel":
 		return start_parcel_placement(player)
 	if target_id == "post_pickup":
@@ -1892,7 +1898,7 @@ func _build_roads_and_sidewalks() -> void:
 		_build_curb_segments(x0, x1, cz, true, ew_cuts, curb_mat)
 
 	_box(self, "OuterPadN", Vector3(0.0, 0.07, -46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
-	_box(self, "OuterPadS", Vector3(0.0, 0.07, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
+	_box(self, "OuterPadS", Vector3(0.0, 0.05, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
 	_box(self, "OuterPadW", Vector3(-52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
 	_box(self, "OuterPadE", Vector3(52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
 
@@ -1912,7 +1918,11 @@ func _build_roads_and_sidewalks() -> void:
 			_box(self, "YellowNS", Vector3(offset, 0.008, sgn * 25.0), Vector3(0.11, 0.008, 32.0), yellow_paint, false)
 
 	_add_invisible_wall("BoundNorth", Vector3(0.0, 2.0, -30.5), Vector3(74.0, 4.0, 0.6))
-	_add_invisible_wall("BoundSouth", Vector3(0.0, 2.0, 30.5), Vector3(74.0, 4.0, 0.6))
+	_add_invisible_wall("BoundSouth", Vector3(-7.5, 2, 30.5), Vector3(59, 4, 0.6))
+	_add_invisible_wall("SouthEast", Vector3(32.5, 2, 30.5), Vector3(9, 4, 0.6))
+	_add_invisible_wall("BayWest", Vector3(18, 2, 37), Vector3(0.3, 4, 14.4))
+	_add_invisible_wall("BayEast", Vector3(34, 2, 37), Vector3(0.3, 4, 14.4))
+	_add_invisible_wall("SeaWall", Vector3(26, 2, 43.85), Vector3(16.2, 4, 0.3))
 	_add_invisible_wall("BoundWest", Vector3(-36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
 	_add_invisible_wall("BoundEast", Vector3(36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
 
@@ -2942,7 +2952,7 @@ func _make_interior_shell(
 	_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
 	_add_glowing_sign(
 		root,
-		"EXIT · [E] RA NGOÀI PHỐ KHU A",
+		"EXIT · NIGHT MARKET" if shop_id == "second_chance" else "EXIT · [E] RA NGOÀI PHỐ KHU A",
 		Vector3(0.0, 2.62, hd - 0.08),
 		Vector2(2.6, 0.36),
 		Color("#052e16"),
@@ -2956,7 +2966,7 @@ func _make_interior_shell(
 		"id": "exit_shop:" + shop_id,
 		"pos": origin + Vector3(0.0, 0.05, hd - 0.65),
 		"radius": 2.35,
-		"prompt": "[E] Ra ngoài Phố Khu A",
+		"prompt": "[E] Return to Night Market" if shop_id == "second_chance" else "[E] Ra ngoài Phố Khu A",
 		"interior_id": shop_id,
 	})
 
@@ -3376,7 +3386,7 @@ func _build_district_archways_and_skyline() -> void:
 		[Vector3(33.0, SIDEWALK_Y, 0.0), -90.0, "CẦU SẮT\nC · BÁN ĐẢO CẢNG", "KHU A", "KÈ NAM"],
 		[Vector3(-33.0, SIDEWALK_Y, 0.0), 90.0, "ĐƯỜNG CÂY\nA · PHỐ TRỌ", "SÂN TRÒN", "BẾP RITA"],
 		[Vector3(0.0, SIDEWALK_Y, -27.5), 0.0, "BẬC THANG\nD · ĐỒI VỊNH", "KHU A", "CẦU SẮT"],
-		[Vector3(0.0, SIDEWALK_Y, 27.5), 180.0, "ĐƯỜNG KÈ NAM\nB · QUẢNG TRƯỜNG", "ĐƯỜNG CÂY", "ĐỒNG HỒ"],
+		[Vector3(0.0, SIDEWALK_Y, 27.5), 180.0, "SOUTH WALK\nB · EAST", "< CLOCK PLAZA", "NIGHT MARKET"],
 	]
 	for i in arches.size():
 		var ad: Array = arches[i]
@@ -3412,7 +3422,7 @@ func _build_district_archways_and_skyline() -> void:
 		["SkylineTowerB", Vector3(26.0, 0.14, -45.0), -90.0, Vector3(1.00, 1.05, 1.00)],
 		["SkylineTowerA", Vector3(44.0, 0.14, -36.0), 0.0, Vector3(1.08, 1.12, 1.08)],
 		["SkylineTowerB", Vector3(44.0, 0.14, 36.0), 180.0, Vector3(1.02, 1.12, 1.02)],
-		["SkylineTowerA", Vector3(20.0, 0.14, 46.0), 180.0, Vector3(1.10, 1.10, 1.10)],
+		["SkylineTowerA", Vector3(12.0, 0.14, 65.0), 180.0, Vector3(1.10, 1.10, 1.10)],
 		["SkylineTowerC", Vector3(-4.0, 0.14, 48.0), 0.0, Vector3(1.08, 1.20, 1.08)],
 		["SkylineTowerB", Vector3(-28.0, 0.14, 45.0), 90.0, Vector3(1.05, 1.08, 1.05)],
 		["SkylineTowerB", Vector3(-50.0, 0.14, 16.0), 90.0, Vector3(1.04, 1.14, 1.04)],
@@ -3509,7 +3519,7 @@ func _build_clock_plaza(limestone: Material, warm_stone: Material, boundary: Mat
 		clock_root.add_child(hand)
 		_box(hand, "ClockHand", Vector3(0.0, float(length) * 0.5, 0.202), Vector3(0.042, float(length), 0.018), boundary, false)
 		_clock_hands.append(hand)
-	_add_glowing_sign(self, "QUẢNG TRƯỜNG ĐỒNG HỒ", CLOCK_PLAZA + Vector3(-0.17, 1.63, 0.0), Vector2(3.50, 0.44), Color("#294f46"), Color("#fff3c6"), 28, -90.0)
+	_add_glowing_sign(self, "CLOCK PLAZA", CLOCK_PLAZA + Vector3(-0.17, 1.63, 0.0), Vector2(3.50, 0.44), Color("#294f46"), Color("#fff3c6"), 28, -90.0)
 	_spawn_glb_object(GLB_PROPS, "ParkBench", self, CLOCK_PLAZA + Vector3(2.65, 0.0, 1.75), 270.0)
 
 func _build_port_and_hill_view(green: Material, steel: Material) -> void:

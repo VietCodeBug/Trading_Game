@@ -1,0 +1,74 @@
+extends "res://tests/district_a_qa.gd"
+
+
+func _run() -> void:
+	if not _use_isolated_profile():
+		quit(2)
+		return
+	_load_city()
+	await _frames(4)
+	var bay := world.district_b
+	player.game_minutes = 900
+	await _frames(2)
+	_check("B01", not bay.clock_open and _interact_at("bay:door") and player.dialogue_open, "Closed before 18:00")
+	hud.close_dialogue()
+	player.teleport_to(Vector3(25, 0.19, 25), PI)
+	await _frames(3)
+	var path_clear := not player.test_move(player.global_transform, Vector3(0, 0, 17))
+	var sea_blocked := player.test_move(player.global_transform, Vector3(0, 0, 21))
+	_check("B02", path_clear and sea_blocked, "Open gate and solid sea wall")
+	var route: PackedVector2Array = hud.build_gps_route_world(Vector2(-11, 5), Vector2(30, 35))
+	_check("B03", route.has(Vector2(4.72, 22.5)) and route.has(Vector2(25, 28)) and route.has(Vector2(25, 32)), "GPS via gate")
+	var back: PackedVector2Array = hud.build_gps_route_world(Vector2(30, 35), Vector2(-11, 5))
+	back.reverse()
+	_check("B03R", back == route, "Return route follows the crossing")
+	var canvas := GtaDistrictHUD.FullMapCanvas.new()
+	canvas.size = Vector2(560, 440)
+	var pin := canvas._map_to_world(canvas._world_to_map(30.5, 35))
+	_check("B03M", pin.is_equal_approx(Vector2(30.5, 35)), "Map pin at casino entrance")
+	canvas.free()
+	var session := world.forex_session
+	session.start(900)
+	for minute in [904, 905, 934, 935]:
+		session.advance_to(minute)
+		bay.tick(player)
+		var issue := 0 if minute < 905 else (1 if minute < 935 else 2)
+		_check("B04", bay.last_issue == issue, "Published news at %d" % minute)
+	for key in ["wire", "barry", "prints", "quay"]:
+		_check("B05", _interact_at("bay:" + key) and player.dialogue_open, key)
+		hud.close_dialogue()
+	player.game_minutes = 1080
+	await _frames(2)
+	var entered := _interact_at("bay:door")
+	await _frames(36)
+	_check("B06", entered and world.active_interior_id == "second_chance" and player.global_position.y < -40, "Enter at night")
+	var balance := session.balance
+	var cash := player.cash
+	for i in 6:
+		var shown := _interact_at("bay:" + str(i)) and player.dialogue_open
+		hud._trigger_dialogue_choice(0)
+		_check("B07", shown and hud._dialogue_choices.size() == 1 and player.dialogue_open, "Result for table %d" % i)
+		hud.close_dialogue()
+	_check("B08", cash == player.cash and balance == session.balance, "Wallet and forex unchanged")
+	_check("B09", _interact_at("bay:hype") and player.dialogue_open, "HypeKid")
+	hud.close_dialogue()
+	_interact_at("exit_shop:second_chance")
+	await _frames(36)
+	_check("B10", world.active_interior_id == "" and player.global_position.distance_to(bay.DOOR) < 0.5, "Return to street")
+	player.game_minutes = 170
+	world.enter_shop_interior("second_chance", player, true)
+	_interact_at("bay:2")
+	player.game_minutes = 180
+	await _frames(36)
+	_check("B11", world.active_interior_id == "" and not player.dialogue_open and not bay.neon.visible, "03:00 closing")
+	print("DISTRICT B QA: %d passed, %d failed" % [passed, failed])
+	world._get_sound_manager().set_city_ambient(false)
+	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
+		sound.stop()
+	city.queue_free()
+	# Give the audio thread wall time to retire stopped streams under --fixed-fps.
+	var deadline := Time.get_ticks_msec() + 350
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
+		await process_frame
+	quit(0 if failed == 0 else 1)
