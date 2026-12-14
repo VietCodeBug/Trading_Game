@@ -1,0 +1,495 @@
+{
+  "characterName": "Marina",
+  "canvasSize": {
+    "width": 1280,
+    "height": 720
+  },
+  "cutoutStageScale": 1.0,
+  "background": "Background/casino_second_chance.png",
+  "tableForeground": "Background/table_foreground.png",
+  "tableRailY": 581,
+  "referenceImage": "raw_refs/marina_reference_scene.jpg",
+  "eyesOpenIsLashesOnly": true,
+  "pupilMaxOffset": {
+    "x": 7,
+    "y": 4
+  },
+  "anchors": {
+    "nose": {
+      "x": 629,
+      "y": 284
+    },
+    "brooch": {
+      "x": 674,
+      "y": 414
+    },
+    "cupCenter": {
+      "x": 640,
+      "y": 625
+    },
+    "cupReveal": {
+      "x": 910,
+      "y": 335
+    },
+    "diceZone": {
+      "x": 525,
+      "y": 583,
+      "w": 230,
+      "h": 108
+    }
+  },
+  "parts": {
+    "ponytail": {
+      "file": "Hair/ponytail.png",
+      "zIndex": 10,
+      "rect": {
+        "x": 689,
+        "y": 29,
+        "w": 271,
+        "h": 331
+      },
+      "pivot": {
+        "x": 716,
+        "y": 127
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "torso": {
+      "file": "Body/torso.png",
+      "zIndex": 30,
+      "rect": {
+        "x": 522,
+        "y": 286,
+        "w": 288,
+        "h": 386
+      },
+      "pivot": {
+        "x": 648,
+        "y": 634
+      },
+      "parent": "root",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "arm_invite": {
+      "file": "Arms/arm_invite.png",
+      "zIndex": 36,
+      "rect": {
+        "x": 193,
+        "y": 339,
+        "w": 418,
+        "h": 222
+      },
+      "pivot": {
+        "x": 536,
+        "y": 410
+      },
+      "parent": "torso",
+      "flipX": false,
+      "rotationDeg": 5
+    },
+    "arm_cup_grip": {
+      "file": "Arms/arm_cup_grip.png",
+      "zIndex": 38,
+      "rect": {
+        "x": 531,
+        "y": 347,
+        "w": 336,
+        "h": 246
+      },
+      "pivot": {
+        "x": 798,
+        "y": 410
+      },
+      "parent": "torso",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "arm_cup_rest": {
+      "file": "Arms/arm_cup_rest.png",
+      "zIndex": 38,
+      "rect": {
+        "x": 504,
+        "y": 347,
+        "w": 363,
+        "h": 246
+      },
+      "pivot": {
+        "x": 798,
+        "y": 410
+      },
+      "parent": "torso",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "arm_cup_reveal": {
+      "file": "Arms/arm_cup_reveal.png",
+      "zIndex": 38,
+      "rect": {
+        "x": 756,
+        "y": 263,
+        "w": 216,
+        "h": 331
+      },
+      "pivot": {
+        "x": 798,
+        "y": 410
+      },
+      "parent": "torso",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "head_base": {
+      "file": "Head/head_base.png",
+      "zIndex": 40,
+      "rect": {
+        "x": 416,
+        "y": 35,
+        "w": 371,
+        "h": 331
+      },
+      "pivot": {
+        "x": 641,
+        "y": 328
+      },
+      "parent": "torso",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eye_whites": {
+      "file": "Eyes/eye_whites.png",
+      "zIndex": 46,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "star_pupils": {
+      "file": "Eyes/star_pupils.png",
+      "zIndex": 48,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_open": {
+      "file": "Eyes/eyes_open.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_half": {
+      "file": "Eyes/eyes_half.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_closed": {
+      "file": "Eyes/eyes_closed.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_wink": {
+      "file": "Eyes/eyes_wink.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_surprised": {
+      "file": "Eyes/eyes_surprised.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_angry": {
+      "file": "Eyes/eyes_angry.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "eyes_smug": {
+      "file": "Eyes/eyes_smug.png",
+      "zIndex": 50,
+      "rect": {
+        "x": 533,
+        "y": 211,
+        "w": 196,
+        "h": 62
+      },
+      "pivot": {
+        "x": 631,
+        "y": 242
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "mouth_smile": {
+      "file": "Mouth/mouth_smile.png",
+      "zIndex": 55,
+      "rect": {
+        "x": 594,
+        "y": 287,
+        "w": 72,
+        "h": 46
+      },
+      "pivot": {
+        "x": 630,
+        "y": 301
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "mouth_closed": {
+      "file": "Mouth/mouth_closed.png",
+      "zIndex": 55,
+      "rect": {
+        "x": 594,
+        "y": 287,
+        "w": 72,
+        "h": 46
+      },
+      "pivot": {
+        "x": 630,
+        "y": 301
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "mouth_talk_e": {
+      "file": "Mouth/mouth_talk_e.png",
+      "zIndex": 55,
+      "rect": {
+        "x": 594,
+        "y": 287,
+        "w": 72,
+        "h": 46
+      },
+      "pivot": {
+        "x": 630,
+        "y": 301
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "mouth_talk_a": {
+      "file": "Mouth/mouth_talk_a.png",
+      "zIndex": 55,
+      "rect": {
+        "x": 594,
+        "y": 287,
+        "w": 72,
+        "h": 46
+      },
+      "pivot": {
+        "x": 630,
+        "y": 301
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "mouth_talk_o": {
+      "file": "Mouth/mouth_talk_o.png",
+      "zIndex": 55,
+      "rect": {
+        "x": 594,
+        "y": 287,
+        "w": 72,
+        "h": 46
+      },
+      "pivot": {
+        "x": 630,
+        "y": 301
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "mouth_happy": {
+      "file": "Mouth/mouth_happy.png",
+      "zIndex": 55,
+      "rect": {
+        "x": 594,
+        "y": 287,
+        "w": 72,
+        "h": 46
+      },
+      "pivot": {
+        "x": 630,
+        "y": 301
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "front_hair": {
+      "file": "Hair/front_hair.png",
+      "zIndex": 60,
+      "rect": {
+        "x": 419,
+        "y": 36,
+        "w": 368,
+        "h": 237
+      },
+      "pivot": {
+        "x": 641,
+        "y": 328
+      },
+      "parent": "head_base",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "cup": {
+      "file": "Props/Cup/cup.png",
+      "zIndex": 70,
+      "rect": {
+        "x": 564,
+        "y": 520,
+        "w": 152,
+        "h": 158
+      },
+      "pivot": {
+        "x": 640,
+        "y": 599
+      },
+      "parent": "root",
+      "flipX": false,
+      "rotationDeg": 0
+    },
+    "chip_red": {
+      "file": "Props/Chips/chip_red.png",
+      "zIndex": 72,
+      "rect": {
+        "x": 975,
+        "y": 540,
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 1023,
+        "y": 588
+      },
+      "parent": "root",
+      "flipX": false,
+      "rotationDeg": 0
+    }
+  },
+  "animations": {
+    "eyeStates": [
+      "eyes_open",
+      "eyes_half",
+      "eyes_closed",
+      "eyes_wink",
+      "eyes_surprised",
+      "eyes_angry",
+      "eyes_smug"
+    ],
+    "mouthStates": [
+      "mouth_smile",
+      "mouth_closed",
+      "mouth_talk_e",
+      "mouth_talk_a",
+      "mouth_talk_o",
+      "mouth_happy"
+    ]
+  },
+  "dice": {
+    "1": "Props/Dice/dice_1.png",
+    "2": "Props/Dice/dice_2.png",
+    "3": "Props/Dice/dice_3.png",
+    "4": "Props/Dice/dice_4.png",
+    "5": "Props/Dice/dice_5.png",
+    "6": "Props/Dice/dice_6.png"
+  }
+}
