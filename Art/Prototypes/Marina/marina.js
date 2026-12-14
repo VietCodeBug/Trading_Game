@@ -911,7 +911,7 @@
 
     if (!inspectingCutout && ui.renderMode === 'hybrid' && sheetCount > 0 && assets.useLiveCutout) {
       dom['rig-source-pill'].className = 'status-pill live';
-      dom['rig-source-text'].textContent = `✨ Hybrid · ${partCount}p + ${sheetCount}/8`;
+      dom['rig-source-text'].textContent = `Live · ${partCount} parts`;
     } else if (!inspectingCutout && ui.renderMode === 'banana' && sheetCount > 0) {
       dom['rig-source-pill'].className = 'status-pill live';
       dom['rig-source-text'].textContent = `🍌 Banana · ${sheetCount}/8 sheets`;
@@ -1302,6 +1302,7 @@
     game.hoverChoice = null;
     game.lockedWager = wager;
     game.bankroll -= wager;
+    game.returnCup = game.phase === 'RESOLVE';
     game.phase = 'BET_LOCKED';
     game.phaseTime = 0;
     game.shakeSoundAccum = 0;
@@ -1445,7 +1446,12 @@
   const relaxed=[343,539,433,570,-.21,'rest',0];
   const curve=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
   function gesture(name,t,d=2.4){
-    const start=.09,up=.64,down=.72;
+    // The eyes register the outcome before the elbow leaves the rail.
+    const [start,up,down]=({
+      cheer:[.25,.37,.74], giggle:[.26,.52,.67], wave:[.14,.47,.7],
+      chin:[.32,.74,.84], back:[.12,.83,.82], hair:[.18,.7,.78],
+      point:[.22,.46,.58], tap:[.1,.34,.52], heart:[.22,.58,.78]
+    })[name] || [.18,.63,.73];
     const hold=d>3?d-.97:1.48;
     const p=curve((t-start)/up)*(1-curve((t-hold)/down));
     const fingers=curve((t-start-.055)/up)*(1-curve((t-hold-.04)/down));
@@ -1524,7 +1530,47 @@
     armNow[6]=target[6];
   }
 
-  function drawFreeHand(c,a){
+  function liveDealer(){
+    return ui.renderMode==='hybrid' && assets.useLiveCutout &&
+      assets.parts.arm_cup_grip && assets.hands?.every(Boolean);
+  }
+
+  // All coordinates are in the original 1280 x 720 illustration. The hand
+  // and tumbler share one painted cel. Only the elbow trails the wrist.
+  function dealerPose(phase,t){
+    let x=640,y=599,angle=0;
+    if(phase==='GRAB_CUP'){
+      const load=Math.sin(Math.PI*curve(t/.48));
+      x-=9*load; y+=3*load; angle=-.052*load;
+    }else if(phase==='SHAKE_LOOP'){
+      const u=clamp(t/1.15,0,1), amp=Math.sin(Math.PI*u);
+      const beat=2*Math.PI*(3.25*u+.58*u*u);
+      x+=48*amp*Math.sin(beat);
+      y-=amp*(22+10*Math.cos(beat));
+      angle=.14*amp*Math.sin(beat-.46);
+    }else if(phase==='REVEAL_LIFT'||phase==='RESOLVE'||(phase==='BET_LOCKED'&&game.returnCup)){
+      const u=phase==='RESOLVE'?1:phase==='BET_LOCKED'?1-clamp(t/.56,0,1):clamp(t/.68,0,1);
+      const out=curve((u-.09)/.82);
+      x+=209*out;
+      y-=145*Math.sin(Math.PI*curve(u)) + 16*out;
+      angle=.13*Math.sin(Math.PI*out);
+    }
+    return {x,y,angle};
+  }
+
+  function drawDealerArm(c,torso){
+    const {x,y,angle}=dealerPose(game.phase,game.phaseTime);
+    const wx=x+68*Math.cos(angle)-47*Math.sin(angle);
+    const wy=y+68*Math.sin(angle)+47*Math.cos(angle);
+    const reach=(x-640)/209, rise=(599-y)/168;
+    const ex=884+114*reach+torso.dx*.45, ey=565-66*rise-26*reach+torso.dy*.53;
+    c.save();
+    c.translate(1280,0);c.scale(-1,1);
+    drawFreeHand(c,[1280-ex,ey,1280-wx,wy,0,'cup'],[508-torso.dx,387+torso.dy],angle);
+    c.restore();
+  }
+
+  function drawFreeHand(c,a,shoulder=[551,389],cupAngle=0){
     const [ex,ey,wx,wy,bend,cel]=a;
     const ink='#1a0f1b',skin='#ffcfcb',rose='#ee9eaa',blouse='#f9e4ed',shade='#d4afc5';
     const path=(pts,color,edge=3.35)=>{
@@ -1538,7 +1584,7 @@
     };
     c.save();c.lineJoin='round';c.lineCap='round';
     // Roll the sleeve around the deltoid, with the seam toward the armpit.
-    c.save();const m=link(551,389,ex,ey);
+    c.save();const m=link(...shoulder,ex,ey);
     const seam=m-53;
     path([[-28,38],[-67,16,-49,-40,-13,-52],[9,-61,39,-53,62,-57],
           [seam-57,-66,seam-35,-70,seam-16,-58],[seam+10,-58,seam+23,-28,seam+18,16],
@@ -1567,10 +1613,29 @@
     path([[-27,-11],[-32,-6,-32,3,-28,9],[-23,28,-6,35,7,33],[n*.42,30,n*.69,16,n+3,15]],null,3.25);
     path([[-9,-21],[0,-25,8,-24,14,-21],[5,-22,-2,-21,-9,-21]],'#be6d81',0);
     c.translate(n,0);c.rotate(bend);
-    const [atlas,x,y,w,h,ax,ay,z,rot]=cels[cel];
-    c.save();c.rotate(rot);
-    c.drawImage(assets.hands[atlas],x,y,w,h,(x-ax)*z,(y-ay)*z,w*z,h*z);
-    c.restore();
+    if(cel==='cup'){
+      c.save();
+      c.rotate(-Math.atan2(wy-ey,wx-ex)-cupAngle);
+      c.scale(-1,1);
+      // Taper the painted palm into the cuff even while the forearm turns.
+      path([[-44,-18],[-22,-24,-9,-19,2,-14],[6,-9,7,6,3,14],
+            [-13,20,-31,17,-48,14]],skin,0);
+      c.save();
+      c.beginPath();c.moveTo(-148,-127);c.lineTo(-4,-127);c.lineTo(-4,-17);
+      c.lineTo(-12,-17);c.lineTo(-12,14);
+      c.bezierCurveTo(-30,20,-45,23,-60,29);
+      c.lineTo(-76,46);c.lineTo(-148,46);c.closePath();c.clip();
+      c.drawImage(assets.parts.arm_cup_grip.img,0,40,120,145,-148,-127,144,174);
+      c.restore();
+      path([[-60,29],[-43,23,-18,18,0,14]],null,3);
+      path([[-17,-22],[-11,-20,-5,-16,0,-14]],null,3);
+      c.restore();
+    }else{
+      const [atlas,x,y,w,h,ax,ay,z,rot]=cels[cel];
+      c.save();c.rotate(rot);
+      c.drawImage(assets.hands[atlas],x,y,w,h,(x-ax)*z,(y-ay)*z,w*z,h*z);
+      c.restore();
+    }
     // Narrow sailor cuff covers the wrist seam across different foreshortenings.
     c.rotate(-bend*.54);
     path([[-12,-17],[-7,-21,1,-21,5,-18],[10,-9,9,11,5,18],[0,21,-8,20,-12,17],[-7,8,-7,-7,-12,-17]],'#243457',2.2);
@@ -1787,7 +1852,7 @@
       game.cupPos.x = lerp(game.cupPos.x, cupCenter.x, clamp(dt * 10, 0, 1));
       game.cupPos.y = lerp(game.cupPos.y, cupCenter.y, clamp(dt * 10, 0, 1));
       game.cupPos.rot = lerp(game.cupPos.rot, 0, clamp(dt * 10, 0, 1));
-      if (game.phaseTime >= 0.30) {
+      if (game.phaseTime >= (game.returnCup && liveDealer() ? .56 : .30)) {
         game.phase = 'GRAB_CUP';
         game.phaseTime = 0;
         audio.playThud(160);
@@ -1819,11 +1884,15 @@
       game.cupPos.y = cupCenter.y - 26 + Math.abs(Math.cos(t * freq * 0.8)) * 22 * intensity;
       game.cupPos.rot = Math.sin(t * freq) * 0.22 * (0.4 + 0.6 * intensity);
 
+      if(liveDealer()){
+        const pose=dealerPose(game.phase,t);
+        Object.assign(game.cupPos,{x:pose.x,y:pose.y,rot:pose.angle});
+      }
       // Drive ponytail spring during cup shake
       marina.ponytailVel += Math.cos(t * freq) * dt * 16;
 
       game.shakeSoundAccum += dt;
-      if (game.shakeSoundAccum >= 0.088) {
+      if (game.shakeSoundAccum >= (liveDealer() ? .144 : .088)) {
         game.shakeSoundAccum = 0;
         audio.playRattle();
         if (Math.random() < 0.45) {
@@ -1915,16 +1984,20 @@
     const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
     const pulse=(x,a,b,c,d)=>ease((x-a)/(b-a))*(1-ease((x-c)/(d-c)));
     const win=result && result.won;
-    const inspect=result ? 1-ease((t-.28)/.53) : game.phase==='REVEAL_LIFT' ? 1 : 0;
+    const inspect=result ? 1-ease((t-(win ? .17:.38))/.27) :
+      game.phase==='BET_LOCKED' ? ease((t-.035)/.15) :
+      game.phase==='SUSPENSE_GLANCE' ? 1-pulse(t,.015,.14,.39,.56) :
+      game.phase==='IDLE' ? 0 : 1;
     const idle=game.phase==='IDLE' || (result && t>1.9);
     const beat=marina.behaviorTime;
     const beh=marina.behavior;
     const soft=(field,v,speed=10)=>face[field]=lerp(face[field],v,1-Math.exp(-speed*dt));
     const aside=idle && !game.hoverChoice ? pulse(now%6.85,2.3,2.47,3.04,3.41) : 0;
-    soft('x',inspect ? -0.5 : marina.pupilOffset.x*1.03+aside*3.4,16);
-    soft('y',inspect ? 4.4 : marina.pupilOffset.y*.81+aside*1.7+0.48,18);
-    soft('tilt',-.036+.036*aside,7);
-    soft('nod',inspect*6,12);
+    const follow=game.phase==='SHAKE_LOOP' ? .026*(game.cupPos.x-640) : 0;
+    soft('x',lerp(marina.pupilOffset.x+aside*3.4,.55+follow,inspect),22);
+    soft('y',lerp(marina.pupilOffset.y*.72+aside*1.7+.48,4.2,inspect),24);
+    soft('tilt',-.032+.036*aside+.053*inspect,6);
+    soft('nod',inspect*8.5,8);
     let left=1,right=1;
     if(!result && ['bored','chin_rest','midnight_sleepy','yawn','forex_blowout'].includes(beh)){
       left=right=marina.eyeState==='eyes_closed'?0:.62;
@@ -1932,7 +2005,9 @@
     if(beh==='first_visit') left=right=ease((beat-.19)/.23);
     if(beh==='same_day_visit'||beh==='fix_hair')right=1-pulse(beat,.38,.47,.60,.73);
 
-    if(game.phase==='SUSPENSE_GLANCE')left=right=.79;
+    const lid=1-.19*inspect;
+    left*=lid;right*=lid;
+    if(game.phase==='SUSPENSE_GLANCE')right*=1-.17*pulse(t,.07,.2,.32,.48);
     left*=1-act.l;right*=1-act.h;
     soft('left',left,32);soft('right',right,32);
     const p=marina.blinkProgress;
@@ -3027,6 +3102,10 @@
         tableRailDrawn = true;
       }
 
+      if(articulated && liveDealer() && (id==='cup'||id.startsWith('arm_cup_'))){
+        if(id==='arm_cup_grip' && entry.visible)drawDealerArm(ctx,rigState.local.torso);
+        return;
+      }
       const liveFace = ui.explode<.001 && !ui.showPivots && assets.parts.head_base?.visible;
       if(liveFace && (id.startsWith('eyes_') || id.startsWith('mouth_') || id==='eye_whites' || id==='star_pupils')) return;
       if (!isPartActiveForRender(id, rigState.rightArmMode)) return;
@@ -3154,6 +3233,7 @@
   }
 
   function getActiveBananaTableSheet() {
+    if(liveDealer())return null;
     if (ui.renderMode === 'cutout' || ui.explode > 0.02 || ui.showPivots) return null;
     const hasImg = (id) => Boolean(assets.sheetImgs[id] && assets.sheetImgs[id].naturalWidth > 0);
     const getMeta = (id) => qa.sheets.find((s) => s.id === id) || { id, cols: 4, rows: 2, frameCount: 8, fps: 10 };
@@ -3848,9 +3928,10 @@
     const visibleDice = game.dice.filter((d) => d.visible);
     if (!visibleDice.length) return;
     // Wait until the cup clears the felt during REVEAL_LIFT so dice emerge cleanly from underneath
-    if (game.phase === 'REVEAL_LIFT' && game.phaseTime < 0.14) return;
+    const clearAt=liveDealer() ? .24 : .14;
+    if (game.phase === 'REVEAL_LIFT' && game.phaseTime < clearAt) return;
     const emergeScale =
-      game.phase === 'REVEAL_LIFT' ? lerp(0.72, 1.0, easeOutCubic(clamp((game.phaseTime - 0.14) / 0.22, 0, 1))) : 1.0;
+      game.phase === 'REVEAL_LIFT' ? lerp(0.72, 1.0, easeOutCubic(clamp((game.phaseTime - clearAt) / 0.18, 0, 1))) : 1.0;
 
     visibleDice.forEach((d) => {
       const size = 56 * emergeScale;
