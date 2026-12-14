@@ -1,5 +1,7 @@
 # Margin Bay | Tối 12/12 • Hoàn thiện tuyến Phố Trọ và mở màn Khu B
 
+> **Cập nhật 14/12** · Bắt đầu từ [lộ trình phát triển và nghiệm thu khu B](DISTRICT_B_ROADMAP_VI.md). Xem [kế hoạch Blender khu B](PLAN_2026-12-14_DISTRICT_B_BLENDER_VI.md) và [nghiên cứu đồ họa](RESEARCH_DISTRICT_B_RENDERING_VI.md) trước khi dựng ngoại cảnh. Tọa độ trong kế hoạch 12/12 là đề xuất ban đầu.
+
 Kế hoạch cho 1 dev, 4 giờ. [Mốc code dev/ian-3d](https://github.com/VietCodeBug/Trading_Game/tree/65aaacb8f0e0d338a5fbc1a852f66ae0014aafa7). Tài liệu nằm ở forexnew. Khi triển khai, tạo nhánh code từ dev/ian-3d. Các tương tác mới bên dưới là đề xuất.
 
 **Bản chơi cuối buổi** — Ian xuất hiện cạnh bếp Rita, tự tìm được phòng 101, thử phiên Rumb, đi làm hoặc mua đồ, tới đồng hồ và nhìn thấy dân phố phản ứng với đúng tin vừa đọc. Chơi lại mà bỏ qua phiên forex vẫn tới được B. Không khóa camera, không bắt đọc hội thoại.
