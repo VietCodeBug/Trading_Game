@@ -6,6 +6,8 @@
 
 | Cần làm gì | Mở tài liệu |
 |---|---|
+| Xem ảnh mẫu cụ thể cho từng hạng mục | [Bảng ảnh và nguồn tham khảo](DISTRICT_AB_VISUAL_REFERENCES_VI.md) |
+| Giữ khu A và B đồng bộ khi dựng và viết code | [Quy ước A – B](DISTRICT_AB_STYLE_GUIDE_VI.md) |
 | Bắt đầu một buổi dựng hình 4 giờ | [Kế hoạch Blender và lệnh dựng lại](PLAN_2026-12-14_DISTRICT_B_BLENDER_VI.md) |
 | Chọn kỹ thuật cho trời, biển, model, vật liệu và hiệu năng | [Nghiên cứu hình ảnh](RESEARCH_DISTRICT_B_RENDERING_VI.md) |
 | Viết logic câu cá, cho chim ăn, ghế, ống nhòm và quầy hàng | [Đặc tả hoạt động](DISTRICT_B_ACTIVITIES_VI.md) |
@@ -77,5 +79,5 @@ Mỗi buổi dự trù 3–4 giờ với asset tạm. Đây là thứ tự thử
 ## 6. Prompt điều phối cho từng buổi
 
 ~~~text
-Đọc Docs/DISTRICT_B_ROADMAP_VI.md trên forexnew và các tài liệu được liên kết. Chỉ triển khai buổi [số] trên worktree game có đủ nền khu B. Đầu tiên xác định những gì đã tồn tại và viết tên các ca nghiệm thu sẽ chạy. Nếu thiếu nguồn, báo tên file thiếu và làm mẫu tách rời khi có thể. Dựng phần nhỏ nhất có thể đi thử, sau đó mới hoàn thiện hình ảnh. Không đổi lịch thị trường, ví, nội thất hoặc ID cũ. Ghi lại đường dẫn, cách tái tạo, ảnh hoặc clip thực tế, trạng thái từng ca và rủi ro còn lại. Không tự đánh dấu đạt cho phần chưa chạy. Không đẩy nhánh nếu chưa được yêu cầu.
+Đọc Docs/DISTRICT_B_ROADMAP_VI.md trên forexnew và các tài liệu được liên kết. Trước khi sửa, đọc DISTRICT_AB_STYLE_GUIDE_VI.md, xác định ảnh đích trong DISTRICT_AB_VISUAL_REFERENCES_VI.md và các ca AB cần kiểm tra. Chỉ triển khai buổi [số] trên worktree game có đủ nền khu B. Đầu tiên xác định những gì đã tồn tại và viết tên các ca nghiệm thu sẽ chạy. Nếu thiếu nguồn, báo tên file thiếu và làm mẫu tách rời khi có thể. Dựng phần nhỏ nhất có thể đi thử, sau đó mới hoàn thiện hình ảnh. Không đổi lịch thị trường, ví, nội thất hoặc ID cũ. Ghi lại đường dẫn, cách tái tạo, ảnh hoặc clip thực tế, trạng thái từng ca và rủi ro còn lại. Không tự đánh dấu đạt cho phần chưa chạy. Không đẩy nhánh nếu chưa được yêu cầu.
 ~~~

@@ -1,5 +1,7 @@
 # Khu B · Đặc tả hoạt động ngoài trời
 
+[Ảnh mẫu cho từng hạng mục](DISTRICT_AB_VISUAL_REFERENCES_VI.md) · [Quy ước chung A và B](DISTRICT_AB_STYLE_GUIDE_VI.md)
+
 [Trở về lộ trình](DISTRICT_B_ROADMAP_VI.md) · [Ca nghiệm thu](DISTRICT_B_ACCEPTANCE_VI.md)
 
 Tất cả chức năng mới dưới đây là đề xuất cho bản thử. Đặt mục tiêu một lượt chơi có thể dừng giữa chừng trong một thao tác. Tận dụng điểm tương tác đang có. Không tạo thêm HUD vĩnh viễn. Dùng tiếng Anh trong game và mô tả kỹ thuật bằng tiếng Việt.

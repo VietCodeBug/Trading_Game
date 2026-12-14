@@ -1,5 +1,7 @@
 # Khu B · Nghiên cứu dựng bờ biển, bầu trời và phố đêm
 
+[Ảnh mẫu cho từng hạng mục](DISTRICT_AB_VISUAL_REFERENCES_VI.md) · [Quy ước chung A và B](DISTRICT_AB_STYLE_GUIDE_VI.md)
+
 [Triển khai theo buổi](DISTRICT_B_ROADMAP_VI.md) · [Quy trình Blender](PLAN_2026-12-14_DISTRICT_B_BLENDER_VI.md) · [Nghiệm thu](DISTRICT_B_ACCEPTANCE_VI.md)
 
 Câu hỏi đầu tiên khi đứng ở bến là liệu người chơi có nhìn ra nước xanh, phân biệt được bờ xa với trời và thấy một điểm đáng ghé. Làm ba điều này trước khi thêm tàu, hạt bụi hoặc nhiều bóng đèn.

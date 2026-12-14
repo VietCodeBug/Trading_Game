@@ -89,3 +89,22 @@ Kết luận | Duyệt hạng mục / Sửa rồi thử lại / Chưa đủ dữ
 Phần hoãn / lý do / kế hoạch quay lại
 Cách hoàn tác riêng nhóm thay đổi và kết quả thử sau hoàn tác
 ~~~
+
+## 6. Cổng kiểm tra phong cách A ↔ B
+
+Dùng [quy ước đồng bộ](DISTRICT_AB_STYLE_GUIDE_VI.md) và [bộ ảnh V01–V06](DISTRICT_AB_VISUAL_REFERENCES_VI.md). Đây là 8 ca bổ sung cho 27 ca ban đầu. Các ca mới đều CHƯA CHẠY. Phải thử với bản game có hình trước khi kết luận đồng bộ.
+
+**Tuyến chuẩn.** Đứng ở XZ (25,25) nhìn +Z. Đi qua cổng (25,29), qua đường (25,39), dừng ở (25,45), quay về hướng đồng hồ rồi đi lại. Dùng cùng camera, FOV, thời tiết và tốc độ. Dừng để so tại Z=27, 29 và 31. Chụp thêm trước quán ShopCoffee của A để phát hiện hồi quy khi đổi tài nguyên chung.
+
+| ID | Thao tác | Đạt khi | Bằng chứng cần giữ |
+|---|---|---|---|
+| AB01 | Ghi V01 và V02 vào giữa trưa, đi hai chiều ở góc nhìn thứ nhất và thứ ba | Không có cú cắt camera, bước hụt, thay tỷ lệ nhân vật, màu trời hoặc độ mờ theo vị trí cổng | Clip đi liền mạch và cặp ảnh quay ngược |
+| AB02 | Giữ giờ lần lượt ở 06:00, 17:30, 18:00 và 19:00. Đặt đèn A, B và biển vào cùng khung | Đầu vào đêm của hai khu cùng nguồn. Lịch chợ chỉ đổi đèn hàng quán. Mở cửa casino không làm đổi độ sáng toàn phố | Log cùng frame của giờ, hệ số chung, năng lượng đèn và V03 |
+| AB03 | Khóa giờ 12:00 rồi chuyển khô → mưa → khô ở Z=29. Đi vào nội thất rồi ra | Hai vật liệu ngoài trời cùng đáp ứng mưa. Không mưa trong phòng, hết mưa cả hai trở về khô. Không cần đổi giờ để cập nhật | Ba ảnh cùng góc và log trạng thái mưa |
+| AB04 | Đặt ghế, IAN, quầy mẫu và cửa A cạnh nhau, thử tiếp cận và ngồi | Không đổi tỷ lệ hoặc độ cao camera. Chân chạm nền, tay không xuyên quầy. Vân vật liệu cùng tỷ lệ khi nhìn gần | Ảnh 2 m và 10 m, ghi kích thước thực |
+| AB05 | Từ biển A đi tới điểm nhập B rồi quay lại. Thử nút E, đổi phím nếu được hỗ trợ | Cùng kiểu prompt và viền chữ, chỉ một điểm phản hồi. Đổi phím không để hai nhãn mâu thuẫn | Clip bật HUD và ảnh không HUD |
+| AB06 | Chụp A trước và sau khi thay tường, đèn hoặc shader B tại cùng giờ và thời tiết | Quán A không bị đổi màu vì sửa material dùng chung. Mọi thay đổi chủ ý đều có ảnh và lý do duyệt | Cặp ảnh ShopCoffee trước và sau |
+| AB07 | Đi qua cổng 10 lượt, vào rồi ra casino 2 lần. Kiểm tra cây node và hiệu năng | Không tăng số WorldEnvironment ngoài trời, đèn trùng, HUD lặp hay bộ xử lý input. Không hạ chất lượng riêng lúc qua cổng để che khựng | Số node đầu cuối và p95 đo theo mục 4 |
+| AB08 | Che tên khu và HUD. Đưa V01–V06 cho ba người chưa dựng cảnh | Mục tiêu thử ít nhất hai người nhận ra đây là cùng một thành phố, phân biệt được phố ở, chợ và bến qua kiến trúc. Nếu thiếu người, ghi chưa đủ dữ liệu | Ghi lại từ họ dùng mô tả chỗ lệch, tránh gợi ý trước |
+
+Nếu AB01–AB07 có lỗi, chưa duyệt phần liên quan. AB08 là phép thử cảm nhận bổ sung. Khi thiếu người thử, ghi riêng mức tin cậy và kế hoạch lấy phản hồi. Không lấy kết quả chủ quan thay cho kiểm tra code hoặc hình ảnh.

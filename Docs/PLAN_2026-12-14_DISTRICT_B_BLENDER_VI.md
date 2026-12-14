@@ -1,5 +1,7 @@
 # Margin Bay · Kế hoạch nâng đồ họa ngoại cảnh khu B
 
+[Ảnh mẫu cho từng hạng mục](DISTRICT_AB_VISUAL_REFERENCES_VI.md) · [Quy ước chung A và B](DISTRICT_AB_STYLE_GUIDE_VI.md)
+
 [Lộ trình toàn khu](DISTRICT_B_ROADMAP_VI.md) · [Hoạt động](DISTRICT_B_ACTIVITIES_VI.md) · [Nghiệm thu](DISTRICT_B_ACCEPTANCE_VI.md)
 
 **Tối 14/12/2026 · 19:30–23:30 giờ Việt Nam · Blender → GLB → Godot 4.7**
@@ -91,7 +93,7 @@ Chụp 6 góc trong game lúc 19:00, thêm góc casino lúc 15:00 và 03:00. Gi�
 
 ## 2 · 20:00–21:15 · Second Chance là trọng tâm
 
-**20:00–20:15 · Tách lớp.** Mở các khối `offset=(17,24)` trong script. Hiện đã có tháp Art Deco ba tầng, mái đón, gờ đồng, trụ có rãnh và biển dọc. Đánh dấu mặt nào còn phẳng, chi tiết nào chìm trong ánh sáng. Chỉ sửa một khoang cửa sổ trước khi nhân rộng. Không chồng thêm mặt tiền thứ hai.
+**20:00–20:15 · Tách lớp.** Mở các khối `offset=(17,24)` trong script. Hiện đã có tháp Art Deco ba tầng, mái đón, gờ đồng, trụ có rãnh và biển dọc. Đánh dấu mặt nào còn phẳng, chi tiết nào chìm trong ánh sáng. Đối chiếu ảnh V03 và quy ước đồng bộ với khu A. Chỉ sửa một khoang cửa sổ trước khi nhân rộng. Không chồng thêm mặt tiền thứ hai.
 
 **20:15–20:45 · Dựng chiều sâu.** Dùng đá chân tường sẫm, thân tường kem ấm, viền đồng xước và kính xanh đậm. Thử khung cửa lùi 8–15 cm, gờ hắt 4–8 cm, mép vát 1–2 cm trên chi tiết gần. Mái đón có cạnh trên, nẹp đồng, mặt dưới chia ô và đèn âm. Thử một biến thể ở hai góc bo. Không bevel đồng loạt toàn bộ mesh ghép. Kiểm tra normals, bóng ở mép, không để cạnh sắc xuyên vào kính.
 
@@ -144,7 +146,7 @@ Nếu chậm, giảm số vật liệu và bóng đèn trước, sau đó gom ch
 ## Prompt tổng để dán vào Codex
 
 ~~~text
-Đọc Docs/PLAN_2026-12-14_DISTRICT_B_BLENDER_VI.md và Docs/RESEARCH_DISTRICT_B_RENDERING_VI.md trên nhánh forexnew (dùng git show nếu ở worktree khác) và làm lần lượt các mốc trong đó. Bạn là technical artist phụ trách ngoại cảnh khu B của Trading_Game, dùng Blender Python và Godot 4.7. Mục tiêu tối nay là đoạn phố từ Night Market tới Second Chance đẹp ở góc nhìn người chơi. Ưu tiên theo thứ tự mặt tiền casino, nhà chợ, mặt đường, skyline sau vòng quay. Giữ cảm giác phố biển rộng, biển xanh, kiến trúc Art Deco và bảng chữ tiếng Anh dễ đọc.
+Đọc trước Docs/DISTRICT_AB_STYLE_GUIDE_VI.md và Docs/DISTRICT_AB_VISUAL_REFERENCES_VI.md trên forexnew. Đọc Docs/PLAN_2026-12-14_DISTRICT_B_BLENDER_VI.md và Docs/RESEARCH_DISTRICT_B_RENDERING_VI.md trên nhánh forexnew (dùng git show nếu ở worktree khác) và làm lần lượt các mốc trong đó. Bạn là technical artist phụ trách ngoại cảnh khu B của Trading_Game, dùng Blender Python và Godot 4.7. Mục tiêu tối nay là đoạn phố từ Night Market tới Second Chance đẹp ở góc nhìn người chơi. Ưu tiên theo thứ tự mặt tiền casino, nhà chợ, mặt đường, skyline sau vòng quay. Giữ cảm giác phố biển rộng, biển xanh, kiến trúc Art Deco và bảng chữ tiếng Anh dễ đọc.
 
 Trước khi sửa, kiểm tra git status, commit, project.godot, Docs/DISTRICT_B_PLAYTEST.md, art_source/build_district_b.py, game/city/district_b.gd, game/city/bay_plan.gd và tests/district_b_qa.gd. Đối chiếu bản nền theo mục 0. Nếu chỉ có bản GitHub e63c84a thì chỉ dùng patch đã phát riêng nếu có trên worktree độc lập và xác minh tree. Nếu thiếu patch và thiếu bản mở rộng, chỉ dựng thử module độc lập. Nếu bản đầy đủ đã có thì tuyệt đối không áp lại patch. Không đè công việc đang làm. Không chuyển sang nhánh asset/marina-hands. Không push hoặc merge.
 
@@ -160,7 +162,7 @@ Sau mỗi nhóm, xem git diff, xuất đúng cờ, import, chạy QA và đối 
 **A · Chỉ làm mẫu mặt tiền**
 
 ~~~text
-Chỉ sửa một khoang cửa tầng trên và một đoạn mái đón Second Chance trong HarborFront. Dùng Blender bpy, giữ đúng offset (17,24). Lấy kích thước từ script hiện có. Làm hốc kính, gờ đá có bevel nhỏ, nẹp đồng, bóng mặt dưới và khung có độ dày. Khớp lại panel Godot nếu cần. Giữ cửa (47.5,59), biển chính và bảng giờ. Xuất street-only, kiểm tra góc 1 và 76 của file review cùng ảnh trong game ở 15:00 và 19:00. Dừng sau mẫu để tôi duyệt, chưa nhân rộng.
+Đối chiếu ảnh V03 và quy ước đồng bộ với khu A. Chỉ sửa một khoang cửa tầng trên và một đoạn mái đón Second Chance trong HarborFront. Dùng Blender bpy, giữ đúng offset (17,24). Lấy kích thước từ script hiện có. Làm hốc kính, gờ đá có bevel nhỏ, nẹp đồng, bóng mặt dưới và khung có độ dày. Khớp lại panel Godot nếu cần. Giữ cửa (47.5,59), biển chính và bảng giờ. Xuất street-only, kiểm tra góc 1 và 76 của file review cùng ảnh trong game ở 15:00 và 19:00. Dừng sau mẫu để tôi duyệt, chưa nhân rộng.
 ~~~
 
 **B · Chỉ làm phố chợ và nền**
