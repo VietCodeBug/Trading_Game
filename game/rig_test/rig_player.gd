@@ -12,6 +12,7 @@ enum CameraMode {
 	HAND_CLOSEUP = 2,
 }
 
+const IanMesh := preload("res://game/rig_test/ian_mesh.gd")
 const CHARACTER_PATHS := {
 	"ian": "res://3D/base_basic_pbr.glb",
 	"ian_shaded": "res://3D/base_basic_shaded.glb",
@@ -65,6 +66,7 @@ var model_root: Node3D
 var model_instance: Node3D
 var rig: StudioAnimRig
 var current_char_key := "ian"
+var _ian_original_mesh: Mesh
 
 # Camera & Greenbound 1st-Person Viewmodel
 var cam_pivot: Node3D
@@ -227,6 +229,8 @@ func _ready() -> void:
 
 	_build_camera_rig()
 	load_character("ian")
+	if "--ian=ian_v2" in OS.get_cmdline_user_args():
+		load_character("ian_v2")
 
 	if DisplayServer.get_name() != "headless":
 		mouse_locked = true
@@ -328,6 +332,26 @@ func _build_camera_rig() -> void:
 
 
 func load_character(char_key: String) -> void:
+	if char_key == "ian_original":
+		char_key = "ian" # Keep the legacy PBR key for both HUDs.
+	if char_key == "ian_v2":
+		if current_char_key == "ian_shaded":
+			load_character("ian")
+		if current_char_key == "ian" and model_instance:
+			var mesh := IanMesh.load_v2(model_instance, rig.anim_player)
+			if mesh:
+				var target := model_instance.get_node(IanMesh.MODEL) as MeshInstance3D
+				_ian_original_mesh = target.mesh
+				target.mesh = mesh
+				current_char_key = char_key
+				state_changed.emit()
+		return
+	if char_key == "ian" and current_char_key == "ian_v2":
+		(model_instance.get_node(IanMesh.MODEL) as MeshInstance3D).mesh = _ian_original_mesh
+		_ian_original_mesh = null
+		current_char_key = char_key
+		state_changed.emit()
+		return
 	if not CHARACTER_PATHS.has(char_key):
 		return
 	var path: String = CHARACTER_PATHS[char_key]
@@ -341,6 +365,7 @@ func load_character(char_key: String) -> void:
 		model_instance.queue_free()
 		model_instance = null
 
+	_ian_original_mesh = null
 	current_char_key = char_key
 	model_instance = packed.instantiate()
 	model_root.add_child(model_instance)

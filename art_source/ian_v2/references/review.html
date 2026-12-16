@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IAN · So sánh nhân vật | Broke Trader</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1360px;padding:24px 4%;background:#f4f3ed;color:#152938;font:16px/1.45 system-ui,sans-serif}
+header,.bar,figcaption,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:0 0 16px;border-bottom:2px solid;letter-spacing:.12em;font-size:12px;font-weight:800}
+header span{color:#a24829}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(26px,3.6vw,48px);letter-spacing:-.045em;line-height:1.2}
+h2{font-size:23px;margin:30px 0 12px}
+.bar{padding:22px 0 15px}
+select,button{color:inherit;background:transparent;font:inherit;border:1px solid #a8b1af;cursor:pointer;padding:8px 12px;border-radius:5px}
+button:hover{background:#dbe9e2}
+nav{justify-content:start;gap:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+figure{background:#fff;min-width:0}
+figcaption{padding:9px 16px;color:#fff;background:#344e62;font-weight:650}
+figure+figure figcaption{background:#076655}
+small{font-weight:450;font-variant-numeric:tabular-nums}
+img{display:block;width:100%;height:clamp(260px,60vh,680px);object-fit:contain;background:#e4e4e1}
+p{padding-top:10px;color:#435564;font-size:14px}
+a{color:#066357}
+.links{display:flex;gap:12px 22px;flex-wrap:wrap;margin-bottom:18px}
+@media(max-width:660px){body{padding:14px 10px}.grid{gap:4px}figcaption{padding:7px;font-size:14px;gap:3px}img{height:60vw}small{font-size:11px}select{max-width:75vw}}
+</style>
+<header>BROKE TRADER　/　CHARACTER ART <span>IAN V2　·　THỬ NGHIỆM</span></header>
+<main>
+<div class="bar">
+<h1>IAN <span style="color:#096655">/</span> So sánh</h1>
+<nav aria-label="Chọn góc">
+<button aria-label="Góc trước" id="prev">←</button>
+<select id="view" aria-label="Góc xem"></select>
+<button aria-label="Góc sau" id="next">→</button>
+</nav>
+</div>
+<div class="grid">
+<figure><figcaption>IAN gốc <small>1.200.000 tam giác</small></figcaption><a id="link0"><img id="a" alt="IAN gốc"></a></figure>
+<figure><figcaption>IAN V2 · A <small>34.974 tam giác</small></figcaption><a id="link1"><img id="b" alt="IAN V2"></a></figure>
+</div>
+<p id="info" aria-live="polite"></p>
+<h2>Video</h2>
+<div class="links"><a href="videos/turn.mp4">Xoay 360°</a><a href="videos/clips.mp4">11 chuyển động</a><a href="godot/comparison.mp4">So sánh trong game</a><a href="godot/first.mp4">Góc nhìn thứ nhất</a><a href="godot/third.mp4">Góc nhìn thứ ba</a></div>
+<h2>Dữ liệu kỹ thuật</h2>
+<div class="links"><a href="ian_v2/wireframe.webp">Lưới toàn thân</a><a href="ian_v2/wire_face.webp">Lưới khuôn mặt</a><a href="skeleton.png">52 xương</a><a href="weight_paint.png">Trọng số</a><a href="../reports/IAN_V2_ACCEPTANCE.md">Nghiệm thu</a></div>
+</main>
+<script>
+const view=document.getElementById('view'), pages=[];
+function section(title,paths,labels,note){
+  const group=document.createElement('optgroup');
+  group.label=title; view.append(group);
+  for(const [key,label] of Object.entries(labels)){
+    const urls=paths.map(path=>path+key+'.webp');
+    group.append(new Option(label,pages.length));
+    pages.push({urls,note,label});
+  }
+}
+section('Blender · Orthographic',['base_basic_pbr/','ian_v2/'],{
+ face:'Khuôn mặt',front:'Chính diện · A-pose',front45:'Trước 45°',left:'Bên trái',back45:'Sau 45°',back:'Mặt sau',back315:'Sau phía đối diện',right:'Bên phải',front315:'Trước phía đối diện',t_pose:'T-pose',hands:'Tay trái',right_hand:'Tay phải',clothing:'Áo hoodie',shoes:'Giày'
+},'Blender Cycles · Hai bản dùng cùng camera trực giao và ánh sáng. Nhấn vào ảnh để xem kích thước gốc.');
+section('Trong game · Godot 4.7.2',['godot/original/','godot/v2/'],{
+ district_a_day:'Khu A · Ban ngày',front:'Khu A · Chính diện',walk:'Đi bộ',run:'Chạy',jump:'Nhảy',crouch:'Đi khom',phone_first:'Điện thoại · FPS',phone_third:'Điện thoại · TPS',left_hand:'Camera tay trái',right_hand:'Camera tay phải',district_b_gate:'Cổng A–B',district_b_day:'Khu B · Ban ngày',district_b_night:'Khu B · Ban đêm',district_b_rain:'Khu B · Mưa',casino:'Casino',npc:'Hội thoại',return:'Ra khỏi casino',motorbike:'Xe máy',desk:'Ngồi bàn',desk_first:'Ngồi bàn · FPS'
+},'Ảnh từ hai lượt chạy riêng. HUD, xe cộ và thời điểm chuyển động có thể lệch nhau. Số tam giác ghi trên ảnh là mức chi tiết cao nhất.');
+for(const side of ['Left','Right']) section(side=='Left'?'Rig · Tay trái':'Rig · Tay phải',['hands/Original_'+side+'_','hands/V2_'+side+'_'],{
+ open:'Mở tay',fist:'Nắm tay',typing:'Gõ phím',phone:'Điện thoại',driving:'Lái xe'
+},'Kiểm tra riêng trên rig, không gắn đạo cụ. Khi mở, nắm và gõ phím, camera nhìn từ phía sau để thấy phần tay bị thân người che khuất.');
+function show(){
+  const page=pages[view.selectedIndex];
+  for(let i=0;i<2;i++){
+    document.getElementById(i?'b':'a').src=page.urls[i];
+    document.getElementById('link'+i).href=page.urls[i];
+  }
+  document.getElementById('info').textContent=page.note;
+}
+view.onchange=show;
+function step(n){ view.selectedIndex=(view.selectedIndex+n+pages.length)%pages.length;show(); }
+document.getElementById('prev').onclick=()=>step(-1);
+document.getElementById('next').onclick=()=>step(1);
+show();
+</script>
+</html>

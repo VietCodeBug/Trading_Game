@@ -405,6 +405,8 @@ func _refresh_ui_state() -> void:
 	chk_bones.button_pressed = player.rig.debug_bones_visible
 	btn_sit_desk.text = "Đứng dậy" if player.is_seated else "Ngồi bàn Trading"
 	btn_model_swap.text = "Ian gốc: PBR -> Đổi Shaded" if player.current_char_key == "ian" else "Ian gốc: Shaded -> Đổi PBR"
+	if player.current_char_key == "ian_v2":
+		btn_model_swap.text = "Ian V2 → Về bản gốc"
 	_syncing_ui = false
 
 func _section_header(text_val: String) -> Label:
