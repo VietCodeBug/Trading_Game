@@ -2,6 +2,10 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Khu B · Video đi bộ hai chiều và ảnh so sánh các quầy Khu A, Khu B**](Docs/Margin-Bay/Walk/README.md) · [Tải MP4](Docs/Margin-Bay/Walk/Chartwell.mp4?raw=true)
+
+[![Từ tháp đồng hồ qua chợ tới bến Chartwell](Docs/Margin-Bay/Walk/Walk.gif)](Docs/Margin-Bay/Walk/README.md)
+
 [**Xem ảnh trước và sau nâng cấp Mina Mart, quảng trường và bến tàu**](Docs/Margin-Bay/Street/README.md)
 
 [**Xem 6 ảnh Margin Bay**](Docs/Margin-Bay/README.md) · [Video MP4 · 7 giây](Docs/Margin-Bay/Margin-Bay-Timelapse.mp4?raw=true)
