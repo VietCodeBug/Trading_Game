@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Xem ảnh trước và sau nâng cấp Mina Mart, quảng trường và bến tàu**](Docs/Margin-Bay/Street/README.md)
+
 [**Xem 6 ảnh Margin Bay**](Docs/Margin-Bay/README.md) · [Video MP4 · 7 giây](Docs/Margin-Bay/Margin-Bay-Timelapse.mp4?raw=true)
 
 [![Mây trôi trên bến cảng Margin Bay](Docs/Margin-Bay/sky.gif)](Docs/Margin-Bay/README.md)
