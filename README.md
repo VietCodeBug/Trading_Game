@@ -1,4 +1,4 @@
-# BROKE TRADER — Game Design Documentation
+# Trader Life Simulator — Design Bible v2.1
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
@@ -11,9 +11,9 @@
 > Document set: Gameplay Design / GDD  
 > Status: Initial design baseline — Version 1.0
 
-A 3D single-player life-and-trading simulator about a broke beginner who must survive everyday life, rebuild their finances, become a disciplined trader, and reach a defined career ending.
+A finite, comedic 3D life simulator starring IAN, 24, a struggling trader. Rent an empty apartment, clean it, buy used furniture and assemble a PC, survive through odd jobs, trade fictional markets, build wealth, and risk losing the lifestyle you built. Bankruptcy is recoverable; the campaign has an actual ending.
 
-The game is **not an endless idle grind**. It has a finite campaign with a clear final objective, multiple ending outcomes, and an optional sandbox after the credits.
+The old BROKE TRADER documents in Docs/00–08 are retained as history and **are superseded by Docs/V2** wherever they disagree. Do not treat the old funded-firm evaluation as mandatory.
 
 ## Chơi District A
 
@@ -33,37 +33,6 @@ Tới bàn PC Phòng 101, bấm `E` ngồi rồi `Enter` mở **TradeX**. Chọn
 
 ## Start here
 
-| Document | Purpose |
-|---|---|
-| [00 — Game Vision](Docs/00_GAME_VISION.md) | High concept, design pillars, tone, audience, and non-goals |
-| [01 — Core Gameplay Loop](Docs/01_CORE_GAMEPLAY_LOOP.md) | What the player does minute-to-minute, day-to-day, and week-to-week |
-| [02 — Campaign & Progression](Docs/02_CAMPAIGN_PROGRESSION.md) | Chapters, objectives, unlocks, pacing, and campaign gates |
-| [03 — Story & Endings](Docs/03_STORY_ENDINGS.md) | Narrative arc, final objective, ending conditions, post-game |
-| [04 — Events & Missions](Docs/04_EVENTS_MISSIONS.md) | Main missions, side activities, random events, event rules |
-| [05 — Trading Simulation](Docs/05_TRADING_SIMULATION.md) | Simulated markets, trading decisions, risk rules, funded challenge |
-| [06 — Life, Economy & Jobs](Docs/06_LIFE_ECONOMY_JOBS.md) | Needs, rent, bills, shopping, jobs, bankruptcy recovery |
-| [07 — NPCs, World & Comedy](Docs/07_NPCS_WORLD_COMEDY.md) | Locations, characters, interactions, slapstick and humor rules |
-| [08 — MVP & Acceptance](Docs/08_MVP_ACCEPTANCE.md) | MVP boundary, vertical slice, test scenarios, definition of done |
+Read the design index before writing code or producing assets. All IDs are stable; release scope is controlled by the V2 release matrix.
 
-## Design decisions that are already fixed
-
-1. Single-player, 3D, stylized low-poly life simulator.
-2. The player begins poor and must balance trading with ordinary life.
-3. Trading uses a fictional in-game market simulation. No real broker or real-money connection is part of the MVP.
-4. Losing the trading account does not end the game. The player can recover through jobs and ordinary activities.
-5. Food, sleep, hygiene, rent, bills, equipment, and cash flow are meaningful gameplay systems.
-6. The world is compact: one poor apartment, one small neighborhood, one supermarket, one job area, and one cheap restaurant for the MVP.
-7. The campaign has a beginning, middle, and ending. The target is approximately 30–40 in-game days, subject to playtesting.
-8. After the ending, optional sandbox play is allowed, but it is not required to complete the game.
-
-## Source-of-truth rules
-
-- These documents define the approved player experience and MVP scope.
-- If implementation details conflict with this design, the developer must raise the conflict instead of silently changing the gameplay.
-- Numerical values are **initial tuning values**, not immutable truths. They must be data-driven and playtested.
-- Any change to the campaign ending, chapter goals, core loop, or MVP scope requires product/design approval.
-- A feature is not complete because it exists in code; it must satisfy the acceptance criteria in the relevant document.
-
-## Current status
-
-This is the initial gameplay design baseline. Engine-specific architecture, production estimates, final art specifications, and detailed implementation tickets should be written after the repository's engine and existing project structure have been inspected.
+NPC production extension: [Behavior & Memory](Docs/V2/10_NPC_BEHAVIOR_MEMORY.md), [Reaction Catalogue](Docs/V2/11_NPC_CHARACTER_REACTIONS.md), [Encounter Scripts & QA](Docs/V2/12_NPC_ENCOUNTERS_QA.md). Existing release gates and campaign endings are unchanged.

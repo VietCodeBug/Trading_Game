@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marina — Second Chance Casino (High or Low &amp; 8-Sheet QA Studio)</title>
+  <link rel="stylesheet" href="./marina.css" />
+</head>
+<body>
+  <!-- Top Casino Navigation Bar -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">⚓</div>
+      <div class="brand-text">
+        <span class="brand-title">MARINA · SECOND CHANCE CASINO</span>
+        <span class="brand-sub">Margin Bay High or Low &amp; Nano Banana 2D Pipeline</span>
+      </div>
+    </div>
+
+    <nav class="main-tabs" role="tablist" aria-label="Marina Studio Views">
+      <button id="tab-btn-game" class="tab-btn active" role="tab" aria-selected="true" data-tab="game">
+        <span class="tab-dot"></span>
+        HIGH OR LOW · Playable Rig
+      </button>
+      <button id="tab-btn-qa" class="tab-btn" role="tab" aria-selected="false" data-tab="qa">
+        <span class="tab-dot"></span>
+        Banana 8-Sheet QA Studio
+        <span id="qa-tab-badge" class="tab-badge">0/8</span>
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="mode-switcher" role="group" aria-label="Marina Animation Mode">
+        <span class="mode-label">Mode:</span>
+        <button id="btn-mode-hybrid" class="mode-btn active" type="button" data-rig-mode="hybrid" title="Hybrid Smooth (Default): 60fps live Cutout Idle, Eye-Tracking &amp; all Section 7 behaviors + Nano Banana 8-sheet Grab/Shake/Reveal/Win/Lose">
+          Marina · Soft Eyes
+        </button>
+        <button id="btn-mode-banana" class="mode-btn" type="button" data-rig-mode="banana" title="Pure Nano Banana 8-frame anime sprite sheets across Idle, Blink, Talking, Grab, Shake, Reveal &amp; Reactions">
+          Banana · Original
+        </button>
+        <button id="btn-mode-cutout" class="mode-btn" type="button" data-rig-mode="cutout" title="100% 24-layer hierarchical 2D cutout rig across all phases with shoulder-locked cup lift &amp; explode inspector">
+          ✂️ Cutout Rig
+        </button>
+      </div>
+      <div id="rig-source-pill" class="status-pill pending" title="Current Marina asset status">
+        <span class="status-dot"></span>
+        <span id="rig-source-text">Loading Rig…</span>
+      </div>
+      <button id="btn-sfx-toggle" class="icon-btn active" title="Toggle Web Audio Casino SFX">
+        🔊 SFX
+      </button>
+      <button id="btn-reload-manifests" class="icon-btn" title="Reload cutout_manifest.json and sheets_manifest.json">
+        ↻ Reload
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- TAB 1: PLAYABLE HIGH OR LOW + AUTONOMOUS MARINA RIG       -->
+  <!-- ========================================================= -->
+  <main id="panel-game" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-game">
+    <div class="game-layout">
+      <!-- Primary 16:9 Casino Stage Column -->
+      <section class="stage-column">
+        <div class="stage-frame" id="stage-frame">
+          <canvas id="marina-canvas" width="1280" height="720" aria-label="Marina High or Low Interactive Casino Stage"></canvas>
+
+          <!-- Floating Top-Right Telemetry HUD inside 16:9 stage -->
+          <div class="stage-hud-top">
+            <div class="hud-chip-bank">
+              <span class="hud-label">BANKROLL</span>
+              <span class="hud-value" id="hud-bankroll">$1,000</span>
+            </div>
+            <div class="hud-chip-streak">
+              <span class="hud-label">STREAK</span>
+              <span class="hud-value" id="hud-streak">0</span>
+            </div>
+            <div class="hud-state-pill" id="hud-behavior-pill">IDLE · BREATHING</div>
+          </div>
+
+          <!-- Interactive Tabletop LOW / HIGH Plaques (aligned to marina_reference_scene.jpg) -->
+          <div class="table-choices" id="table-choices">
+            <button id="btn-choice-low" class="choice-plaque plaque-low" type="button" aria-label="Bet LOW 4 to 10">
+              <span class="plaque-main">LOW</span>
+              <span class="plaque-range">4–10</span>
+            </button>
+            <button id="btn-choice-high" class="choice-plaque plaque-high" type="button" aria-label="Bet HIGH 11 to 17">
+              <span class="plaque-main">HIGH</span>
+              <span class="plaque-range">11–17</span>
+            </button>
+          </div>
+
+          <!-- Round Result / Triple Override / Relief Banner -->
+          <div id="result-banner" class="result-banner hidden" aria-live="polite">
+            <div class="result-kicker" id="result-kicker">ROUND RESULT</div>
+            <div class="result-headline" id="result-headline">YOU WIN +$100!</div>
+            <div class="result-detail" id="result-detail">Dice: 3 + 4 + 3 = 10 · Exact Edge Relief!</div>
+          </div>
+
+          <!-- Marina Saloon Dialogue Box with Viseme Lip-Sync -->
+          <div id="dialogue-box" class="dialogue-box">
+            <div class="dialogue-header">
+              <span class="dialogue-speaker">MARINA</span>
+              <span class="dialogue-mood" id="dialogue-mood">Dealer · Ready</span>
+              <span class="dialogue-viseme" id="dialogue-viseme">mouth_smile</span>
+            </div>
+            <p class="dialogue-text" id="dialogue-text">Welcome to Second Chance Casino! Feeling lucky on High or Low?</p>
+          </div>
+        </div>
+
+        <button id="view-takes" disabled>★　Reaction Studio　 /　28 animations　 →</button>
+        <!-- Compact Casino Betting Strip + Roll History -->
+        <div class="bet-bar">
+          <div class="bet-group">
+            <span class="bet-label">WAGER</span>
+            <div class="chip-rack" id="chip-rack">
+              <button class="chip-btn" data-bet="25">$25</button>
+              <button class="chip-btn active" data-bet="50">$50</button>
+              <button class="chip-btn" data-bet="100">$100</button>
+              <button class="chip-btn" data-bet="250">$250</button>
+              <button class="chip-btn chip-allin" data-bet="all">ALL-IN</button>
+            </div>
+            <span class="bet-active-readout">Bet: <strong id="bet-amount-label">$50</strong></span>
+            <button id="btn-rebuy" class="mini-btn hidden" type="button">Rebuy $1,000</button>
+          </div>
+
+          <div class="rule-badge" title="Triples (1-1-1 through 6-6-6) override and beat BOTH Low and High bets!">
+            <span class="rule-icon">⚠</span>
+            <span><strong>TRIPLE OVERRIDE:</strong> Any Triple loses both LOW &amp; HIGH · Exact 10/11 wins!</span>
+          </div>
+
+          <div class="history-strip" id="history-strip" aria-label="Recent rolls">
+            <span class="history-empty">No rolls yet</span>
+          </div>
+        </div>
+
+        <!-- Live Autonomous Behavior Timeline (Section 7) -->
+        <div class="timeline-card">
+          <div class="timeline-head">
+            <div class="timeline-title-wrap">
+              <span class="section-tag">SECTION 7 AUTONOMOUS TIMELINE</span>
+              <span class="timeline-clock">
+                Idle: <strong id="idle-seconds">0.0s</strong>
+                · Next Blink: <strong id="next-blink-cd">4.0s</strong>
+                · Switches: <strong id="switch-count">0</strong>
+              </span>
+            </div>
+            <div class="timeline-controls">
+              <span class="mini-label">Idle Speed:</span>
+              <button class="speed-btn active" data-speed="1">1×</button>
+              <button class="speed-btn" data-speed="5">5×</button>
+              <button class="speed-btn" data-speed="10">10×</button>
+              <button id="btn-reset-idle" class="mini-btn" type="button">Reset Idle</button>
+            </div>
+          </div>
+
+          <div class="timeline-track">
+            <div class="timeline-progress" id="timeline-progress" style="width: 0%"></div>
+            <div class="timeline-nodes" id="timeline-nodes">
+              <button class="tl-node" data-behavior="blink" data-sec="4"><span>3–6s</span><b>Blink</b></button>
+              <button class="tl-node" data-behavior="look_around" data-sec="10"><span>8–12s</span><b>Look Around</b></button>
+              <button class="tl-node" data-behavior="fix_hair" data-sec="15"><span>15s</span><b>Fix Hair</b></button>
+              <button class="tl-node" data-behavior="finger_tap" data-sec="25"><span>25s</span><b>Finger Tap</b></button>
+              <button class="tl-node" data-behavior="chin_rest" data-sec="35"><span>35s</span><b>Chin Rest</b></button>
+              <button class="tl-node" data-behavior="bored" data-sec="50"><span>50s</span><b>Bored</b></button>
+              <button class="tl-node" data-behavior="yawn" data-sec="90"><span>90s</span><b>Yawn</b></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Section 7 Triggers, Rigged Test Rolls & Cutout Layer Inspector -->
+      <aside class="inspector-column">
+        <!-- Debug Trigger Bar for All Section 7 Autonomous & Event Behaviors -->
+        <div class="panel-card">
+          <div class="card-header">
+            <h2>Autonomous &amp; Event Triggers</h2>
+            <span class="card-pill">Instant Test</span>
+          </div>
+
+          <div class="trigger-sublabel">Idle &amp; Ambient Behaviors</div>
+          <div class="trigger-grid">
+            <button class="trig-btn" data-trigger="blink">Blink</button>
+            <button class="trig-btn" data-trigger="double_blink">Double Blink</button>
+            <button class="trig-btn" data-trigger="look_around">Look Around</button>
+            <button class="trig-btn" data-trigger="fix_hair">Fix Hair</button>
+            <button class="trig-btn" data-trigger="finger_tap">Finger Tap</button>
+            <button class="trig-btn" data-trigger="chin_rest">Chin Rest</button>
+            <button class="trig-btn" data-trigger="bored">Bored</button>
+            <button class="trig-btn" data-trigger="yawn">Yawn</button>
+            <button class="trig-btn trig-night" id="btn-trigger-midnight" data-trigger="midnight_sleepy">🌙 Midnight 0h Sleepy</button>
+            <button class="trig-btn" data-trigger="head_tilt">Curious Head Tilt</button>
+          </div>
+
+          <div class="trigger-sublabel">Casino Streak, Margin Bay &amp; Memory Events</div>
+          <div class="trigger-grid">
+            <button class="trig-btn trig-gold" data-trigger="win_3_suspicious">3-Win Suspicious</button>
+            <button class="trig-btn trig-gold" data-trigger="win_5_speechless">5-Win Speechless</button>
+            <button class="trig-btn trig-crimson" data-trigger="forex_blowout">📉 Forex Blowout Facepalm</button>
+            <button class="trig-btn trig-cyan" data-trigger="first_visit">First Visit Welcome</button>
+            <button class="trig-btn trig-cyan" data-trigger="same_day_visit">Same-Day Welcome</button>
+            <button class="trig-btn" data-trigger="speak_demo">🗣 Lip-Sync Demo</button>
+          </div>
+
+          <div class="trigger-sublabel">Quick Dice Outcome Overrides (Next Roll)</div>
+          <div class="rig-roll-row">
+            <button class="mini-toggle active" data-rig-roll="fair">Fair RNG</button>
+            <button class="mini-toggle" data-rig-roll="triple">Force Triple</button>
+            <button class="mini-toggle" data-rig-roll="edge">Force 10/11 Relief</button>
+            <button class="mini-toggle" data-rig-roll="win">Force Win</button>
+          </div>
+        </div>
+
+        <!-- Cutout Layers / Explode Inspector -->
+        <div class="panel-card">
+          <div class="card-header">
+            <h2>Cutout Layers &amp; Explode</h2>
+            <span class="card-pill" id="layer-count-pill">0 parts</span>
+          </div>
+
+          <div class="inspector-toggles">
+            <label class="chk-row chk-banana-row">
+              <input type="checkbox" id="chk-banana-actions" checked />
+              <span>✨ Hybrid Banana Cup Actions (Smooth)</span>
+            </label>
+            <label class="chk-row">
+              <input type="checkbox" id="chk-explode-layers" />
+              <span>Show Cutout Layers / Explode</span>
+            </label>
+            <div class="slider-row">
+              <span>Explode Spread</span>
+              <input type="range" id="rng-explode" min="0" max="100" value="0" />
+              <span id="val-explode" class="mono">0%</span>
+            </div>
+            <label class="chk-row">
+              <input type="checkbox" id="chk-show-pivots" />
+              <span>Show Pivots &amp; Hierarchy Bones</span>
+            </label>
+            <label class="chk-row">
+              <input type="checkbox" id="chk-checker-stage" />
+              <span>Alpha Checkerboard Backdrop</span>
+            </label>
+            <label class="chk-row">
+              <input type="checkbox" id="chk-ref-overlay-stage" />
+              <span>Reference Scene Ghost (35%)</span>
+            </label>
+            <label class="chk-row">
+              <input type="checkbox" id="chk-eye-tracking" checked />
+              <span>Cursor Star-Pupil Tracking</span>
+            </label>
+          </div>
+
+          <div class="parts-list-header">
+            <span>Layer Stack (zIndex)</span>
+            <button id="btn-reset-layers" class="link-btn" type="button">Show All</button>
+          </div>
+          <div id="cutout-parts-list" class="parts-list">
+            <div class="parts-placeholder">Loading cutout_manifest.json…</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- TAB 2: BANANA 8-SHEET QA STUDIO                           -->
+  <!-- ========================================================= -->
+  <main id="panel-qa" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-qa">
+    <div class="qa-layout">
+      <!-- Left: Sheet Selector List & Batch Go/No-Go Verdict -->
+      <aside class="qa-sidebar">
+        <div class="panel-card qa-summary-card">
+          <div class="card-header">
+            <h2>8-Sheet Go / No-Go Verdict</h2>
+            <span id="qa-overall-badge" class="qa-badge pending">PENDING</span>
+          </div>
+          <div class="qa-summary-grid">
+            <div class="qa-kpi">
+              <span class="qa-kpi-label">Loaded</span>
+              <strong id="qa-kpi-loaded">0 / 8</strong>
+            </div>
+            <div class="qa-kpi">
+              <span class="qa-kpi-label">Avg Consistency</span>
+              <strong id="qa-kpi-consistency">—</strong>
+            </div>
+            <div class="qa-kpi">
+              <span class="qa-kpi-label">Avg Spill</span>
+              <strong id="qa-kpi-spill">—</strong>
+            </div>
+            <div class="qa-kpi">
+              <span class="qa-kpi-label">Max Drift</span>
+              <strong id="qa-kpi-drift">—</strong>
+            </div>
+          </div>
+          <p class="qa-summary-note" id="qa-summary-note">
+            Waiting for <code>sheets_manifest.json</code> from Nano Banana 8-sheet pipeline. Click <strong>Reload</strong> once generated.
+          </p>
+        </div>
+
+        <div class="panel-card qa-list-card">
+          <div class="card-header">
+            <h2>Priority 8 Sheets (4×2)</h2>
+            <span class="card-pill">8 Frames Each</span>
+          </div>
+          <div id="qa-sheet-list" class="qa-sheet-list"></div>
+        </div>
+      </aside>
+
+      <!-- Center: Live Animated Preview / 4x2 Full Sheet Inspector -->
+      <section class="qa-stage-column">
+        <div class="qa-toolbar">
+          <div class="qa-toolbar-group">
+            <button id="qa-btn-play" class="qa-ctrl-btn primary" type="button">⏸ Pause</button>
+            <button id="qa-btn-prev" class="qa-ctrl-btn" type="button" title="Previous Frame">⏮</button>
+            <button id="qa-btn-next" class="qa-ctrl-btn" type="button" title="Next Frame">⏭</button>
+            <div class="qa-fps-wrap">
+              <span>FPS</span>
+              <input type="range" id="qa-rng-fps" min="4" max="16" value="8" />
+              <strong id="qa-val-fps" class="mono">8</strong>
+            </div>
+          </div>
+
+          <div class="qa-toolbar-group">
+            <div class="segmented" role="group" aria-label="Loop Mode">
+              <button id="qa-mode-loop" class="seg-btn active" data-loop-mode="loop">Loop</button>
+              <button id="qa-mode-pingpong" class="seg-btn" data-loop-mode="pingpong">Ping-Pong</button>
+            </div>
+            <div class="segmented" role="group" aria-label="View Mode">
+              <button id="qa-view-anim" class="seg-btn active" data-view-mode="anim">Preview</button>
+              <button id="qa-view-grid" class="seg-btn" data-view-mode="grid">4×2 Sheet</button>
+            </div>
+          </div>
+
+          <div class="qa-toolbar-group">
+            <div class="segmented" role="group" aria-label="Backdrop">
+              <button class="seg-btn active" data-qa-bg="checker">Checker</button>
+              <button class="seg-btn" data-qa-bg="dark">Dark</button>
+              <button class="seg-btn" data-qa-bg="casino">Casino</button>
+            </div>
+            <label class="qa-pill-check">
+              <input type="checkbox" id="qa-chk-onion" />
+              <span>Onion-Skin</span>
+            </label>
+            <label class="qa-pill-check">
+              <input type="checkbox" id="qa-chk-ref" />
+              <span>Ref Overlay</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="qa-canvas-frame">
+          <canvas id="qa-canvas" width="1280" height="720" aria-label="Nano Banana 8-Sheet QA Preview Canvas"></canvas>
+          <div class="qa-canvas-overlay-top">
+            <span id="qa-active-title" class="qa-overlay-pill">idle_breathing · Idle Breathing</span>
+            <span id="qa-frame-readout" class="qa-overlay-pill mono">Frame 1 / 8</span>
+          </div>
+        </div>
+
+        <!-- Direct Frame 1-8 Step Strip -->
+        <div class="qa-frame-strip" id="qa-frame-strip"></div>
+      </section>
+
+      <!-- Right: Per-Sheet Automated QA Metrics Inspector -->
+      <aside class="qa-metrics-column">
+        <div class="panel-card">
+          <div class="card-header">
+            <h2>Automated QA Metrics</h2>
+            <span id="qa-sheet-status" class="qa-badge pending">PENDING</span>
+          </div>
+
+          <div class="metric-block">
+            <div class="metric-row">
+              <span>Sheet Resolution</span>
+              <strong id="qa-m-sheet-res" class="mono">—</strong>
+            </div>
+            <div class="metric-row">
+              <span>Cell Resolution (4×2)</span>
+              <strong id="qa-m-cell-res" class="mono">—</strong>
+            </div>
+            <div class="metric-row">
+              <span>Detected Backing</span>
+              <strong id="qa-m-backing" class="mono">—</strong>
+            </div>
+            <div class="metric-row">
+              <span>Target Asset Path</span>
+              <code id="qa-m-path" class="path-code">—</code>
+            </div>
+          </div>
+
+          <div class="metric-gauge">
+            <div class="metric-row">
+              <span>Alpha Green/White Spill</span>
+              <strong id="qa-m-spill" class="mono">—</strong>
+            </div>
+            <div class="gauge-track"><div id="qa-bar-spill" class="gauge-fill"></div></div>
+            <div class="metric-hint">Target &lt; 0.50% (clean hair, teal scarf &amp; bold ink outlines)</div>
+          </div>
+
+          <div class="metric-gauge">
+            <div class="metric-row">
+              <span>Anchor / Centroid Drift</span>
+              <strong id="qa-m-drift" class="mono">—</strong>
+            </div>
+            <div class="gauge-track"><div id="qa-bar-drift" class="gauge-fill"></div></div>
+            <div class="metric-hint">Target &lt; 8.0 px jitter across 8 frames</div>
+          </div>
+
+          <div class="metric-gauge">
+            <div class="metric-row">
+              <span>Frame Consistency Score</span>
+              <strong id="qa-m-consistency" class="mono">—</strong>
+            </div>
+            <div class="gauge-track"><div id="qa-bar-consistency" class="gauge-fill"></div></div>
+            <div class="metric-hint">Identity lock vs Frame 1 (SSIM / MAE composite)</div>
+          </div>
+
+          <div class="metric-block">
+            <div class="metric-row">
+              <span>Mean SSIM vs Frame 1</span>
+              <strong id="qa-m-ssim" class="mono">—</strong>
+            </div>
+            <div class="metric-row">
+              <span>Mean MAE vs Frame 1</span>
+              <strong id="qa-m-mae" class="mono">—</strong>
+            </div>
+          </div>
+
+          <div class="qa-notes-box">
+            <div class="qa-notes-label">QA Diagnostics</div>
+            <p id="qa-m-notes">No diagnostics loaded yet.</p>
+          </div>
+
+          <div class="qa-ref-slider-wrap">
+            <span>Ref Overlay Opacity</span>
+            <input type="range" id="qa-rng-ref-alpha" min="10" max="80" value="35" />
+            <span id="qa-val-ref-alpha" class="mono">35%</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="theater">
+  <div class="rx-head"><strong>MARINA　 /　REACTION STUDIO</strong><button id="auto">Loop this take</button><button id="exit-takes">Close ×</button></div>
+  <canvas width="1280" height="720" id="audition"></canvas>
+  <p id="caption"></p>
+  <div id="hand-set"><b>GESTURES</b></div>
+  <div id="won-set"><b>YOU WIN</b></div>
+  <div id="lost-set"><b>YOU LOSE</b></div>
+  <div id="idle-set"><b>AT REST</b></div>
+  </dialog>
+  <script src="./offline.js"></script>
+  <script src="./marina.js"></script>
+</body>
+</html>
