@@ -24,6 +24,7 @@ const Traffic := preload("res://game/city/district_a_traffic.gd")
 const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
 const GLB_APT := "res://game/assets/district_a/apt_a_building.glb"
+const StreetFronts := preload("res://game/city/street_fronts.gd")
 const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
 const GLB_TREES := "res://game/assets/district_a/trees_foliage.glb"
 const GLB_VEHICLES := "res://game/assets/district_a/vehicles.glb"
@@ -2577,6 +2578,7 @@ func _build_ne_commercial_block() -> void:
 	if not mart_node:
 		_box(self, "MinaMartFallback", mart_pos + Vector3(0, 3.0, 0), Vector3(11.4, 6.0, 8.4), _mat(Color("#2e7d52"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopMinaMartCol", mart_pos + Vector3(0.0, 3.1, 0.0), Vector3(11.6, 6.2, 8.6))
+	StreetFronts.new().market(self, mart_node, mart_pos)
 	_shopfront_sign("mina_market", mart_pos + Vector3(0, 4.66, 4.80), 7.9, 0.0)
 	_add_floating_tag(self, "🚪 [E] VÀO MINA MART", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
 	interactables.append({
@@ -2690,6 +2692,7 @@ func _build_se_warehouse_and_jobs() -> void:
 	if not ware_node:
 		_box(self, "WarehouseFallback", ware_pos + Vector3(0, 3.2, 0), Vector3(11.6, 6.4, 8.4), _mat(Color("#4c5b6e"), 0.65, 0.35), false)
 	_add_collider_box(self, "ShopWarehouseCol", ware_pos + Vector3(0.0, 3.3, 0.0), Vector3(11.8, 6.6, 8.6))
+	StreetFronts.new().warehouse(self, ware_node, ware_pos)
 	_add_glowing_sign(
 		self,
 		"SÂN VIỆC BIG AL · KHO HÀNG",
@@ -3565,6 +3568,7 @@ func _build_port_and_hill_view(green: Material, steel: Material) -> void:
 			beam.rotation.z = deg_to_rad(57.0 if index % 2 == 0 else -57.0)
 	_box(self, "PortPeninsula", Vector3(68.0, 0.18, 7.8), Vector3(15.0, 0.52, 33.0), pier, false)
 	_box(self, "PortWarehouse", Vector3(67.9, 2.8, 10.7), Vector3(9.2, 5.2, 12.6), _mat(Color("#ad9e83"), 0.83, 0.0), false)
+	StreetFronts.new().port(self)
 	_box(self, "PortCraneTower", Vector3(65.0, 5.2, -5.1), Vector3(0.71, 10.4, 0.75), steel, false)
 	_box(self, "PortCraneArm", Vector3(64.0, 9.8, -5.1), Vector3(7.35, 0.60, 0.62), steel, false)
 	_box(self, "PortCraneCable", Vector3(60.8, 7.6, -5.1), Vector3(0.035, 3.86, 0.035), steel, false)
