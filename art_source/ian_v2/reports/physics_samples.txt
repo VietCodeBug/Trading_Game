@@ -1,0 +1,11 @@
+Minute 1 | 3600 ticks | 3719 nodes | 503 resources | 49 orphans | 773769603 bytes
+Minute 2 | 7200 ticks | 3719 nodes | 503 resources | 49 orphans | 773800615 bytes
+Minute 3 | 10800 ticks | 3719 nodes | 503 resources | 49 orphans | 773863175 bytes
+Minute 4 | 14400 ticks | 3719 nodes | 503 resources | 49 orphans | 773865479 bytes
+Minute 5 | 18000 ticks | 3719 nodes | 503 resources | 49 orphans | 773998091 bytes
+Minute 6 | 21600 ticks | 3719 nodes | 503 resources | 49 orphans | 773998923 bytes
+Minute 7 | 25200 ticks | 3719 nodes | 503 resources | 49 orphans | 773999539 bytes
+Minute 8 | 28800 ticks | 3719 nodes | 503 resources | 49 orphans | 774000227 bytes
+Minute 9 | 32400 ticks | 3719 nodes | 503 resources | 49 orphans | 774000847 bytes
+Minute 10 | 36000 ticks | 3719 nodes | 503 resources | 49 orphans | 774247543 bytes
+Simulation 600.00s | elapsed 34.32s | 140 passed, 0 failed

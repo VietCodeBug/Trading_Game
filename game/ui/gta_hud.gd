@@ -4459,6 +4459,8 @@ func _refresh_settings_ui() -> void:
 	if btn_menu_model_swap != null:
 		var ck: String = _p_str("current_char_key", "ian")
 		btn_menu_model_swap.text = "Model Ian: PBR -> Đổi Shaded" if ck == "ian" else "Model Ian: Shaded -> Đổi PBR"
+		if ck == "ian_v2":
+			btn_menu_model_swap.text = "Ian V2 → Về bản gốc"
 	_syncing_ui = false
 
 
