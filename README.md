@@ -2,7 +2,9 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-Đây là logo game **Broke Trader**.
+[**Xem 6 ảnh Margin Bay**](Docs/Margin-Bay/README.md) · [Video MP4 · 7 giây](Docs/Margin-Bay/Margin-Bay-Timelapse.mp4?raw=true)
+
+[![Mây trôi trên bến cảng Margin Bay](Docs/Margin-Bay/sky.gif)](Docs/Margin-Bay/README.md)
 
 > Working title: **BROKE TRADER**  
 > Repository: `VietCodeBug/Trading_Game`  
