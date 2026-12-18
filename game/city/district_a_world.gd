@@ -2502,6 +2502,24 @@ func buy_and_place_furniture(furn_id: String, price: int, player: RigTestPlayer)
 # ==============================================================================
 # 4. NW Sidewalk Services — Bưu Cục / Shipping Drop-off Pallet & Trash Zone
 # ==============================================================================
+# Counters share a set of bottom-centred, textured meshes. The existing body is
+# the sole collision authority, independent of drawers, feet and countertop props.
+func _fixture(parent: Node3D, key: String, base: Vector3, size: Vector3, yaw := 0.0) -> Node3D:
+	return _spawn_glb_object("res://game/assets/counters/shop_kit.glb", key, parent, base, yaw, size)
+
+
+func _counter(parent: Node3D, key: String, center: Vector3, size: Vector3,
+		model: String, sections := 1, yaw := 0.0) -> void:
+	var body := _add_collider_box(parent, key + "_Body", center, size)
+	var span := size.x if yaw == 0.0 else size.z
+	var depth := size.z if yaw == 0.0 else size.x
+	var width := span / sections
+	for i in sections:
+		var offset := Vector3((i + 0.5) * width - span * 0.5, -size.y * 0.5, 0.0)
+		_fixture(body, model, offset.rotated(Vector3.UP, deg_to_rad(yaw)),
+			Vector3(width - 0.005, size.y, depth), yaw)
+
+
 func _build_nw_services() -> void:
 	var ship_pos := Vector3(-7.8, SIDEWALK_Y, -8.8)
 	var ship_node := _spawn_glb_object(GLB_PROPS, "ShippingStation", self, ship_pos, 0.0)
@@ -2511,9 +2529,16 @@ func _build_nw_services() -> void:
 	_add_collider_box(self, "ShippingStationBackCol", Vector3(-7.8, SIDEWALK_Y + 1.3, -9.45), Vector3(3.6, 2.6, 0.90))
 
 	# Dedicated wooden Bưu Cục Pickup Pallet right at (-7.6, SIDEWALK_Y, -8.45)
-	var pallet_wood := _mat(Color("#9e7346"), 0.78, 0.02)
+	var pallet_wood := _textured_mat("res://game/assets/district_a/street_props_tex_prop_wood.png",
+		Color("#9e7346"), 0.78, 0.02, Vector3.ONE)
 	var pallet_trim := _mat(Color("#facc15"), 0.50, 0.05, Color("#eab308"), 0.22)
-	_box(self, "BuuCucPalletBase", Vector3(-7.6, SIDEWALK_Y + 0.14, -8.45), Vector3(2.40, 0.28, 1.05), pallet_wood, true)
+	var pallet := _add_collider_box(self, "BuuCucPalletBase_Body", Vector3(-7.6, SIDEWALK_Y + 0.14, -8.45),
+		Vector3(2.40, 0.28, 1.05))
+	for x in [-1.10, 0, 1.10]:
+		_box(pallet, "PalletRunner", Vector3(x, -0.027, 0), Vector3(0.17, 0.225, 1.04), pallet_wood, false)
+	for i in 7:
+		_box(pallet, "PalletBoard", Vector3(0, 0.1125, (i - 3) * 0.15),
+			Vector3(2.40, 0.055, 0.137), pallet_wood, false)
 	_box(self, "BuuCucPalletStripe", Vector3(-7.6, SIDEWALK_Y + 0.285, -7.94), Vector3(2.42, 0.02, 0.06), pallet_trim, false)
 
 	_add_glowing_sign(
@@ -2592,19 +2617,14 @@ func _build_ne_commercial_block() -> void:
 
 	# Outdoor Mina Checkout Stand (holds physical pickupable 3D Scanner at (13.8, 1.15, -8.2))
 	var counter_pos := Vector3(14.8, SIDEWALK_Y, -8.3)
-	var counter_mat := _mat(Color("#2a3947"), 0.58, 0.22)
-	var counter_top_mat := _mat(Color("#c49664"), 0.52, 0.05)
-	var counter_strip_mat := _mat(Color("#228855"), 0.45, 0.12)
-	_box(self, "MinaCheckoutCounter", counter_pos + Vector3(0.0, 0.43, 0.0), Vector3(2.8, 0.86, 0.76), counter_mat, true)
-	_box(self, "MinaCheckoutTop", counter_pos + Vector3(0.0, 0.88, 0.0), Vector3(2.90, 0.05, 0.84), counter_top_mat, false)
-	_box(self, "MinaCheckoutStripe", counter_pos + Vector3(0.0, 0.52, 0.39), Vector3(2.76, 0.18, 0.02), counter_strip_mat, false)
-
+	_counter(self, "MinaCheckoutCounter", counter_pos + Vector3(0, 0.43, 0), Vector3(2.8, 0.86, 0.76), "Fluted")
+	_box(self, "MinaCheckoutTop", counter_pos + Vector3(0, 0.88, 0), Vector3(2.90, 0.05, 0.84),
+		_mat(Color("#dfceaa"), 0.4, 0.05), false)
+	_fixture(self, "Register", counter_pos + Vector3(-0.37, 0.905, 0), Vector3(0.42, 0.44, 0.44), -12)
 	var cup_disp := RigTestArena.create_prop_mesh("mug")
 	cup_disp.position = counter_pos + Vector3(0.25, 0.91, 0.0)
 	add_child(cup_disp)
-	var box_disp := RigTestArena.create_prop_mesh("box")
-	box_disp.position = counter_pos + Vector3(0.90, 0.91, 0.0)
-	add_child(box_disp)
+	_fixture(self, "Groceries", counter_pos + Vector3(0.9, 0.905, 0), Vector3(0.68, 0.31, 0.15), -7)
 
 	interactables.append({
 		"id": "mina_mart",
@@ -2732,13 +2752,15 @@ func _build_work_desk() -> void:
 	var teal := _mat(Color("#155452"), 0.78, 0.0)
 	var pine := _mat(Color("#b8824f"), 0.84, 0.0)
 	var cream := _mat(Color("#d6b481"), 0.80, 0.0)
-	_box(booth, "FrontCounter", Vector3(0, 0.46, 0.43), Vector3(2.0, 0.92, 0.48), teal, true)
+	_counter(booth, "FrontCounter", Vector3(0, 0.46, 0.43), Vector3(2.0, 0.92, 0.48), "ServiceDesk")
 	_box(booth, "CounterTop", Vector3(0, 0.96, 0.47), Vector3(2.2, 0.10, 0.65), pine, false)
 	_box(booth, "BackWall", Vector3(0, 1.12, -0.66), Vector3(2.10, 2.24, 0.10), teal, true)
 	for x in [-0.98, 0.98]:
 		_box(booth, "Post", Vector3(x, 1.12, 0.40), Vector3(0.12, 2.24, 0.12), pine, false)
 	_box(booth, "Canopy", Vector3(0, 2.24, -0.06), Vector3(2.38, 0.12, 1.74), cream, false)
-	_box(booth, "Ledger", Vector3(-0.53, 1.032, 0.48), Vector3(0.26, 0.043, 0.19), cream, false)
+	_fixture(booth, "Clipboard", Vector3(-0.43, 1.01, 0.48), Vector3(0.28, 0.048, 0.39), 12)
+	_fixture(booth, "Stationery", Vector3(0.35, 1.01, 0.44), Vector3(0.19, 0.26, 0.11))
+	_fixture(booth, "Shelf", Vector3(-0.27, 0.0, -0.42), Vector3(1.39, 1.78, 0.38))
 	_add_glowing_sign(booth, "BIG AL  /  WORK DESK", Vector3(0, 1.97, 0.52), Vector2(2.13, 0.31), Color("#274642"), Color("#ffe0a1"), 17, 0.0)
 	_add_omni_light(booth, "DeskLamp", Vector3(0, 1.82, 0.32), Color("#ffd49a"), 1.4, 3.0)
 
@@ -3111,16 +3133,12 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 				_box(root, "WallProdBand", Vector3(-4.426, sy + 0.16, pz), Vector3(0.008, 0.08, 0.22), label_band_m, false)
 
 	# Checkout Counter with 3D Scanner, POS Monitor & Warm Green Accent Front
-	var cnt_base := _mat(Color("#1e3a34"), 0.55, 0.18)
-	var cnt_top := _mat(Color("#d6a874"), 0.48, 0.04)
-	var cnt_accent := _mat(Color("#22c55e"), 0.40, 0.10, Color("#4ade80"), 0.30)
-	_box(root, "CheckoutBase", Vector3(-2.6, 0.46, -2.05), Vector3(3.1, 0.92, 0.82), cnt_base, true)
-	_box(root, "CheckoutAccent", Vector3(-2.6, 0.52, -1.63), Vector3(3.04, 0.12, 0.02), cnt_accent, false)
-	_box(root, "CheckoutTop", Vector3(-2.6, 0.95, -2.05), Vector3(3.22, 0.06, 0.92), cnt_top, false)
-	# POS Terminal screen
-	_box(root, "POSStand", Vector3(-3.45, 1.12, -2.05), Vector3(0.10, 0.28, 0.10), shelf_metal, false)
-	_box(root, "POSScreen", Vector3(-3.45, 1.32, -2.05), Vector3(0.42, 0.30, 0.05), _mat(Color("#0f172a"), 0.2, 0.3, Color("#38bdf8"), 1.2), false)
-	# 3D Scanner display + snack impulse basket on interior checkout counter
+	_counter(root, "CheckoutBase", Vector3(-2.6, 0.46, -2.05), Vector3(3.1, 0.92, 0.82), "Fluted")
+	_box(root, "CheckoutTop", Vector3(-2.6, 0.95, -2.05), Vector3(3.22, 0.06, 0.92),
+		_mat(Color("#dfceaa"), 0.4, 0.05), false)
+	_fixture(root, "Register", Vector3(-3.45, 0.98, -2.05), Vector3(0.54, 0.56, 0.56), 10)
+	_fixture(root, "Groceries", Vector3(-2.75, 0.98, -2.15), Vector3(0.57, 0.26, 0.13))
+	# Leave the working scanner and the mug clear.
 	var int_scan := RigTestArena.create_prop_mesh("scanner")
 	int_scan.position = Vector3(-2.15, 0.99, -1.95)
 	int_scan.rotation_degrees.y = 25.0
@@ -3128,6 +3146,15 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 	var int_mug := RigTestArena.create_prop_mesh("mug")
 	int_mug.position = Vector3(-1.45, 0.98, -2.10)
 	root.add_child(int_mug)
+
+func _display_frame(parent: Node3D, center: Vector3, dims: Vector3, trim: Material) -> void:
+	for side in [-1, 1]:
+		var y: float = side * (dims.y - 0.025) * 0.5
+		_box(parent, "CaseRim", center + Vector3.UP * y, Vector3(dims.x, 0.025, dims.z), trim, false)
+		for end in [-1, 1]:
+			var corner := center + Vector3(side * (dims.x - 0.022) * 0.5, 0.0, end * (dims.z - 0.022) * 0.5)
+			_box(parent, "CasePost", corner, Vector3(0.022, dims.y, 0.022), trim, false)
+
 
 func _build_interior_coffee(origin: Vector3) -> void:
 	var floor_m := _mat(Color("#7c5538"), 0.54, 0.04)
@@ -3162,18 +3189,18 @@ func _build_interior_coffee(origin: Vector3) -> void:
 	# Espresso Bar Counter
 	var bar_wood := _mat(Color("#5c3a23"), 0.48, 0.05)
 	var marble := _mat(Color("#ece8e1"), 0.25, 0.08)
-	var chrome := _mat(Color("#d4dde6"), 0.16, 0.92)
-	_box(root, "CafeBarBase", Vector3(0.0, 0.48, -2.35), Vector3(5.6, 0.96, 0.85), bar_wood, true)
-	_box(root, "CafeBarTop", Vector3(0.0, 0.99, -2.35), Vector3(5.76, 0.06, 0.96), marble, false)
-	# Gleaming Espresso Machine
-	_box(root, "EspressoBody", Vector3(-1.35, 1.24, -2.35), Vector3(0.82, 0.46, 0.52), chrome, false)
-	_box(root, "EspressoFront", Vector3(-1.35, 1.28, -2.07), Vector3(0.74, 0.16, 0.05), _mat(Color("#1e293b"), 0.3, 0.6), false)
+	_counter(root, "CafeBarBase", Vector3(0, 0.48, -2.35), Vector3(5.6, 0.96, 0.85), "Fluted", 2)
+	_box(root, "CafeBarTop", Vector3(0, 0.99, -2.35), Vector3(5.76, 0.06, 0.96), marble, false)
+	_fixture(root, "Brewer", Vector3(-1.41, 1.02, -2.35), Vector3(1.44, 0.74, 0.79))
+	_fixture(root, "Register", Vector3(0.49, 1.02, -2.35), Vector3(0.43, 0.45, 0.45), 15)
 	# Pastry Display Case
 	var glass_m := _mat(Color(0.85, 0.94, 1.0, 0.34), 0.06, 0.1)
 	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_box(root, "PastryCase", Vector3(1.45, 1.26, -2.35), Vector3(1.15, 0.48, 0.58), glass_m, false)
-	for pi in 3:
-		_cyl(root, "Pastry_%d" % pi, Vector3(1.12 + float(pi) * 0.33, 1.08, -2.35), 0.10, 0.08, _mat(Color("#d9913b"), 0.72, 0.0), false)
+	_display_frame(root, Vector3(1.45, 1.26, -2.35), Vector3(1.15, 0.48, 0.58), bar_wood)
+	_fixture(root, "Cake", Vector3(1.22, 1.046, -2.35), Vector3(0.43, 0.19, 0.43))
+	for i in 3:
+		_fixture(root, "Pastry", Vector3(1.72, 1.046, -2.5 + i * 0.15), Vector3(0.32, 0.1, 0.12), 6)
 
 	# 3 Cozy Sit-Down Café Tables with Chairs & Coffee Mugs
 	var tables := [
@@ -3232,19 +3259,27 @@ func _build_interior_diner(origin: Vector3) -> void:
 	_add_glowing_sign(root, "QUÁN PHỞ BÒ & CƠM BÌNH DÂN\n🍜 Phở Bò $8  ·  Cơm Tấm $7  ·  Trà Đá $2", Vector3(0.0, 2.52, -4.20), Vector2(5.4, 0.92), Color("#7f1d1d"), Color("#fde047"), 30, 0.0)
 	var steel := _mat(Color("#cbd5e1"), 0.22, 0.88)
 	var counter_wood := _mat(Color("#8c4a2f"), 0.55, 0.04)
-	_box(root, "PhoCounter", Vector3(0.0, 0.46, -2.45), Vector3(6.0, 0.92, 0.88), counter_wood, true)
+	_add_collider_box(root, "PhoCounter_Body", Vector3(0, 0.46, -2.45), Vector3(6, 0.92, 0.88))
+	_fixture(root, "OakDrawers", Vector3(0, 0, -2.45), Vector3(1.96, 0.92, 0.88))
+	for side in [-1, 1]:
+		_fixture(root, "Painted", Vector3(side * 1.99, 0, -2.45), Vector3(1.99, 0.92, 0.88))
 	_box(root, "PhoCounterTop", Vector3(0.0, 0.94, -2.45), Vector3(6.14, 0.05, 0.96), steel, false)
 	# Twin Stainless Steel Broth Pots + warm steam glow
 	var steam_m := _mat(Color(1.0, 0.98, 0.92, 0.32), 0.4, 0.0, Color("#fff7ed"), 0.8)
 	steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for px in [-1.45, -0.65]:
-		_cyl(root, "BrothPot", Vector3(px, 1.18, -2.45), 0.26, 0.46, steel, false)
+		_fixture(root, "Pots", Vector3(px, 0.965, -2.45), Vector3(0.71, 0.48, 0.49))
 		_cyl(root, "BrothSteam", Vector3(px, 1.62, -2.45), 0.16, 0.42, steam_m, false)
 	# Glass Noodle & Herb Display Cabinet
 	var cab_glass := _mat(Color(0.88, 0.95, 1.0, 0.35), 0.06, 0.1)
 	cab_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_box(root, "PhoDisplayCab", Vector3(1.55, 1.32, -2.45), Vector3(1.55, 0.72, 0.56), cab_glass, false)
 
+	_display_frame(root, Vector3(1.55, 1.32, -2.45), Vector3(1.55, 0.72, 0.56), steel)
+	_fixture(root, "Groceries", Vector3(1.88, 0.985, -2.53), Vector3(0.69, 0.31, 0.15))
+	for i in 6:
+		_fixture(root, "Lime", Vector3(0.96 + (i % 3) * 0.18, 0.985, -2.55 + floori(i / 3.0) * 0.19),
+			Vector3(0.146, 0.15, 0.15), 47 * i)
 	# 4 Wooden Dining Tables with Phở Bowls & Stools
 	var table_spots := [
 		Vector3(-2.8, 0.0, 0.0),
@@ -3305,14 +3340,18 @@ func _build_interior_tech247(origin: Vector3) -> void:
 
 	# Tech Service Counter at back
 	var dark_metal := _mat(Color("#1e293b"), 0.35, 0.65)
-	_box(root, "TechCounter", Vector3(0.0, 0.46, -2.40), Vector3(4.8, 0.92, 0.82), dark_metal, true)
+	_counter(root, "TechCounter", Vector3(0, 0.46, -2.4), Vector3(4.8, 0.92, 0.82), "ServiceDesk", 2)
+	_fixture(root, "Toolcase", Vector3(1.49, 0.92, -2.4), Vector3(0.59, 0.44, 0.39), -17)
+	_fixture(root, "Laptop", Vector3(-1.22, 0.92, -2.4), Vector3(0.64, 0.53, 0.48), 12)
+	_fixture(root, "Clipboard", Vector3(0.23, 0.92, -2.4), Vector3(0.24, 0.04, 0.35), -8)
 	_box(root, "TechCounterLED", Vector3(0.0, 0.90, -1.98), Vector3(4.8, 0.05, 0.04), trim_m, false)
 
 	# Demo Gaming Monitors & RGB PC Cases on Left & Right Display Benches
 	var screen_cyan := _mat(Color("#0c1f33"), 0.15, 0.1, Color("#22d3ee"), 2.0)
 	var screen_green := _mat(Color("#0c291e"), 0.15, 0.1, Color("#34d399"), 1.9)
 	for side_x in [-3.85, 3.85]:
-		_box(root, "TechBench", Vector3(side_x, 0.42, 0.2), Vector3(1.05, 0.84, 4.8), dark_metal, true)
+		_counter(root, "TechBench", Vector3(side_x, 0.42, 0.2), Vector3(1.05, 0.84, 4.8),
+			"ServiceDesk", 2, 90.0 if side_x < 0 else -90.0)
 		for mi in 3:
 			var mz := -1.3 + float(mi) * 1.5
 			_box(root, "MonFrame", Vector3(side_x, 1.14, mz), Vector3(0.06, 0.44, 0.72), dark_metal, false)
@@ -3729,8 +3768,9 @@ func _spawn_glb_object(
 	holder.add_child(dup)
 	return holder
 
-func _quay_model(key: String, parent: Node3D, pos: Vector3) -> Node3D:
-	var model := _spawn_glb_object("res://game/assets/harbor/quay.glb", key, parent, pos)
+func _quay_model(key: String, parent: Node3D, pos: Vector3,
+		source := "res://game/assets/harbor/quay.glb") -> Node3D:
+	var model := _spawn_glb_object(source, key, parent, pos)
 	if not _quay_paint.shader:
 		_quay_paint.shader = preload("res://game/assets/harbor/quay.gdshader")
 	for part in model.find_children("*", "MeshInstance3D", true, false):

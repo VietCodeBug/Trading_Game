@@ -61,19 +61,35 @@ func _pin(key: String, title: String, pos: Vector3, color: Color) -> void:
 		"color": color, "type": "shop"})
 
 
+func _market_lettering(title: String, p: Vector3, yaw: float, size: int) -> void:
+	var letters := city._label3d(title, size, Color("#ffe7b5"), false)
+	letters.position = p
+	letters.rotation_degrees.y = yaw
+	letters.outline_size = 2
+	add_child(letters)
+
+
 func _promenade() -> void:
 	# Match the sidewalk height. Leave the north entrance clear between x=22 and 28.
-	_block(self, "BayWalk", Vector3(26, 0.07, 37), Vector3(16, 0.14, 14), Color("#d4ba94"), true)
+	var pavement := ShaderMaterial.new()
+	pavement.shader = preload("res://game/assets/harbor/market_paving.gdshader")
+	city._box(self, "BayWalk", Vector3(26, 0.07, 37), Vector3(16, 0.14, 14), pavement, true)
+	# These meshes are authored in world coordinates. Keep the original collision boxes.
+	for part in ["Portico", "PlanterGarden", "Barry", "Prints", "ShopHouses", "LanternString",
+			"QuayPalms", "CoralTree", "EastTree", "EntryTrim"]:
+		city._quay_model(part, self, Vector3.ZERO, "res://game/assets/harbor/market_walk.glb")
 	for x in [20, 30]:
 		_block(self, "EntryPlanter", Vector3(x, 0.46, 30.4), Vector3(3.9, 0.65, 0.65), INK, true)
-		_block(self, "Hedge", Vector3(x, 0.88, 30.4), Vector3(3.7, 0.3, 0.56), Color("#44806b"))
 	for x in [22.4, 27.6]:
 		_block(self, "Gate", Vector3(x, 1.94, 29), Vector3(0.2, 3.6, 0.2), INK, true)
-		_block(self, "Inlay", Vector3(x, 0.149, 35), Vector3(0.16, 0.012, 12), Color("#a6684a"))
-	_sign(self, "B   /   NIGHT MARKET", Vector3(25, 3.5, 28.95), 5.45, 180, MINT)
-	_sign(self, "CLOCK PLAZA   /   A", Vector3(25, 3.5, 29.07), 5.45, 0)
+	_market_lettering("N I G H T   M A R K E T", Vector3(25, 4.90, 28.77), 180, 66)
+	_market_lettering("C L O C K   P L A Z A", Vector3(25, 4.90, 29.23), 0, 66)
 	# Clock plaza newsstand
-	_block(self, "Noticeboard", Vector3(28, 1.19, 20.5), Vector3(0.25, 2.1, 2.3), INK, true)
+	city._add_collider_box(self, "Noticeboard_Body", Vector3(28, 1.19, 20.5), Vector3(0.25, 2.1, 2.3))
+	city._fixture(self, "OakDrawers", Vector3(28, 0.14, 20.5), Vector3(2.30, 0.78, 0.25), -90)
+	_block(self, "NewsPanel", Vector3(28, 1.58, 20.5), Vector3(0.23, 1.32, 2.3), INK)
+	for side in [-1, 1]:
+		_block(self, "NewsFrame", Vector3(27.88, 1.58, 20.5 + side * 1.1), Vector3(0.04, 1.32, 0.05), GOLD)
 	_sign(self, "BAY WIRE", Vector3(27.82, 2, 20.5), 2, -90)
 	paper = city._label3d("ROOM 101", 32, MINT, false)
 	paper.position = Vector3(27.84, 1.23, 20.5)
@@ -103,7 +119,6 @@ func _promenade() -> void:
 		var rail := city._cyl(self, "QuayRail", Vector3(26, y, 43.8), .043, 16, _material(INK))
 		rail.rotation.z = PI * .5
 	for x in [19.4, 32.6]:
-		city._spawn_glb_object(city.GLB_TREES, "TreeUrbanOak", self, Vector3(x, 0.14, 41), 15, Vector3.ONE * 0.7)
 		city._cyl(self, "TreeBed", Vector3(x, 0.28, 41), 0.72, 0.28, _material(INK), true)
 	city._spawn_glb_object(city.GLB_PROPS, "ParkBench", self, Vector3(28, 0.15, 41), 0)
 	_point("quay", Vector3(28, 0.14, 42), "Read Chartwell's notebook")
@@ -121,25 +136,21 @@ func _market() -> void:
 	for i in 2:
 		var z := 33.4 + 4.3 * i
 		var accent := Color("#188578") if i == 0 else Color("#cf5a46")
-		_block(self, "Counter", Vector3(20, 0.65, z), Vector3(2.9, 1, 3.3), Color("#754835"), true)
-		_block(self, "OakTop", Vector3(20, 1.17, z), Vector3(3, 0.12, 3.4), GOLD)
+		# Preserve the whole blocked footprint, including the vendor side of each stall.
+		city._add_collider_box(self, "Counter_Body", Vector3(20, 0.65, z), Vector3(2.9, 1, 3.3))
+		if i == 0:
+			city._fixture(self, "Fluted", Vector3(20.96, 0.15, z), Vector3(3.29, 1, 0.99), 90)
+			city._fixture(self, "Laptop", Vector3(21.01, 1.265, z), Vector3(0.72, 0.6, 0.54), 82)
+			city._fixture(self, "Stereo", Vector3(18.86, 1.353, z + 0.76), Vector3(0.8, 0.52, 0.21), 90)
+			city._fixture(self, "Toolcase", Vector3(18.85, 1.353, z - 0.8), Vector3(0.58, 0.45, 0.39), 97)
+		else:
+			for offset in [-0.82, 0.82]:
+				city._fixture(self, "OakDrawers", Vector3(20.96, 0.15, z + offset), Vector3(1.63, 1, 1.02), 90)
+				city._fixture(self, "Books", Vector3(18.89, 1.353, z + offset), Vector3(1.02, 0.44, 0.3), 90)
 		for side in [-1, 1]:
-			_block(self, "Post", Vector3(20.8, 1.6, z + side * 1.55), Vector3(0.1, 2.9, 0.1), INK)
-		for j in 9:
-			var cloth := accent if j % 2 == 0 else Color("#fff0bf")
-			var row := z + (j - 4) * 0.4
-			_block(self, "Canvas", Vector3(20, 2.99, row), Vector3(3.5, 0.12, 0.4), cloth).rotation.z = -0.15
-			_block(self, "Fringe", Vector3(21.69, 2.62, row), Vector3(0.08, 0.28, 0.4), cloth)
-		_sign(self, "BARRY'S USED TECH" if i == 0 else "MARGIN PRINTS", Vector3(21.55, 0.74, z), 2.93, 90)
-		for j in 3:
-			var p := Vector3(20.8, 1.68, z + j - 1)
-			if i == 0:
-				_block(self, "Stand", p - Vector3.UP * 0.28, Vector3(0.12, 0.42, 0.1), INK)
-				_block(self, "Screen", p, Vector3(0.14, 0.51, 0.86), INK)
-				_block(self, "LCD", p + Vector3.RIGHT * 0.08, Vector3(0.02, 0.42, 0.77), MINT if j != 1 else ROSE)
-			else:
-				_block(self, "PaperStack", p - Vector3.UP * 0.33, Vector3(0.59, 0.24, 0.75), Color("#f7d695"))
-				_block(self, "Twine", p - Vector3.UP * 0.32, Vector3(0.6, 0.25, 0.04), INK)
+			city._fixture(self, "Box", Vector3(18.84, 2.023, z + side * 0.86), Vector3(1.1, 0.46, 0.54), 90)
+		_market_lettering("BARRY'S USED TECH" if i == 0 else "MARGIN PRINTS",
+			Vector3(21.901, 2.356, z), 90, 42)
 		city.minimap_buildings.append({"pos": Vector2(20, z), "size": Vector2(3, 3.4), "color": accent, "label": ""})
 	_point("barry", Vector3(22, 0.14, 33.4), "Inspect Barry's monitors")
 	_point("prints", Vector3(22, 0.14, 37.7), "Read the market paper")
@@ -147,9 +158,10 @@ func _market() -> void:
 	for z in [32, 39]:
 		for side in [22, 30]:
 			_block(self, "Pole", Vector3(side, 2.15, z), Vector3(0.09, 4, 0.09), INK, true)
-		_block(self, "Wire", Vector3(26, 4.1, z), Vector3(8, 0.03, 0.03), INK)
 		for j in 11:
-			city._cyl(self, "Lantern", Vector3(22.5 + j * 0.7, 3.94, z), 0.105, 0.32, bulbs)
+			var x := 22.5 + j * 0.7
+			var y := (5.32 if z == 32 else 3.45) + 0.38 * pow((x - 26.0) / 4.0, 2)
+			city._cyl(self, "Lantern", Vector3(x, y, z), 0.148, 0.11, bulbs)
 		city._add_omni_light(self, "StreetLight", Vector3(25, 3.45, z), GOLD, 1.15, 6)
 
 

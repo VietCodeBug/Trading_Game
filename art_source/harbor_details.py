@@ -158,8 +158,8 @@ def launch():
     finish("PilotBoat")
 
 
-def export():
-    bpy.ops.export_scene.gltf(filepath=str(out), export_format='GLB', export_materials='NONE',
+def export(path=out):
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_materials='NONE',
                               export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True)
 
 
@@ -269,7 +269,8 @@ def clock_tower():
     finish("ClockTower")
 
 
-launch()
-breakwater()
-clock_tower()
-export()
+if __name__ == "__main__":
+    launch()
+    breakwater()
+    clock_tower()
+    export()
