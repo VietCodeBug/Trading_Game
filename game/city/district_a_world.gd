@@ -203,6 +203,7 @@ var _action_cooldowns: Dictionary = {}
 # Sky, Lighting, Weather & Day/Night Cycle
 var _world_env: WorldEnvironment
 var _sky_mat: ShaderMaterial
+var _wind_phase := 0.0
 var _sun_light: DirectionalLight3D
 var _fill_light: DirectionalLight3D
 var _asphalt_mat: StandardMaterial3D
@@ -1661,6 +1662,7 @@ func _setup_sky_and_lighting() -> void:
 		if sh:
 			_sky_mat = ShaderMaterial.new()
 			_sky_mat.shader = sh
+			_sky_mat.set_shader_parameter("cumulus", preload("res://game/assets/harbor/cumulus.png"))
 			sky.sky_material = _sky_mat
 	if sky.sky_material == null:
 		var psky := ProceduralSkyMaterial.new()
@@ -1674,8 +1676,11 @@ func _setup_sky_and_lighting() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.72
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#95a6ba")
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.fog_light_energy = .5
+	env.ambient_light_sky_contribution = 0.0
 	env.ambient_light_energy = 0.68
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.88
@@ -1778,12 +1783,12 @@ func _update_day_night_and_weather(_delta: float) -> void:
 			var noon_col := Color("#fff5e6")
 			var gold_col := Color("#ffbe78")
 			_sun_light.light_color = noon_col.lerp(gold_col, golden_factor)
-			_sun_light.light_energy = lerpf(0.35, 1.50, clampf(sun_elev + 0.25, 0.0, 1.0))
+			_sun_light.light_energy = lerpf(0.35, 0.76, clampf(sun_elev + 0.25, 0.0, 1.0))
 		_sun_light.look_at(Vector3.ZERO, Vector3.UP)
 
 	if _fill_light:
 		_fill_light.light_color = Color("#9bc4f2").lerp(Color("#2a3f66"), night_factor)
-		_fill_light.light_energy = lerpf(0.36, 0.16, night_factor)
+		_fill_light.light_energy = lerpf(0.18, 0.16, night_factor)
 
 	var cloud_cov := 0.50
 	var weather_dim := 1.0
@@ -1802,12 +1807,14 @@ func _update_day_night_and_weather(_delta: float) -> void:
 
 	# Inside a dedicated shop interior: keep ambient clean & disable outdoor fog!
 	if active_interior_id != "":
+		env.ambient_light_color = Color("#f0e6dc")
 		env.ambient_light_energy = 0.52
 		env.tonemap_exposure = 0.92
 		env.fog_enabled = false
 	else:
 		env.fog_enabled = true
-		env.ambient_light_energy = lerpf(0.70, 0.24, night_factor) * lerpf(1.0, 0.75, 1.0 - weather_dim)
+		env.ambient_light_color = Color("#95a6ba").lerp(Color("#859cc4"),night_factor)
+		env.ambient_light_energy = lerpf(0.70, 0.31, night_factor) * lerpf(1.0, 0.75, 1.0 - weather_dim)
 		env.tonemap_exposure = lerpf(0.90, 0.78, night_factor * 0.6)
 		var day_fog := Color("#e3ccb4").lerp(Color("#9aa8b8"), 1.0 - weather_dim)
 		var night_fog := Color("#162033")
@@ -1828,10 +1835,15 @@ func _update_day_night_and_weather(_delta: float) -> void:
 		_sky_mat.set_shader_parameter("horizon_color", h_day.lerp(h_night, night_factor))
 		_sky_mat.set_shader_parameter("anti_sun_horizon_color", Color(0.68, 0.72, 0.82).lerp(Color(0.05, 0.08, 0.14), night_factor))
 		_sky_mat.set_shader_parameter("horizon_mist_color", day_fog_c.lerp(night_fog_c, night_factor))
+		if not get_tree().paused and not (_tracked_player and _tracked_player.menu_open):
+			_wind_phase = fposmod(_wind_phase + _delta * lerpf(.00019, .00047, 1.0-weather_dim), 1.0)
+		_sky_mat.set_shader_parameter("wind_phase", _wind_phase)
+		_sky_mat.set_shader_parameter("daylight", day_factor)
+		_sky_mat.set_shader_parameter("dusk", golden_factor)
 		_sky_mat.set_shader_parameter("cloud_coverage", cloud_cov)
-		_sky_mat.set_shader_parameter("cloud_lit_color", Color(1.0, 0.94, 0.86).lerp(Color(0.18, 0.22, 0.32), night_factor))
-		_sky_mat.set_shader_parameter("cloud_underside_color", Color(0.96, 0.70, 0.48).lerp(Color(0.12, 0.15, 0.22), night_factor))
-		_sky_mat.set_shader_parameter("cloud_shadow_color", Color(0.45, 0.49, 0.64).lerp(Color(0.06, 0.08, 0.13), night_factor))
+		_sky_mat.set_shader_parameter("cloud_lit_color", Color(1.0, 0.98, 0.95).lerp(Color(0.18, 0.22, 0.32), night_factor))
+		_sky_mat.set_shader_parameter("cloud_underside_color", Color(1.0, 0.58, 0.30).lerp(Color(0.12, 0.15, 0.22), night_factor))
+		_sky_mat.set_shader_parameter("cloud_shadow_color", Color(0.44, 0.52, 0.68).lerp(Color(0.06, 0.08, 0.13), night_factor))
 		_sky_mat.set_shader_parameter("sun_energy", lerpf(11.0, 0.5, night_factor) * weather_dim)
 		_sky_mat.set_shader_parameter("exposure_scale", lerpf(1.08, 0.75, night_factor))
 

@@ -28,9 +28,14 @@ uniform vec3 cloud_lit_color : source_color = vec3(1.0, 0.91, 0.78);
 uniform vec3 cloud_underside_color : source_color = vec3(0.98, 0.68, 0.44);
 uniform vec3 cloud_shadow_color : source_color = vec3(0.44, 0.47, 0.65);
 uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.56;
-uniform float cloud_density : hint_range(0.1, 2.5) = 1.32;
-uniform float cloud_scale : hint_range(0.5, 4.0) = 1.38;
-uniform float cloud_speed : hint_range(0.0, 0.08) = 0.0075;
+// R optical coverage, G interior scatter, B sun-facing detail. No embedded sun.
+uniform sampler2D cumulus : filter_linear_mipmap, repeat_enable;
+uniform float cloud_density : hint_range(0.1, 2.5) = 1.10;
+uniform float wind_phase = 0.0;
+uniform float dusk : hint_range(0.,1.) = 0.0;
+uniform float daylight : hint_range(0.,1.) = 1.0;
+uniform float cloud_scale : hint_range(0.5, 4.0) = 1.0;
+
 uniform float cirrus_strength : hint_range(0.0, 1.0) = 0.28;
 
 // Smooth 2D value noise and multi-octave FBM
@@ -63,18 +68,22 @@ float fbm5(vec2 p) {
 	return v;
 }
 
-float cumulus_field(vec2 uv, float t) {
-	vec2 wind = vec2(t * 0.85, t * 0.32);
-	// Gentle domain warp for billowy cumulus silhouettes
-	vec2 warp = vec2(
-		fbm5(uv * 0.65 + wind * 0.6 + vec2(3.1, 7.4)),
-		fbm5(uv * 0.65 + wind * 0.6 + vec2(11.8, 2.9))
-	);
-	float base = fbm5(uv + wind + (warp - 0.5) * 0.85);
-	float detail = noise2d(uv * 3.6 + wind * 1.45);
-	float shape = mix(base, base * (0.78 + 0.42 * detail), 0.55);
-	float thresh = mix(0.68, 0.30, cloud_coverage);
-	return smoothstep(thresh, thresh + 0.34, shape);
+// Two independently advected shells. Sample the lightward neighbour for a
+// soft optical rim. Elevation compression makes the farther bank sit lower.
+vec3 billows(vec3 sky, vec2 uv, vec2 towards_light, float sunward, float depth,
+		float elev, float wet) {
+	vec2 p = vec2(uv.x,clamp(uv.y, .006, .992));
+	vec3 cloud = textureLod(cumulus,p,depth).rgb;
+	float rim = max(0., cloud.r - textureLod(cumulus,p+towards_light,depth+1.).r);
+	float scatter = clamp(cloud.g*.88 + cloud.b*.21 + .065, 0.,1.);
+	vec3 base = mix(cloud_shadow_color, cloud_underside_color, .42*dusk);
+	vec3 highlight = mix(cloud_lit_color, cloud_underside_color, .8*dusk);
+	vec3 body = mix(base, highlight, scatter);
+	body += highlight*(rim*.55+cloud.b*.23)*(.52+1.3*sunward);
+	body *= (1.-wet*.56);
+	float a = clamp(cloud.r*cloud_density,0.,1.)*smoothstep(.028,.14,elev);
+	a *= 1.-smoothstep(.92,.997,elev);
+	return mix(sky, body, a*(1.-depth*.19));
 }
 
 float henyey_greenstein(float cos_theta, float g) {
@@ -86,6 +95,7 @@ float henyey_greenstein(float cos_theta, float g) {
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	vec3 sun_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(fallback_sun_dir);
+	float wet = smoothstep(.50,.99,cloud_coverage);
 	float sun_dot = dot(dir, sun_dir);
 	float sun_dot_clamped = max(sun_dot, 0.0);
 
@@ -109,56 +119,37 @@ void sky() {
 	float mie_phase = clamp(henyey_greenstein(sun_dot, 0.72) * 0.14, 0.0, 1.6);
 	float above_horizon = smoothstep(-0.04, 0.06, dir.y);
 	vec3 mie_glow = mie_color * (mie_wide + mie_tight + mie_phase) * mie_strength * above_horizon;
-	sky_col += mie_glow;
+	sky_col += mie_glow * (1.-.9*wet) * (.015+.45*daylight);
 
 	float sun_angle = acos(clamp(sun_dot, -1.0, 1.0));
 	float sun_disc = 1.0 - smoothstep(sun_disc_size * 0.65, sun_disc_size * 1.15, sun_angle);
 	float sun_corona = exp(-sun_angle / max(sun_disc_size * 2.8, 0.01)) * 0.75;
 	float disc_energy = AT_CUBEMAP_PASS ? min(sun_energy, 3.2) : sun_energy;
 	vec3 light_tint = LIGHT0_ENABLED ? mix(sun_color, LIGHT0_COLOR, 0.35) : sun_color;
-	sky_col += light_tint * (sun_disc * disc_energy + sun_corona * 1.6) * above_horizon;
+	sky_col += light_tint * (sun_disc * disc_energy + sun_corona * .74) * above_horizon * (1.-wet) * daylight;
 
-	// 3. Procedural volumetric-lit cumulus + soft high cirrus clouds on curved sky shell
-	if (dir.y > 0.008) {
-		float t = TIME * cloud_speed;
-		// Curved planetary dome projection prevents harsh horizon stretching
-		float R = 68.0;
-		float H = 2.6;
-		float dist = -R * dir.y + sqrt(R * R * dir.y * dir.y + 2.0 * R * H + H * H);
-		vec2 cloud_uv = (dir.xz * dist) * 0.065 * cloud_scale;
-
-		// Subtle high-altitude wispy cirrus layer
-		vec2 cirrus_uv = cloud_uv * 0.55 + vec2(t * 0.45, -t * 0.18);
-		float cirrus_n = fbm5(cirrus_uv * vec2(1.9, 0.75) + vec2(4.2, 8.1));
-		float cirrus = smoothstep(0.56, 0.84, cirrus_n) * cirrus_strength;
-		float cirrus_fade = smoothstep(0.02, 0.24, dir.y) * smoothstep(0.95, 0.30, dir.y);
-		vec3 cirrus_col = mix(cloud_lit_color, sun_color, 0.35 + 0.35 * sun_dot_clamped);
-		sky_col = mix(sky_col, cirrus_col, cirrus * cirrus_fade * 0.55);
-
-		// Main cumulus deck with directional self-shadowing toward LIGHT0_DIRECTION
-		float d0 = cumulus_field(cloud_uv, t);
-		if (d0 > 0.002) {
-			vec2 sun_step = normalize(sun_dir.xz + vec2(0.0001)) * 0.24;
-			float d_sun1 = cumulus_field(cloud_uv + sun_step * 0.55, t);
-			float d_sun2 = cumulus_field(cloud_uv + sun_step * 1.35, t);
-			float occlusion = clamp((d_sun1 * 0.65 + d_sun2 * 0.35) * 1.35, 0.0, 1.0);
-			float direct_lit = clamp(1.0 - occlusion * 0.82, 0.08, 1.0);
-
-			// Silver lining forward scattering + warm golden-hour underside bounce
-			float silver = pow(sun_dot_clamped, 6.0) * (1.0 - d0 * 0.55) * 0.95;
-			float edge_glow = (1.0 - d0) * pow(sun_dot_clamped, 3.0) * 0.55;
-			float low_angle = 1.0 - smoothstep(0.05, 0.48, dir.y);
-
-			vec3 lit_tint = mix(cloud_lit_color, cloud_underside_color, low_angle * 0.62 + 0.18);
-			vec3 cloud_col = mix(cloud_shadow_color, lit_tint, direct_lit);
-			cloud_col += sun_color * (silver + edge_glow) * 0.65;
-			// Soft atmospheric aerial perspective blending distant clouds into horizon haze
-			float aerial = exp(-dist * 0.042);
-			cloud_col = mix(local_horizon * 1.02, cloud_col, clamp(aerial, 0.18, 1.0));
-
-			float horizon_fade = smoothstep(0.012, 0.18, dir.y);
-			float alpha = clamp(d0 * cloud_density * horizon_fade, 0.0, 0.96);
-			sky_col = mix(sky_col, cloud_col, alpha);
+	// 3. Wind is supplied by the world, so pausing the simulation freezes all
+	// three cloud layers and reflections together. Seamless over a full turn.
+	if (dir.y > .001) {
+		float longitude = atan(dir.x, dir.z+.000001)/TAU;
+		float v = 1.-asin(clamp(elev,0.,1.))*2./PI;
+		vec2 wind = vec2(cos(wind_phase*TAU),sin(wind_phase*TAU));
+		vec2 uv = dir.xz*cloud_scale/(elev+.13);
+		float wisps = fbm5(uv*vec2(1.53,4.76)+wind*4.+vec2(1.4,7.3));
+		float gauze = smoothstep(.38,.73,wisps)*cirrus_strength;
+		sky_col = mix(sky_col,cloud_lit_color,gauze*.51);
+		float lightward = pow(sun_dot_clamped,5.);
+		float tangent = dot(vec2(dir.z,-dir.x), sun_dir.xz);
+		vec2 step_uv = vec2(.006*tangent, -.014*clamp(sun_dir.y+.26,.24,1.));
+		float eddy = .008*(noise2d(uv*3.7+wind*6.)-.5);
+		vec2 high = vec2(longitude+.186+wind_phase*2.,v*.73+.207+eddy);
+		vec2 low = vec2(longitude+.846+wind_phase*5.,v*.956-.003+eddy*1.44);
+		sky_col = billows(sky_col,high,step_uv,lightward,1.2,elev,wet);
+		sky_col = billows(sky_col,low,step_uv,lightward,0.,elev,wet);
+		if(wet>.001){
+			float bank=fbm5(uv*1.09+wind*8.);
+			vec3 storm=mix(cloud_shadow_color*.45,cloud_lit_color*.81,smoothstep(.26,.79,bank));
+			sky_col=mix(sky_col,storm,wet*smoothstep(.02,.21,elev)*.85);
 		}
 	}
 
@@ -168,12 +159,12 @@ void sky() {
 	sky_col = mix(sky_col, urban_mist, mist_band * 0.38 * above_horizon);
 
 	// 5. Lower hemisphere (below horizon) for clean urban reflections & IBL bounce
-	float ground_blend = smoothstep(0.02, -0.025, dir.y);
-	float ground_depth = smoothstep(0.0, -0.58, dir.y);
+	float ground_blend = 1. - smoothstep(-.025,.02,dir.y);
+	float ground_depth = 1. - smoothstep(-.58,0.,dir.y);
 	vec3 ground_col = mix(ground_horizon_color, ground_bottom_color, ground_depth);
 	// Warm bounce near sun azimuth on ground horizon
 	ground_col += horizon_color * pow(sun_dot_clamped, 3.0) * (1.0 - ground_depth) * 0.18;
 
-	vec3 final_col = mix(sky_col, ground_col, ground_blend) * exposure_scale;
+	vec3 final_col = mix(sky_col, ground_col*(.06+.94*daylight), ground_blend) * exposure_scale;
 	COLOR = max(final_col, vec3(0.0));
 }
