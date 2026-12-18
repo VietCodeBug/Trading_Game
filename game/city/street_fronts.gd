@@ -77,6 +77,11 @@ func market(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 			for j in [-1,0,1]:
 				_piece("Timber",x+.102*j,1.92,4.38,.075,2.60,.074)
 		_piece("Bronze",center,.655,4.405,3.63,.043,.13)
+		_display(center)
+	# High-contrast safety bands on the two sliding glass leaves.
+	for side in [-1, 1]:
+		_piece("Enamel", side * .61, 1.39, 4.222, 1.10, .085, .008)
+		_piece("Bronze", side * .61, 1.46, 4.222, 1.10, .016, .008)
 	# Inlaid mineral entry apron, flush with the existing paving.
 	_piece("Sill",0,.007,4.86,2.46,.014,1.13)
 	for j in range(-3,4):
@@ -84,6 +89,24 @@ func market(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 	_piece("Bronze",0,.017,5.38,2.4,.008,.048)
 	_piece("Enamel",0,3.28,4.36,11.62,.16,.24)
 	_assemble(city,"MinaFront",pos)
+
+func _display(center: float) -> void:
+	# Two shallow merchandise bays behind the shop glass, clear of the door.
+	for side in [-1, 1]:
+		var x: float = center + side * .86
+		for row in 2:
+			var y := .77 + .39 * row
+			_piece("Timber", x, y, 3.88, 1.56, .066, .48)
+			_piece("Bronze", x, y, 4.126, 1.56, .044, .022)
+			for i in 5:
+				var height := .20 + .045 * ((i + row) % 3)
+				var px := x + (i - 2) * .28
+				var tint: String = ["Enamel", "Render", "Timber"][(i / 2 + row) % 3]
+				_piece(tint, px, y + .033 + height * .5, 4.0, .236, height, .18)
+				_piece("Paver", px, y + .15, 4.095, .15, .065, .014)
+		# Tilted slats under the awning protect the display from afternoon sun.
+		for i in 3:
+			_piece("Timber", x, 2.76 + i * .124, 4.32, 1.68, .052, .16, .43)
 
 func warehouse(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 	_finish(shop, {"Mat_CorrugatedSteel": [.64,"#718591"], "Mat_GalvSteel": [.4]})
@@ -99,6 +122,7 @@ func warehouse(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 			_piece("Glass",x+(j-1.5)*.838,4.76,.082,.782,1.16,.038)
 		_piece("Steel",x,5.51,.19,3.71,.11,.42)
 		_piece("Bronze",x,4.02,.146,3.69,.084,.29)
+		_piece("Steel", x, 5.06, .115, 3.50, .042, .046)
 	_piece("Steel",0,6.15,.11,12.1,.19,.47)
 	# Shaded personnel entrance in the east bay. Keep the return path open.
 	_piece("Steel",3.85,1.39,.082,2.55,2.78,.18)
@@ -115,6 +139,23 @@ func warehouse(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 		_piece("Steel",x,2.35,.045,2.34,1.14,.11)
 		for i in 6:
 			_piece("Sill",x,1.94+.16*i,.14,2.14,.082,.18,.38)
+	# Meeting stile, scuff plates and rain hardware on the loading entrance.
+	_piece("Steel", 3.85, 1.31, .222, .032, 2.62, .018)
+	for x in [3.33, 4.37]:
+		_piece("Sill", x, .24, .225, .96, .31, .018)
+		_piece("Steel", x, 1.99, .28, .84, .035, .026)
+		for y in [.56, .94]:
+			_piece("Bronze", x, y, .222, .84, .035, .012)
+	for x in [2.65, 5.05]:
+		_piece("Steel", x, 2.76, .60, .072, .085, .95, -.48)
+	_piece("Steel", 5.52, 3.03, .092, .108, 6.06, .16)
+	for y in [.36, 1.66, 3.48, 5.74]:
+		_piece("Bronze", 5.52, y, .106, .155, .079, .185)
+	# Raised intake guards, clear of the pedestrian approach.
+	for x in [-3.86, 0]:
+		_piece("Steel", x, 2.98, .20, 2.53, .085, .46, .14)
+		_piece("Bronze", x, 1.72, .164, 2.40, .052, .30)
+		_piece("Steel", x, 2.35, .248, .07, 1.12, .052)
 	_assemble(city,"BigAlService",pos+Vector3.BACK*4.3)
 
 func port(city: Node3D) -> void:

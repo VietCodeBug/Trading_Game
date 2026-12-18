@@ -1855,6 +1855,7 @@ func _update_day_night_and_weather(_delta: float) -> void:
 		district_b.sea.set_shader_parameter("sun_dir", _sun_light.position.normalized())
 		district_b.sea.set_shader_parameter("wind_phase", _wind_phase)
 		district_b.sea.set_shader_parameter("daylight", day_factor)
+		district_b.quay_caps.emission_energy_multiplier = 0.62 * smoothstep(0.55, 1.0, night_factor)
 		district_b.sea.set_shader_parameter("dusk", golden_factor)
 		district_b.sea.set_shader_parameter("weather_dim", weather_dim)
 

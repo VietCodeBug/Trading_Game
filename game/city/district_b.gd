@@ -13,6 +13,7 @@ var games := Games.new()
 var neon: Node3D
 var marquee: Label3D
 var bulbs: StandardMaterial3D
+var quay_caps: StandardMaterial3D
 var clock_open := false
 var paper: Label3D
 var last_issue := -1
@@ -27,6 +28,8 @@ func build(world: DistrictAWorld) -> void:
 	name = "DistrictB"
 	world.add_child(self)
 	bulbs = city._mat(GOLD, 0.3, 0.2, GOLD, 1.6)
+	# Existing end caps double as amber edge markers after dusk.
+	quay_caps = city._mat(Color("#bc8f54"), 0.7, 0.05, GOLD, 0.62)
 	_promenade()
 	_market()
 	_casino()
@@ -95,7 +98,7 @@ func _promenade() -> void:
 	for i in 9:
 		var x := 18.0 + i * 2
 		city._cyl(self, "Bollard", Vector3(x, 0.705, 43.8), 0.073, 1.1, _material(INK))
-		city._cyl(self, "BrassCap", Vector3(x, 1.26, 43.8), 0.079, 0.035, _material(Color("#bc8f54")))
+		city._cyl(self, "BrassCap", Vector3(x, 1.26, 43.8), 0.079, 0.035, quay_caps)
 	for y in [0.57, 1.13]:
 		var rail := city._cyl(self, "QuayRail", Vector3(26, y, 43.8), .043, 16, _material(INK))
 		rail.rotation.z = PI * .5
