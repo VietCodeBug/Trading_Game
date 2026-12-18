@@ -216,6 +216,7 @@ var _rain_particles: GPUParticles3D
 var _traffic: Traffic
 var _animals: AmbientAnimals
 var district_b := preload("res://game/city/district_b.gd").new()
+var _quay_paint := ShaderMaterial.new()
 var _clock_hands: Array[Node3D] = []
 
 # Rental Motorbike
@@ -1847,6 +1848,15 @@ func _update_day_night_and_weather(_delta: float) -> void:
 		_sky_mat.set_shader_parameter("sun_energy", lerpf(11.0, 0.5, night_factor) * weather_dim)
 		_sky_mat.set_shader_parameter("exposure_scale", lerpf(1.08, 0.75, night_factor))
 
+	_quay_paint.set_shader_parameter("daylight", day_factor)
+	_quay_paint.set_shader_parameter("dusk", golden_factor)
+	if district_b.sea.shader and _sun_light:
+		district_b.sea.set_shader_parameter("sun_dir", _sun_light.position.normalized())
+		district_b.sea.set_shader_parameter("wind_phase", _wind_phase)
+		district_b.sea.set_shader_parameter("daylight", day_factor)
+		district_b.sea.set_shader_parameter("dusk", golden_factor)
+		district_b.sea.set_shader_parameter("weather_dim", weather_dim)
+
 	var lamp_power := clampf(night_factor * 1.45 + (0.45 if weather_mode == "rain" else 0.0), 0.15, 2.2)
 	for sl in _street_lights:
 		if is_instance_valid(sl):
@@ -3434,9 +3444,6 @@ func _build_district_archways_and_skyline() -> void:
 		["SkylineTowerB", Vector3(26.0, 0.14, -45.0), -90.0, Vector3(1.00, 1.05, 1.00)],
 		["SkylineTowerA", Vector3(44.0, 0.14, -36.0), 0.0, Vector3(1.08, 1.12, 1.08)],
 		["SkylineTowerB", Vector3(44.0, 0.14, 36.0), 180.0, Vector3(1.02, 1.12, 1.02)],
-		["SkylineTowerA", Vector3(12.0, 0.14, 65.0), 180.0, Vector3(1.10, 1.10, 1.10)],
-		["SkylineTowerC", Vector3(-4.0, 0.14, 48.0), 0.0, Vector3(1.08, 1.20, 1.08)],
-		["SkylineTowerB", Vector3(-28.0, 0.14, 45.0), 90.0, Vector3(1.05, 1.08, 1.05)],
 		["SkylineTowerB", Vector3(-50.0, 0.14, 16.0), 90.0, Vector3(1.04, 1.14, 1.04)],
 		["SkylineTowerC", Vector3(-50.0, 0.14, -14.0), -90.0, Vector3(1.08, 1.16, 1.08)],
 		["SkylineTowerA", Vector3(-44.0, 0.14, -34.0), 180.0, Vector3(1.00, 1.05, 1.00)],
@@ -3486,7 +3493,7 @@ func _build_atlas_landmarks() -> void:
 		_add_collider_box(self, "TreeWalkPlanter", spot + Vector3.UP * 0.6, Vector3(0.88, 1.2, 0.88))
 	_add_glowing_sign(self, "ĐƯỜNG CÂY  →  QUẢNG TRƯỜNG ĐỒNG HỒ", Vector3(-17.7, SIDEWALK_Y + 1.55, 23.6), Vector2(4.75, 0.55), Color("#254c41"), Color("#fff0bd"), 35, 180.0)
 
-	_build_clock_plaza(limestone, warm_stone, boundary)
+	_build_clock_plaza(limestone, boundary)
 	_build_port_and_hill_view(green, boundary)
 
 func _build_atlas_path(points: PackedVector3Array, paving: Material, stripe: Material) -> void:
@@ -3499,7 +3506,7 @@ func _build_atlas_path(points: PackedVector3Array, paving: Material, stripe: Mat
 		segment.rotation.y = atan2(heading.x, heading.z)
 		_box(segment, "TreeWalkTrim", Vector3(-0.92, 0.008, 0.0), Vector3(0.11, 0.009, heading.length() + 0.17), stripe, false)
 
-func _build_clock_plaza(limestone: Material, warm_stone: Material, boundary: Material) -> void:
+func _build_clock_plaza(limestone: Material, boundary: Material) -> void:
 	var ground := SurfaceTool.new()
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
 	ground.set_material(limestone)
@@ -3510,29 +3517,34 @@ func _build_clock_plaza(limestone: Material, warm_stone: Material, boundary: Mat
 	slab.name = "ClockPlazaTriangularPaving"
 	slab.mesh = ground.commit()
 	add_child(slab)
-	_cyl(self, "ClockPedestal", CLOCK_PLAZA + Vector3.UP * 0.15, 0.88, 0.30, warm_stone, true)
-	_cyl(self, "ClockPost", CLOCK_PLAZA + Vector3.UP * 1.4, 0.115, 2.8, boundary)
+	_quay_model("ClockTower", self, CLOCK_PLAZA)
+	_add_collider_box(self, "ClockPedestal", CLOCK_PLAZA + Vector3.UP * 1.9, Vector3(1.85, 3.8, 1.85))
+	for side in 4:
+		_build_clock_face(side * PI * 0.5, boundary)
+	_spawn_glb_object(GLB_PROPS, "ParkBench", self, CLOCK_PLAZA + Vector3(2.65, 0.0, 1.75), 270.0)
+
+func _build_clock_face(yaw: float, boundary: Material) -> void:
 	var clock_root := Node3D.new()
 	clock_root.name = "BayClock"
-	clock_root.position = CLOCK_PLAZA + Vector3.UP * 2.68
-	clock_root.rotation_degrees.y = -90.0
+	clock_root.position = CLOCK_PLAZA + Vector3.UP * 4.93 + Vector3.BACK.rotated(Vector3.UP, yaw) * 0.946
+	clock_root.rotation.y = yaw
 	add_child(clock_root)
 	var case := _cyl(clock_root, "ClockCase", Vector3.ZERO, 0.78, 0.28, boundary)
 	case.rotation_degrees.x = 90.0
-	var dial := _cyl(clock_root, "ClockDial", Vector3(0.0, 0.0, 0.14), 0.67, 0.05, _mat(Color("#fcf0cc"), 0.66, 0.0))
+	var dial := _cyl(clock_root, "ClockDial", Vector3(0.0, 0.0, 0.14), 0.696, 0.05, _mat(Color("#fcf0cc"), 0.66, 0.0))
 	dial.rotation_degrees.x = 90.0
 	for mark in 12:
 		var angle := -float(mark) / 12.0 * TAU
-		var offset := Vector3(-sin(angle) * 0.57, cos(angle) * 0.57, 0.177)
-		var tick := _box(clock_root, "ClockMark", offset, Vector3(0.042, 0.088 if mark % 3 == 0 else 0.051, 0.018), boundary, false)
+		var offset := Vector3(-sin(angle) * 0.595, cos(angle) * 0.595, 0.177)
+		var tick := _box(clock_root, "ClockMark", offset, Vector3(0.047, 0.122 if mark % 3 == 0 else 0.074, 0.018), boundary, false)
 		tick.rotation.z = angle
-	for length in [0.34, 0.48]:
+	var pin := _cyl(clock_root, "ClockPin", Vector3(0, 0, .233), .061, .055, _mat(Color("#ad6431"), .34, .3))
+	pin.rotation_degrees.x = 90.0
+	for length in [0.34, 0.51]:
 		var hand := Node3D.new()
 		clock_root.add_child(hand)
 		_box(hand, "ClockHand", Vector3(0.0, float(length) * 0.5, 0.202), Vector3(0.042, float(length), 0.018), boundary, false)
 		_clock_hands.append(hand)
-	_add_glowing_sign(self, "CLOCK PLAZA", CLOCK_PLAZA + Vector3(-0.17, 1.63, 0.0), Vector2(3.50, 0.44), Color("#294f46"), Color("#fff3c6"), 28, -90.0)
-	_spawn_glb_object(GLB_PROPS, "ParkBench", self, CLOCK_PLAZA + Vector3(2.65, 0.0, 1.75), 270.0)
 
 func _build_port_and_hill_view(green: Material, steel: Material) -> void:
 	var water := _mat(Color("#2a7583"), 0.35, 0.16)
@@ -3567,11 +3579,12 @@ func _build_port_and_hill_view(green: Material, steel: Material) -> void:
 		_spawn_glb_object(GLB_TREES, "TreeUrbanOak", self, Vector3(-5.5 + t * 2.0, 1.8 + t * 1.42, -42.8 - t * 2.2), t * 55.0, Vector3(1.05, 1.05, 1.05))
 
 func _update_plaza_clock() -> void:
-	if _clock_hands.size() != 2 or not is_instance_valid(_tracked_player):
+	if _clock_hands.is_empty() or not is_instance_valid(_tracked_player):
 		return
 	var minutes := float(_tracked_player.get("game_minutes"))
-	_clock_hands[0].rotation.z = -fmod(minutes, 720.0) / 720.0 * TAU
-	_clock_hands[1].rotation.z = -fmod(minutes, 60.0) / 60.0 * TAU
+	for i in range(0, _clock_hands.size(), 2):
+		_clock_hands[i].rotation.z = -fmod(minutes, 720.0) / 720.0 * TAU
+		_clock_hands[i+1].rotation.z = -fmod(minutes, 60.0) / 60.0 * TAU
 
 # ==============================================================================
 # 11. Glowing 3D GPS Waypoint Beacon
@@ -3710,6 +3723,14 @@ func _spawn_glb_object(
 	dup.position = Vector3.ZERO
 	holder.add_child(dup)
 	return holder
+
+func _quay_model(key: String, parent: Node3D, pos: Vector3) -> Node3D:
+	var model := _spawn_glb_object("res://game/assets/harbor/quay.glb", key, parent, pos)
+	if not _quay_paint.shader:
+		_quay_paint.shader = preload("res://game/assets/harbor/quay.gdshader")
+	for part in model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = _quay_paint
+	return model
 
 func _build_apt_fallback(apt_root: Node3D) -> void:
 	var brick := _mat(Color("#b66a50"), 0.84, 0.02)

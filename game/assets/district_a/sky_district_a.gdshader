@@ -75,12 +75,13 @@ vec3 billows(vec3 sky, vec2 uv, vec2 towards_light, float sunward, float depth,
 	vec2 p = vec2(uv.x,clamp(uv.y, .006, .992));
 	vec3 cloud = textureLod(cumulus,p,depth).rgb;
 	float rim = max(0., cloud.r - textureLod(cumulus,p+towards_light,depth+1.).r);
-	float scatter = clamp(cloud.g*.88 + cloud.b*.21 + .065, 0.,1.);
+	float scatter = clamp(cloud.g*.82 + cloud.b*.16 + .04, 0.,1.);
 	vec3 base = mix(cloud_shadow_color, cloud_underside_color, .42*dusk);
 	vec3 highlight = mix(cloud_lit_color, cloud_underside_color, .8*dusk);
 	vec3 body = mix(base, highlight, scatter);
-	body += highlight*(rim*.55+cloud.b*.23)*(.52+1.3*sunward);
+	body += highlight*(rim*.47+cloud.b*.17)*(.52+1.3*sunward);
 	body *= (1.-wet*.56);
+	body += vec3(.012,.019,.037)*(1.-daylight);
 	float a = clamp(cloud.r*cloud_density,0.,1.)*smoothstep(.028,.14,elev);
 	a *= 1.-smoothstep(.92,.997,elev);
 	return mix(sky, body, a*(1.-depth*.19));
@@ -111,7 +112,7 @@ void sky() {
 	sky_col = mix(local_horizon, sky_col, mid_curve);
 	// Warm golden-hour glow band hugging the sunward horizon
 	float horizon_warmth = pow(1.0 - elev, 4.8) * (0.45 + 0.55 * sun_az_factor);
-	sky_col += horizon_color * horizon_warmth * 0.24;
+	sky_col += horizon_color * horizon_warmth * 0.10;
 
 	// 2. Soft Mie scattering halo + crisp sun disc synced to LIGHT0_DIRECTION
 	float mie_wide = pow(sun_dot_clamped, 5.0) * 0.38;
@@ -133,6 +134,14 @@ void sky() {
 	if (dir.y > .001) {
 		float longitude = atan(dir.x, dir.z+.000001)/TAU;
 		float v = 1.-asin(clamp(elev,0.,1.))*2./PI;
+		// Scatter faint stars behind the banks. Projection has no meridian seam.
+		if (daylight < .98 && !AT_CUBEMAP_PASS) {
+			vec2 tile = dir.xz/(elev+1.)*206.;
+			float magnitude = hash21(floor(tile));
+			float star = 1.-smoothstep(.015,.195,length(fract(tile)-.5));
+			float night = (1.-daylight)*(1.-wet)*smoothstep(.07,.32,elev);
+			sky_col += night*(vec3(.008,.013,.028)+vec3(.66,.75,1.)*star*smoothstep(.986,1.,magnitude));
+		}
 		vec2 wind = vec2(cos(wind_phase*TAU),sin(wind_phase*TAU));
 		vec2 uv = dir.xz*cloud_scale/(elev+.13);
 		float wisps = fbm5(uv*vec2(1.53,4.76)+wind*4.+vec2(1.4,7.3));

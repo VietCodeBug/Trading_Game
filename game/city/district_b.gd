@@ -18,6 +18,7 @@ var paper: Label3D
 var last_issue := -1
 var host: NpcResident
 var launch: Node3D
+var sea := ShaderMaterial.new()
 var materials := {}
 
 
@@ -83,14 +84,21 @@ func _promenade() -> void:
 	for i in 12:
 		_block(self, "Planks", Vector3(26, 0.148, 40.15 + i * 0.33), Vector3(16, 0.012, 0.32),
 			Color("#b17b57") if i % 2 else Color("#c48d62"))
-	_block(self, "Harbor", Vector3(26, 0.15, 55), Vector3(28, 0.012, 22), Color("#277c8b"))
+	sea.shader = preload("res://game/assets/harbor/water.gdshader")
+	sea.set_shader_parameter("ripples", preload("res://game/assets/harbor/ripples.png"))
+	sea.set_shader_parameter("cumulus", preload("res://game/assets/harbor/cumulus.png"))
+	city._box(self, "Harbor", Vector3(24, 0.15, 194), Vector3(680, 0.012, 300), sea, false)
+	city._quay_model("Headlands", self, Vector3.ZERO)
+	city._cyl(self, "Lighthouse", Vector3(59, 13.85, 96), 1.07, 1.32, bulbs)
 	_build_launch()
+	sea.set_shader_parameter("mooring", Vector2(launch.position.x, launch.position.z))
 	for i in 9:
 		var x := 18.0 + i * 2
-		city._cyl(self, "Bollard", Vector3(x, 0.76, 43.8), 0.11, 1.25, _material(INK))
-		_block(self, "Foam", Vector3(x, 0.17, 45 + i % 3 * 1.8), Vector3(1.2, 0.012, 0.09), MINT)
+		city._cyl(self, "Bollard", Vector3(x, 0.705, 43.8), 0.073, 1.1, _material(INK))
+		city._cyl(self, "BrassCap", Vector3(x, 1.26, 43.8), 0.079, 0.035, _material(Color("#bc8f54")))
 	for y in [0.57, 1.13]:
-		_block(self, "QuayRail", Vector3(26, y, 43.8), Vector3(16, 0.09, 0.1), INK)
+		var rail := city._cyl(self, "QuayRail", Vector3(26, y, 43.8), .043, 16, _material(INK))
+		rail.rotation.z = PI * .5
 	for x in [19.4, 32.6]:
 		city._spawn_glb_object(city.GLB_TREES, "TreeUrbanOak", self, Vector3(x, 0.14, 41), 15, Vector3.ONE * 0.7)
 		city._cyl(self, "TreeBed", Vector3(x, 0.28, 41), 0.72, 0.28, _material(INK), true)
@@ -100,21 +108,10 @@ func _promenade() -> void:
 
 
 func _build_launch() -> void:
-	launch = Node3D.new()
+	launch = city._quay_model("PilotBoat", self, Vector3(24.4, 0.28, 48.3))
 	launch.name = "HarborLaunch"
-	add_child(launch)
-	launch.position = Vector3(24.4, 0.28, 48.3)
 	launch.rotation.y = -0.29
-	_block(launch, "Hull", Vector3.ZERO, Vector3(4.2, 0.52, 1.6), INK)
-	_block(launch, "Deck", Vector3.UP * 0.28, Vector3(4.4, 0.14, 1.72), Color("#fff2d0"))
-	_block(launch, "Cabin", Vector3(-0.42, 0.93, 0), Vector3(1.7, 1.2, 1.32), Color("#ffae59"))
-	_block(launch, "Windows", Vector3(-0.42, 1.18, 0), Vector3(1.74, 0.45, 1.35), INK)
-	_block(launch, "Roof", Vector3(-0.42, 1.6, 0), Vector3(2, 0.16, 1.54), ROSE)
-	city._cyl(launch, "Beacon", Vector3(-0.42, 1.82, 0), 0.11, 0.27, bulbs)
-	var plate := city._label3d("MARGIN CALL", 48, GOLD, false)
-	plate.position = Vector3(0, 0, -0.82)
-	plate.rotation.y = PI
-	launch.add_child(plate)
+	city._cyl(launch, "Beacon", Vector3(-0.32, 2.84, 0), 0.052, 0.08, bulbs)
 
 
 func _market() -> void:
