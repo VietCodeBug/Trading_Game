@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Ảnh mới · Quầy Barry và bốn cửa hàng ở Margin Bay**](Docs/Margin-Bay/Walk/Shops.md)
+
 [**Khu B · Video đi bộ hai chiều và ảnh so sánh các quầy Khu A, Khu B**](Docs/Margin-Bay/Walk/README.md) · [Tải MP4](Docs/Margin-Bay/Walk/Chartwell.mp4?raw=true)
 
 [![Từ tháp đồng hồ qua chợ tới bến Chartwell](Docs/Margin-Bay/Walk/Walk.gif)](Docs/Margin-Bay/Walk/README.md)

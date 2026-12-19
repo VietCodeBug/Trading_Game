@@ -1,5 +1,7 @@
 # Margin Bay · Từ tháp đồng hồ đến bến Chartwell
 
+[**So sánh lần nâng cấp gần nhất tại Barry, Mina, Margin Brew, Bếp Rita và Tech 24/7**](Shops.md)
+
 [**Xem hoặc tải video đi bộ hai chiều · MP4**](Chartwell.mp4?raw=true) · [Sơ đồ tuyến](Route.png) · [Quầy Khu A](#quầy-khu-a) · [Nguồn 19 model](../../../game/assets/counters/SOURCES.md)
 
 [![Đi bộ từ quảng trường qua chợ, ra bến Chartwell rồi quay về](Walk.gif)](Chartwell.mp4?raw=true)
@@ -30,7 +32,7 @@ Video dài gần 25 giây. Bắt đầu cạnh tháp, đi qua cổng, ghé quầ
 
 ![Hai sạp Barry’s Used Tech và Margin Prints](market.jpg)
 
-![Quầy công nghệ, máy tính xách tay và thiết bị cũ](counter.jpg)
+![Tủ trưng bày ngoài chợ và kệ màn hình phía trong](counter.jpg)
 
 ![Lối xuống bến và ghế cạnh lan can](pier.jpg)
 
@@ -77,7 +79,7 @@ Video dùng camera góc nhìn thứ nhất, 672 × 420, FOV 72°, bắt đầu l
 | Bài thử | Kết quả |
 | --- | --- |
 | Đi và về | 12/12 trước và sau. Đến đúng `bay:barry` và `bay:quay`, trở về chân tháp. Không kẹt cột, thùng hoặc lan can. Lan can chặn hướng ra biển. |
-| Model và va chạm | 29/29. Đã kiểm tra 19 model có vật liệu và 10 loại điểm phục vụ có va chạm. |
+| Model và va chạm | 35/35. Gồm 19 model, 10 loại điểm phục vụ, 4 cụm nội thất, vị trí laptop và khoảng lùi của tủ kính. |
 | Hồi quy | Khu A 24/24, Khu B 24/24, bến và thời tiết 11/11. Giao thông không ghi nhận vi phạm, bài thử forex không có mục thất bại. |
 | Khi đóng Godot | Một số lần chạy có cảnh báo còn giữ tài nguyên âm thanh mưa, tiếp đất và môi trường thành phố. Hai bài thử mới đã thoát sạch ở lần kiểm tra lại. |
 
@@ -90,12 +92,13 @@ Mốc đầu là `dev` tại `d2b8bdeb2052fb1f7643282af46aefd0276a7c6d`. Diff v�
 | Tầm nhìn hai chiều | [district_b.gd](../../../game/city/district_b.gd) · Portico, LanternString, BayWalk | Cổng cao, nhịp đèn, bồn cây và sân lát đá. Xem [chiều về](return.jpg). |
 | Sạp và nhà phố | [market_walk.py](../../../art_source/market_walk.py), [harbor_details.py](../../../art_source/harbor_details.py), [market_walk.glb](../../../game/assets/harbor/market_walk.glb), [market_paving.gdshader](../../../game/assets/harbor/market_paving.gdshader) | Tách hàm xuất Blender, thêm mái vải, ban công, cây hoa và dừa. Xem [toàn dãy](shops.jpg). |
 | Quầy và hàng trưng bày | [district_a_world.gd](../../../game/city/district_a_world.gd) · [shop_counters.py](../../../art_source/shop_counters.py), [shop_kit.glb](../../../game/assets/counters/shop_kit.glb) | Dùng chung bộ model CC0 cho các tủ, bàn, giá và hàng. Giữ vị trí máy quét, mua nhanh, bàn nhận việc, điểm nhận kiện và tương tác chợ. Xem [Mina](outside.jpg) và [Barry](counter.jpg). |
+| Nội thất bốn tiệm | [shop_interiors.py](../../../art_source/shop_interiors.py), [shop_interiors.glb](../../../game/assets/harbor/shop_interiors.glb), [shop_trim.gdshader](../../../game/assets/counters/shop_trim.gdshader), [shop_floor.gdshader](../../../game/assets/counters/shop_floor.gdshader) | Kệ, bảng giá, đèn và bóng tiếp xúc trên sàn. Xem [ảnh từng tiệm](Shops.md). |
 | Kiểm tra | [district_b_walk_qa.gd](../../../tests/district_b_walk_qa.gd), [shop_counters_qa.gd](../../../tests/shop_counters_qa.gd) | Lặp lại hành trình bằng input, kiểm tra model nhập vào scene. |
 | Tài liệu | [Nguồn đồ họa bến](../../../game/assets/harbor/SOURCES.md), [nguồn model quầy](../../../game/assets/counters/SOURCES.md), [README gốc](../../../README.md), thư mục này | Danh mục CC0, cách dựng lại, ảnh và video. File .import và .uid đi kèm tài nguyên Godot. |
 
 Đối chiếu trước và sau cho cùng 247 hình va chạm tĩnh trong `DistrictAWorld`. Kiểu hình, kích thước hoặc tập đỉnh, phép biến đổi, lớp và mặt nạ va chạm đều khớp.
 
-[Mã nguồn và tài nguyên trong một commit](https://github.com/VietCodeBug/Trading_Game/commit/0ba347902c4625f164cb5c99634a742c4c06ebd8). Có thể hoàn tác riêng thay đổi trong game bằng `git revert 0ba3479` và giữ lại thư viện ảnh, video.
+Phần game nằm trong hai commit riêng. [Lượt đầu](https://github.com/VietCodeBug/Trading_Game/commit/0ba347902c4625f164cb5c99634a742c4c06ebd8) dựng tuyến và thay quầy. [Lượt sau](https://github.com/VietCodeBug/Trading_Game/commit/750431809bedd8529bb8349c7a941e8718c71791) dời máy khỏi quầy ngoài trời và làm nội thất. Dùng `git revert 7504318` để hoàn tác riêng lượt sau, giữ lại ảnh và video.
 
 ### Chạy lại từ thư mục dự án
 
