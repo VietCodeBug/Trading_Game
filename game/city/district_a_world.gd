@@ -47,6 +47,13 @@ const ROOM_WC_AREA := Rect2(-5.0, 0.72, 2.80, 3.68)
 const INTERIOR_Y := -42.0
 const HOUSING_COURT := Vector3(-24.0, SIDEWALK_Y, -20.0)
 const CLOCK_PLAZA := Vector3(25.6, SIDEWALK_Y, 21.8)
+const CLOCK_GARDENS := "res://game/assets/harbor/clock_square.glb"
+# Start/end in degrees from east towards south, inner/outer radii in metres.
+const CLOCK_BEDS := [
+	Vector4(-140, -124, 5.02, 5.94),
+	Vector4(128, 157, 4.98, 6.34),
+	Vector4(-27, 22, 6.36, 7.72),
+]
 const PORT_APPROACH := Vector3(35.0, SIDEWALK_Y, 2.6)
 const HILL_APPROACH := Vector3(1.6, SIDEWALK_Y, -28.5)
 
@@ -3554,14 +3561,14 @@ func _build_atlas_landmarks() -> void:
 	]), limestone, route_paint)
 	_build_atlas_path(PackedVector3Array([
 		Vector3(4.72, SIDEWALK_Y, 22.5), Vector3(10.6, SIDEWALK_Y, 22.5), Vector3(18.5, SIDEWALK_Y, 21.9),
-		Vector3(21.9, SIDEWALK_Y, 21.1), CLOCK_PLAZA,
+		Vector3(21.9, SIDEWALK_Y, 21.55),
 	]), limestone, route_paint)
 	for spot in [Vector3(-28.2, SIDEWALK_Y, 23.8), Vector3(-22.2, SIDEWALK_Y, 24.8), Vector3(-15.8, SIDEWALK_Y, 24.7), Vector3(-8.3, SIDEWALK_Y, 24.25), Vector3(8.15, SIDEWALK_Y, 24.1), Vector3(16.8, SIDEWALK_Y, 24.1)]:
 		_spawn_glb_object(GLB_TREES, "TreeUrbanOak", self, spot, 18.0, Vector3(0.64, 0.64, 0.64))
 		_add_collider_box(self, "TreeWalkPlanter", spot + Vector3.UP * 0.6, Vector3(0.88, 1.2, 0.88))
 	_add_glowing_sign(self, "ĐƯỜNG CÂY  →  QUẢNG TRƯỜNG ĐỒNG HỒ", Vector3(-17.7, SIDEWALK_Y + 1.55, 23.6), Vector2(4.75, 0.55), Color("#254c41"), Color("#fff0bd"), 35, 180.0)
 
-	_build_clock_plaza(limestone, boundary)
+	_build_clock_plaza(boundary)
 	_build_port_and_hill_view(green, boundary)
 
 func _build_atlas_path(points: PackedVector3Array, paving: Material, stripe: Material) -> void:
@@ -3574,22 +3581,57 @@ func _build_atlas_path(points: PackedVector3Array, paving: Material, stripe: Mat
 		segment.rotation.y = atan2(heading.x, heading.z)
 		_box(segment, "TreeWalkTrim", Vector3(-0.92, 0.008, 0.0), Vector3(0.11, 0.009, heading.length() + 0.17), stripe, false)
 
-func _build_clock_plaza(limestone: Material, boundary: Material) -> void:
-	var ground := SurfaceTool.new()
-	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
-	ground.set_material(limestone)
-	for offset in [Vector3(-5.2, 0.016, 0.15), Vector3(3.8, 0.016, -5.4), Vector3(3.7, 0.016, 3.9)]:
-		ground.set_normal(Vector3.UP)
-		ground.add_vertex(CLOCK_PLAZA + offset)
+func _build_clock_plaza(boundary: Material) -> void:
+	# Continuous surface up to the market at z=30. Physics stays on Sidewalk_SE.
+	var paving := ShaderMaterial.new()
+	paving.shader = preload("res://game/assets/harbor/clock_square.gdshader")
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(14.4, 16.4)
 	var slab := MeshInstance3D.new()
-	slab.name = "ClockPlazaTriangularPaving"
-	slab.mesh = ground.commit()
+	slab.name = "ClockPlazaPaving"
+	slab.mesh = plane
+	slab.material_override = paving
+	slab.position = CLOCK_PLAZA + Vector3.UP * 0.022
+	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(slab)
 	_quay_model("ClockTower", self, CLOCK_PLAZA)
 	_add_collider_box(self, "ClockPedestal", CLOCK_PLAZA + Vector3.UP * 1.9, Vector3(1.85, 3.8, 1.85))
 	for side in 4:
 		_build_clock_face(side * PI * 0.5, boundary)
-	_spawn_glb_object(GLB_PROPS, "ParkBench", self, CLOCK_PLAZA + Vector3(2.65, 0.0, 1.75), 270.0)
+
+	var gardens := _quay_model("ClockGardens", self, CLOCK_PLAZA, CLOCK_GARDENS)
+	# Root positions in the three beds, staggered away from the clock sightlines.
+	for tree in [Vector4(5.48, -135, 0.83, 145), Vector4(5.88, 149, 0.94, 35),
+			Vector4(7.26, -17, 1.19, 265), Vector4(7.26, 13, 0.91, 110)]:
+		var root := Vector3(tree.x, 0.47, 0).rotated(Vector3.UP, deg_to_rad(-tree.y))
+		var crown := _quay_model("FlameTree", gardens, root, CLOCK_GARDENS)
+		crown.scale = Vector3.ONE * tree.z
+		crown.rotation_degrees.y = tree.w
+	for arc in CLOCK_BEDS:
+		_garden_edge(gardens, arc.x, arc.y, arc.z, arc.w)
+	var glass := _mat(Color("#ffe0a1"), 0.35, 0.0, Color("#ffc36b"), 0.86)
+	for spot in [Vector2(5.48, -126), Vector2(5.88, 131), Vector2(7.26, -2)]:
+		var foot := Vector3(spot.x, 0.47, 0).rotated(Vector3.UP, deg_to_rad(-spot.y))
+		var post := _quay_model("GardenLamp", gardens, foot, CLOCK_GARDENS)
+		var shade := _cyl(post, "FrostedGlass", Vector3.UP * 1.89, 0.138, 0.41, glass) as MeshInstance3D
+		var diffuser := shade.mesh as CylinderMesh
+		diffuser.radial_segments = 12
+		diffuser.top_radius = 0.18
+		_street_lights.append(_add_omni_light(post, "GardenLight", Vector3.UP * 1.89,
+				Color("#ffd69c"), 0.85, 7.8))
+
+# Short chords along the solid parts of the planters in art_source/clock_square.py.
+# Keep the passages to Bay Wire, the western footpath and the portico open.
+func _garden_edge(parent: Node3D, start: float, end: float, inner: float, outer: float) -> void:
+	var count := ceili((end - start) / 12.0)
+	var angle := deg_to_rad(end - start) / count
+	var radius := (inner + outer) / 2.0
+	for i in count:
+		var yaw := -deg_to_rad(start) - (i + 0.5) * angle
+		var center := Vector3(radius, 0.3, 0).rotated(Vector3.UP, yaw)
+		var body := _add_collider_box(parent, "GardenEdge", center,
+				Vector3(outer - inner, 0.6, 2.0 * radius * sin(angle * 0.5)))
+		body.rotation.y = yaw
 
 func _build_clock_face(yaw: float, boundary: Material) -> void:
 	var clock_root := Node3D.new()

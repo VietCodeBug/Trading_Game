@@ -38,12 +38,34 @@ func _run() -> void:
 	hud.visible = false
 	player.set_camera_mode(RigTestPlayer.CameraMode.FIRST_PERSON)
 	world.set_weather("clear")
-	player.game_minutes = 970
-	player.teleport_to(Vector3(22.65, 0.16, 24.85), -0.77, 0.48)
+	_start_walk()
 	await _frames(4)
 	if trace:
 		RenderingServer.frame_post_draw.connect(_capture)
 
+	await _walk_route()
+	if trace:
+		RenderingServer.frame_post_draw.disconnect(_capture)
+		trace.close()
+	print("WALK QA: %d passed, %d failed, %d ticks, %d frames" % [passed, failed, ticks, captured])
+	world._get_sound_manager().set_city_ambient(false)
+	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
+		sound.stop()
+	city.queue_free()
+	# Give the audio thread wall time to retire stopped streams under --fixed-fps.
+	var deadline := Time.get_ticks_msec() + 350
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
+		await process_frame
+	quit(0 if failed == 0 else 1)
+
+
+func _start_walk() -> void:
+	player.game_minutes = 970
+	player.teleport_to(Vector3(22.65, 0.16, 24.85), -0.77, 0.48)
+
+
+func _walk_route() -> void:
 	await _look(-0.77, 0.48, 48)
 	await _look(-2.58, 0.194, 84)
 	await _walk(Vector2(24.95, 28.65), 0.052)
@@ -68,20 +90,6 @@ func _run() -> void:
 	_check("Clock", player.global_position.distance_to(DistrictAWorld.CLOCK_PLAZA) < 4.2,
 		"Returned on foot to Clock Plaza")
 	await _look(-0.16, 0.54, 45)
-	if trace:
-		RenderingServer.frame_post_draw.disconnect(_capture)
-		trace.close()
-	print("WALK QA: %d passed, %d failed, %d ticks, %d frames" % [passed, failed, ticks, captured])
-	world._get_sound_manager().set_city_ambient(false)
-	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
-		sound.stop()
-	city.queue_free()
-	# Give the audio thread wall time to retire stopped streams under --fixed-fps.
-	var deadline := Time.get_ticks_msec() + 350
-	while Time.get_ticks_msec() < deadline:
-		OS.delay_msec(10)
-		await process_frame
-	quit(0 if failed == 0 else 1)
 
 
 func _capture() -> void:

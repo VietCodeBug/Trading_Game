@@ -5349,7 +5349,8 @@ class FullMapCanvas:
 		var walk_parts := [
 			[Vector2(-26.2, -17.4), Vector2(-30.7, -12.9), Vector2(-32.0, -7.3), Vector2(-31.9, -4.72)],
 			[Vector2(-31.9, 4.72), Vector2(-32.1, 14.8), Vector2(-30.4, 21.5), Vector2(-24.4, 23.3), Vector2(-6.7, 22.5), Vector2(-4.72, 22.5)],
-			[Vector2(4.72, 22.5), Vector2(10.6, 22.5), Vector2(18.5, 21.9), Vector2(21.9, 21.1), Vector2(25.6, 21.8)],
+			[Vector2(4.72, 22.5), Vector2(10.6, 22.5), Vector2(18.5, 21.9), Vector2(21.9, 21.55)],
+			[Vector2(25, 25.5), Vector2(25, 30)],
 		]
 		for part: Array in walk_parts:
 			var points := PackedVector2Array()
@@ -5361,10 +5362,12 @@ class FullMapCanvas:
 			var pos := _world_to_map(tree.x, tree.y)
 			draw_circle(pos, scale * 0.57, Color("#507954"), true, -1.0, true)
 			draw_circle(pos + Vector2(-1.0, -1.0), scale * 0.31, Color("#91b678"), true, -1.0, true)
-		var plaza := PackedVector2Array([_world_to_map(22.3, 21.95), _world_to_map(29.4, 17.6), _world_to_map(28.9, 25.0)])
-		draw_colored_polygon(plaza, Color("#e6eee0"))
-		plaza.append(plaza[0])
-		draw_polyline(plaza, Color("#64916f"), 1.4, true)
+		var plaza := _world_to_map(DistrictAWorld.CLOCK_PLAZA.x, DistrictAWorld.CLOCK_PLAZA.z)
+		draw_circle(plaza, 5.12 * scale, MAP_PAPER, true, -1.0, true)
+		draw_arc(plaza, 4.8 * scale, 0.0, TAU, 48, Color("#306863"), 1.4, true)
+		for arc in DistrictAWorld.CLOCK_BEDS:
+			draw_arc(plaza, (arc.w - 0.46) * scale, deg_to_rad(arc.x), deg_to_rad(arc.y), 12,
+					Color("#507954"), 0.9 * scale, true)
 
 	func _draw_building(building: Dictionary) -> void:
 		var pos: Vector2 = building.get("pos", Vector2.ZERO)

@@ -85,6 +85,9 @@ func _promenade() -> void:
 	_market_lettering("N I G H T   M A R K E T", Vector3(25, 4.90, 28.77), 180, 66)
 	_market_lettering("C L O C K   P L A Z A", Vector3(25, 4.90, 29.23), 0, 66)
 	# Clock plaza newsstand
+	var canopy := city._quay_model("WireCanopy", self, Vector3(28, 0.14, 20.5), DistrictAWorld.CLOCK_GARDENS)
+	city._street_lights.append(city._add_omni_light(canopy, "ReadingLight", Vector3(-0.45, 2.12, 0),
+			Color("#ffdcad"), 0.65, 3.9))
 	city._add_collider_box(self, "Noticeboard_Body", Vector3(28, 1.19, 20.5), Vector3(0.25, 2.1, 2.3))
 	city._fixture(self, "OakDrawers", Vector3(28, 0.14, 20.5), Vector3(2.30, 0.78, 0.25), -90)
 	_block(self, "NewsPanel", Vector3(28, 1.58, 20.5), Vector3(0.23, 1.32, 2.3), INK)
