@@ -37,3 +37,9 @@ godot --headless --fixed-fps 60 --script tests/shop_counters_qa.gd
 ```
 
 The Blender script joins each assembly, normalizes its footprint and reduces selected meshes. It separates the worktop equipment from the coffee cart, puts the pencils into their cup and limits the texture resolution of small objects. Godot generates LODs and keeps the textures embedded.
+
+## Store interiors
+
+Run `blender -b -t 2 -P art_source/shop_interiors.py` to regenerate `game/assets/harbor/shop_interiors.glb` with Blender 4.3. Each room has one authored mesh for fixtures behind the counter. `shop_trim.gdshader` reads the metal and lamp colours defined in that script. The register, coffee machine, pots and counter bodies still use the kit above.
+
+`shop_floor.gdshader` samples existing materials from `game/assets/district_a`. It places contact shading in room coordinates, using the same counter centres and dimensions as the existing collision bodies. The walls also reuse the project's brick and tile textures. There are no new network dependencies.

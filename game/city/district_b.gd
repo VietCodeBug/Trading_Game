@@ -132,6 +132,21 @@ func _build_launch() -> void:
 	city._cyl(launch, "Beacon", Vector3(-0.32, 2.84, 0), 0.052, 0.08, bulbs)
 
 
+func _repair_window(z: float) -> void:
+	# Street-facing glass follows the rails in market_walk.py. No collision beyond the stall.
+	var pane := city._mat(Color(0.59, 0.82, 0.91, 0.17), 0.1, 0.14)
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	city._box(self, "BarryStockGlass", Vector3(19.32, 1.88, z), Vector3(0.016, 0.835, 3.1), pane, false)
+	city._box(self, "BarryShowcase", Vector3(21.095, 1.52, z), Vector3(0.71, 0.47, 2.73), pane, false)
+	# One shielded task light below the front beam, confined to the two cases.
+	var light := city._add_omni_light(self, "BarryCaseLight", Vector3(21.25, 2.53, z),
+		Color("#ffe4ba"), 1.25, 2.7)
+	light.light_specular = 0.23
+	city._box(self, "BarryStrip", Vector3(20.79, 2.60, z), Vector3(0.08, 0.026, 2.68), bulbs, false)
+	city._fixture(self, "Stereo", Vector3(21.07, 1.302, z + 0.64), Vector3(0.65, 0.41, 0.17), 85)
+	city._fixture(self, "Toolcase", Vector3(21.08, 1.302, z - 0.69), Vector3(0.51, 0.39, 0.35), 103)
+
+
 func _market() -> void:
 	for i in 2:
 		var z := 33.4 + 4.3 * i
@@ -140,15 +155,14 @@ func _market() -> void:
 		city._add_collider_box(self, "Counter_Body", Vector3(20, 0.65, z), Vector3(2.9, 1, 3.3))
 		if i == 0:
 			city._fixture(self, "Fluted", Vector3(20.96, 0.15, z), Vector3(3.29, 1, 0.99), 90)
-			city._fixture(self, "Laptop", Vector3(21.01, 1.265, z), Vector3(0.72, 0.6, 0.54), 82)
-			city._fixture(self, "Stereo", Vector3(18.86, 1.353, z + 0.76), Vector3(0.8, 0.52, 0.21), 90)
-			city._fixture(self, "Toolcase", Vector3(18.85, 1.353, z - 0.8), Vector3(0.58, 0.45, 0.39), 97)
+			_repair_window(z)
 		else:
 			for offset in [-0.82, 0.82]:
 				city._fixture(self, "OakDrawers", Vector3(20.96, 0.15, z + offset), Vector3(1.63, 1, 1.02), 90)
 				city._fixture(self, "Books", Vector3(18.89, 1.353, z + offset), Vector3(1.02, 0.44, 0.3), 90)
 		for side in [-1, 1]:
-			city._fixture(self, "Box", Vector3(18.84, 2.023, z + side * 0.86), Vector3(1.1, 0.46, 0.54), 90)
+			var shelf_y := 2.366 if i == 0 else 2.023
+			city._fixture(self, "Box", Vector3(18.84, shelf_y, z + side * 0.86), Vector3(1.1, 0.46, 0.54), 90)
 		_market_lettering("BARRY'S USED TECH" if i == 0 else "MARGIN PRINTS",
 			Vector3(21.901, 2.356, z), 90, 42)
 		city.minimap_buildings.append({"pos": Vector2(20, z), "size": Vector2(3, 3.4), "color": accent, "label": ""})

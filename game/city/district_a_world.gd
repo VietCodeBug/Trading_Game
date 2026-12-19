@@ -3028,9 +3028,38 @@ func _make_interior_shell(
 	}
 	return root
 
+func _shop_floor(texture: Texture2D, tint: Color, repeat_size: Vector2,
+		room_half_size: Vector2, counter: Vector4) -> ShaderMaterial:
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("res://game/assets/counters/shop_floor.gdshader")
+	surface.set_shader_parameter("finish_tex", texture)
+	surface.set_shader_parameter("tint", tint)
+	surface.set_shader_parameter("repeat_size", repeat_size)
+	surface.set_shader_parameter("room_half_size", room_half_size)
+	surface.set_shader_parameter("counter", counter)
+	return surface
+
+
+func _backbar(room: Node3D, key: String, origin: Vector3, title: String, detail: String) -> void:
+	var display := _spawn_glb_object("res://game/assets/harbor/shop_interiors.glb", key, room, origin)
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://game/assets/counters/shop_trim.gdshader")
+	for part in display.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = finish
+	for is_title in [true, false]:
+		var label := _label3d(title if is_title else detail, 60 if is_title else 37,
+				Color("#fff5d8") if is_title else Color("#ffcf80"), false)
+		label.name = "StoreName" if is_title else "StoreDetail"
+		label.outline_size = 1
+		label.position = Vector3(0, 2.95 if is_title else 2.66, 0.192)
+		display.add_child(label)
+
+
 func _build_interior_mina_mart(origin: Vector3) -> void:
-	var floor_m := _mat(Color("#dde6e2"), 0.38, 0.04)
-	var wall_m := _mat(Color("#f1f6f3"), 0.78, 0.02)
+	var floor_m := _shop_floor(preload("res://game/assets/district_a/apt_a_building_tex_bathroom_tile.png"),
+		Color("#b2c4bb"), Vector2(3.84, 3.84), Vector2(5, 4.5), Vector4(-2.6, -2.05, 1.55, 0.41))
+	var wall_m := _textured_mat("res://game/assets/district_a/shops_pack_tex_shop_tile_cream.png",
+		Color("#8b807a"), 0.78, 0.0, Vector3.ONE * 0.43)
 	var trim_m := _mat(Color("#15803d"), 0.45, 0.10)
 	var ceil_m := _mat(Color("#e8eef0"), 0.85, 0.0)
 	var root := _make_interior_shell(
@@ -3048,12 +3077,14 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 	for lx in [-2.6, 2.6]:
 		for lz in [-2.0, 1.8]:
 			_box(root, "FluorPanel", Vector3(lx, 3.36, lz), Vector3(1.8, 0.06, 0.45), fluor_m, false)
-	_add_omni_light(root, "MartLightA", Vector3(-2.0, 3.0, -1.2), Color("#f8fffc"), 2.1, 11.0)
+	_add_omni_light(root, "MartLightA", Vector3(-2.3, 2.85, -2.1), Color("#fff4df"), 1.42, 7.5)
 	_add_omni_light(root, "MartLightB", Vector3(2.4, 3.0, 0.6), Color("#f8fffc"), 2.0, 11.0)
 	_add_omni_light(root, "MartLightC", Vector3(0.0, 2.9, 2.8), Color("#fffbeb"), 1.4, 8.5)
 
-	# Back Wall Banner
-	_add_glowing_sign(root, "MINA NOODLES MART — SIÊU THỊ KHU A", Vector3(0.0, 2.75, -4.40), Vector2(6.2, 0.62), Color("#0b3622"), Color("#fef08a"), 36, 0.0)
+	_backbar(root, "MinaStock", Vector3(-2.5, 0, -4.5), "MINA NOODLES MART", "S I Ê U  T H Ị    •    K H U  A")
+	for x in [-4.04, -0.96]:
+		for dx in [-0.34, 0.34]:
+			_fixture(root, "Groceries", Vector3(x + dx, 1.20, -4.26), Vector3(0.65, 0.30, 0.14))
 
 	# Glowing Beverage Coolers along back-right wall with aluminum glass-door mullions, handles & shelves
 	var cooler_frame := _mat(Color("#1e293b"), 0.32, 0.68)
@@ -3157,8 +3188,11 @@ func _display_frame(parent: Node3D, center: Vector3, dims: Vector3, trim: Materi
 
 
 func _build_interior_coffee(origin: Vector3) -> void:
-	var floor_m := _mat(Color("#7c5538"), 0.54, 0.04)
-	var wall_m := _mat(Color("#eadcc8"), 0.82, 0.02)
+	var floor_m := _shop_floor(preload("res://game/assets/district_a/apt_a_building_tex_wood_planks.png"),
+		Color("#bb9e88"), Vector2(2.8, 2.8), Vector2(4.5, 4.25), Vector4(0, -2.35, 2.8, 0.425))
+	var wall_m := _textured_mat("res://game/assets/district_a/shops_pack_tex_diner_brick.png",
+		Color("#8b807a"), 0.78, 0.0, Vector3.ONE * 0.48)
+	wall_m.albedo_color = Color("#b9aba0")
 	var trim_m := _mat(Color("#4a2f1d"), 0.52, 0.05)
 	var ceil_m := _mat(Color("#3b281c"), 0.78, 0.04)
 	var root := _make_interior_shell(
@@ -3171,20 +3205,13 @@ func _build_interior_coffee(origin: Vector3) -> void:
 		0.0
 	)
 
-	# Warm hanging pendant lamps
+	# Shades and their mountings are part of the cafe mesh.
 	var cord_m := _mat(Color("#1f242b"), 0.5, 0.6)
-	var shade_m := _mat(Color("#2c2019"), 0.45, 0.35)
-	var bulb_m := _mat(Color("#fff4d2"), 0.1, 0.0, Color("#ffb85c"), 3.6)
-	for lx in [-2.4, 0.0, 2.4]:
-		_cyl(root, "Cord", Vector3(lx, 2.95, -0.4), 0.015, 0.90, cord_m, false)
-		_cyl(root, "Shade", Vector3(lx, 2.46, -0.4), 0.22, 0.20, shade_m, false)
-		_cyl(root, "Bulb", Vector3(lx, 2.34, -0.4), 0.08, 0.08, bulb_m, false)
-	_add_omni_light(root, "CafeLightA", Vector3(0.0, 2.75, -1.2), Color("#ffd8a6"), 2.1, 10.5)
-	_add_omni_light(root, "CafeLightB", Vector3(-2.4, 2.55, 1.4), Color("#ffe4bd"), 1.4, 8.5)
-	_add_omni_light(root, "CafeLightC", Vector3(2.4, 2.55, 1.4), Color("#ffe4bd"), 1.4, 8.5)
-
-	# Chalkboard Espresso Menu
-	_add_glowing_sign(root, "MARGIN BREW CAFÉ\n☕ Cà phê đá $5  ·  Latte $6  ·  Bánh $4", Vector3(0.0, 2.45, -4.16), Vector2(4.6, 0.95), Color("#1c1917"), Color("#fde68a"), 30, 0.0)
+	_backbar(root, "CoffeeBar", Vector3(0, 0, -4.25), "MARGIN BREW CAFÉ",
+		"Cà phê đá $5    ·    Latte $6    ·    Bánh $4")
+	_add_omni_light(root, "CafeLightA", Vector3(0, 2.85, 0.4), Color("#ffdab0"), 1.64, 9.8)
+	_add_omni_light(root, "CafeLightB", Vector3(-2.38, 2.47, -2.11), Color("#ffc482"), 1.15, 5.4)
+	_add_omni_light(root, "CafeLightC", Vector3(2.38, 2.47, -2.11), Color("#ffdab0"), 1.32, 5.4)
 
 	# Espresso Bar Counter
 	var bar_wood := _mat(Color("#5c3a23"), 0.48, 0.05)
@@ -3231,8 +3258,10 @@ func _build_interior_coffee(origin: Vector3) -> void:
 		})
 
 func _build_interior_diner(origin: Vector3) -> void:
-	var floor_m := _mat(Color("#d9c8b4"), 0.52, 0.02)
-	var wall_m := _mat(Color("#f4e8d2"), 0.82, 0.02)
+	var floor_m := _shop_floor(preload("res://game/assets/district_a/shops_pack_tex_shop_tile_cream.png"),
+		Color("#c4ae98"), Vector2(3.2, 3.2), Vector2(4.8, 4.3), Vector4(0, -2.45, 3, 0.44))
+	var wall_m := _textured_mat("res://game/assets/district_a/apt_a_building_tex_bathroom_tile.png",
+		Color("#8b807a"), 0.78, 0.0, Vector3.ONE * 0.54)
 	var trim_m := _mat(Color("#b91c1c"), 0.48, 0.08)
 	var ceil_m := _mat(Color("#ede2ce"), 0.85, 0.0)
 	var root := _make_interior_shell(
@@ -3245,18 +3274,12 @@ func _build_interior_diner(origin: Vector3) -> void:
 		PI
 	)
 
-	# Glowing Red & Gold Hanging Lanterns
-	var lantern_red := _mat(Color("#ef4444"), 0.35, 0.0, Color("#f87171"), 2.2)
-	var lantern_gold := _mat(Color("#f59e0b"), 0.30, 0.2, Color("#fbbf24"), 2.2)
-	for lx in [-3.0, -1.0, 1.0, 3.0]:
-		_cyl(root, "LanternCord", Vector3(lx, 3.05, -0.5), 0.012, 0.65, _mat(Color("#1f2937"), 0.5, 0.5), false)
-		_cyl(root, "LanternBody", Vector3(lx, 2.58, -0.5), 0.18, 0.32, lantern_red if int(absf(lx)) % 2 == 1 else lantern_gold, false)
-	_add_omni_light(root, "DinerLightA", Vector3(0.0, 2.75, -1.5), Color("#ffe0b2"), 2.2, 11.0)
-	_add_omni_light(root, "DinerLightB", Vector3(-2.5, 2.65, 1.5), Color("#ffecd1"), 1.5, 9.0)
-	_add_omni_light(root, "DinerLightC", Vector3(2.5, 2.65, 1.5), Color("#ffecd1"), 1.5, 9.0)
+	_backbar(root, "RitaKitchen", Vector3(0, 0, -4.3), "BẾP RITA  •  PHỞ & CƠM",
+		"Phở bò $8    ·    Cơm tấm $7    ·    Trà đá $2")
+	_add_omni_light(root, "DinerLightA", Vector3(0, 2.85, 0.4), Color("#ffdfa5"), 1.64, 9.8)
+	_add_omni_light(root, "DinerLightB", Vector3(-2.38, 2.47, -2.11), Color("#ffcc93"), 1.12, 5.4)
+	_add_omni_light(root, "DinerLightC", Vector3(2.38, 2.47, -2.11), Color("#ffdfa5"), 1.10, 5.4)
 
-	# Steaming Phở & Cơm Kitchen Counter
-	_add_glowing_sign(root, "QUÁN PHỞ BÒ & CƠM BÌNH DÂN\n🍜 Phở Bò $8  ·  Cơm Tấm $7  ·  Trà Đá $2", Vector3(0.0, 2.52, -4.20), Vector2(5.4, 0.92), Color("#7f1d1d"), Color("#fde047"), 30, 0.0)
 	var steel := _mat(Color("#cbd5e1"), 0.22, 0.88)
 	var counter_wood := _mat(Color("#8c4a2f"), 0.55, 0.04)
 	_add_collider_box(root, "PhoCounter_Body", Vector3(0, 0.46, -2.45), Vector3(6, 0.92, 0.88))
@@ -3311,8 +3334,10 @@ func _build_interior_diner(origin: Vector3) -> void:
 		})
 
 func _build_interior_tech247(origin: Vector3) -> void:
-	var floor_m := _mat(Color("#1e293b"), 0.34, 0.18)
-	var wall_m := _mat(Color("#0f172a"), 0.65, 0.12)
+	var floor_m := _shop_floor(preload("res://game/assets/district_a/apt_a_building_tex_bathroom_tile.png"),
+		Color("#485267"), Vector2(4.0, 4.0), Vector2(4.6, 4.3), Vector4(0, -2.40, 2.4, 0.41))
+	var wall_m := _textured_mat("res://game/assets/district_a/shops_pack_tex_charcoal_brick.png",
+		Color("#8b807a"), 0.78, 0.0, Vector3.ONE * 0.4)
 	var trim_m := _mat(Color("#0ea5e9"), 0.20, 0.25, Color("#38bdf8"), 2.4)
 	var ceil_m := _mat(Color("#111827"), 0.75, 0.10)
 	var root := _make_interior_shell(
@@ -3332,11 +3357,11 @@ func _build_interior_tech247(origin: Vector3) -> void:
 	_box(root, "NeonR", Vector3(4.52, 2.45, 0.0), Vector3(0.05, 0.08, 7.6), trim_m, false)
 	for lx in [-2.0, 2.0]:
 		_box(root, "TechPanel", Vector3(lx, 3.36, -0.4), Vector3(1.6, 0.06, 2.6), cool_panel, false)
-	_add_omni_light(root, "TechLightA", Vector3(0.0, 2.85, -1.2), Color("#bae6fd"), 2.2, 11.0)
-	_add_omni_light(root, "TechLightB", Vector3(-2.4, 2.65, 1.5), Color("#e9d5ff"), 1.6, 9.5)
-	_add_omni_light(root, "TechLightC", Vector3(2.4, 2.65, 1.5), Color("#cffafe"), 1.6, 9.5)
+	_add_omni_light(root, "TechLightA", Vector3(0, 2.85, 0.4), Color("#bcafff"), 1.64, 9.8)
+	_add_omni_light(root, "TechLightB", Vector3(-2.38, 2.47, -2.11), Color("#86ceff"), 1.37, 5.4)
+	_add_omni_light(root, "TechLightC", Vector3(2.38, 2.47, -2.11), Color("#bcafff"), 1.32, 5.4)
 
-	_add_glowing_sign(root, "TECH 24/7 — GAMING PC · TRADING RIGS", Vector3(0.0, 2.60, -4.20), Vector2(5.8, 0.68), Color("#082f49"), Color("#38bdf8"), 34, 0.0)
+	_backbar(root, "TechService", Vector3(0, 0, -4.3), "TECH 24/7", "GAMING PC    •    TRADING RIGS")
 
 	# Tech Service Counter at back
 	var dark_metal := _mat(Color("#1e293b"), 0.35, 0.65)

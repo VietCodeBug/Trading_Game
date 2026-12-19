@@ -228,35 +228,68 @@ def shop(z, tech):
     box(18.39, 1.98, z, 0.12, 2.8, 3.46, shade)
     for i in range(17):
         box(18.47, 2.18, z + (i - 8) * 0.196, 0.052, 2.18, 0.185, (teak, umber, teak)[i % 3])
-    for y in (1.31, 1.98):
-        box(18.84, y, z, 0.65, 0.086, 3.34, teak)
-        box(19.17, y, z, 0.035, 0.04, 3.36, light)
-    for j in (-1, 0, 1):
-        c = z + j * 0.99
-        if tech:
-            if j:
-                monitor(c, j)
-        else:
-            periodicals(c, j)
+    if tech:
+        repair_window(z)
+    else:
+        for y in (1.31, 1.98):
+            box(18.84, y, z, 0.65, 0.086, 3.34, teak)
+            box(19.17, y, z, 0.035, 0.04, 3.36, light)
+        for j in (-1, 0, 1):
+            periodicals(z + j * 0.99, j)
     finish("Barry" if tech else "Prints")
 
 
+def repair_window(z):
+    # Enclose the stock under the deep awning. The customer side is a collection
+    # ledge with a shallow audio display, clear in the middle for handovers.
+    for side in (-1, 1):
+        t = z + side * 1.675
+        box(19.55, 1.60, t, 2.17, 2.93, 0.11, pine)
+        for i in range(13):
+            box(18.56 + i * 0.164, 1.63, t + side * 0.07, 0.143, 2.80, 0.042, (jade, pine)[i % 2])
+        box(20.59, 2.10, t, 0.175, 1.73, 0.18, teak)
+        for h in (1.31, 2.71):
+            box(20.59, h, t, 0.206, 0.055, 0.205, gold)
+    for y in (1.435, 2.33):
+        box(18.91, y, z, 0.82, 0.072, 3.25, ink)
+        box(19.32, y, z, 0.03, 0.042, 3.26, gold)
+    for t in (-1.57, -0.51, 0.51, 1.57):
+        box(19.32, 1.88, z + t, 0.071, 0.885, 0.043, oak)
+    for i in range(3):
+        box(19.32, 2.31, z + (i - 1) * 1.04, 0.065, 0.027, 0.87, cream)
+    for j in (-1, 0, 1):
+        monitor(z + j * 1.04, j)
+    # Brass tracks, glass lid and flush corner joints for the low display.
+    for y in (1.285, 1.757):
+        for x in (20.74, 21.45):
+            box(x, y, z, 0.03, 0.031, 2.76, gold)
+        for k in (-1, 0, 1):
+            box(21.095, y, z + k * 1.364, 0.71, 0.032, 0.027, teak)
+    for k in (-1, 0, 1):
+        for x in (20.74, 21.45):
+            box(x, 1.52, z + k * 1.364, 0.024, 0.469, 0.024, gold)
+    box(21.095, 1.284, z, 0.68, 0.035, 2.7, ink)
+    for i in range(5):
+        box(20.71, 2.665 + i * 0.059, z, 0.095, 0.052, 3.13, pine if i % 2 else jade)
+    box(20.71, 2.63, z, 0.14, 0.04, 3.19, gold)
+
+
 def monitor(z, j):
-    # Used hardware powered up for inspection. Separate power stand, keys and grille.
+    # Rear stock only. No keyboard or computer on the public counter.
     shell = (ink, "e4c89d", "344554")[j + 1]
-    box(20.75, 1.29, z, 0.39, 0.05, 0.5, ink)
-    box(20.75, 1.42, z, 0.13, 0.28, 0.12, "64737f")
-    box(20.68, 1.78, z, 0.31, 0.446, 0.61, ink)
-    box(20.83, 1.78, z, 0.154, 0.57, 0.896, shell)
-    box(20.914, 1.8, z, 0.025, 0.474, 0.829, ink)
-    box(20.938, 1.8, z, 0.023, 0.433, 0.79, "173347")
+    box(18.87, 1.496, z, 0.39, 0.05, 0.5, ink)
+    box(18.87, 1.565, z, 0.13, 0.095, 0.12, "64737f")
+    box(18.8, 1.78, z, 0.31, 0.446, 0.61, ink)
+    box(18.95, 1.78, z, 0.154, 0.57, 0.896, shell)
+    box(19.034, 1.8, z, 0.025, 0.474, 0.829, ink)
+    box(19.058, 1.8, z, 0.023, 0.433, 0.79, "173347")
     for k in range(7):
-        box(20.914, 1.53, z - 0.36 + 0.029 * k, 0.015, 0.014, 0.012, umber)
+        box(19.034, 1.53, z - 0.36 + 0.029 * k, 0.015, 0.014, 0.012, umber)
     if j == -1:
         for k in range(4):
-            box(20.959, 1.65 + k * 0.1, z, 0.008, 0.004, 0.73, pine)
+            box(19.079, 1.65 + k * 0.1, z, 0.008, 0.004, 0.73, pine)
         stem(
-            [(20.97, 1.8 + 0.128 * sin(k * pi / 8), z - 0.36 + k * 0.0225) for k in range(33)],
+            [(19.09, 1.8 + 0.128 * sin(k * pi / 8), z - 0.36 + k * 0.0225) for k in range(33)],
             0.008,
             "73efc8",
             5,
@@ -264,14 +297,11 @@ def monitor(z, j):
     if j == 1:
         # A tiny sunset test image, bounded by the screen bezel.
         for k, col in enumerate((pine, jade, rose, "e9723d", "c04058", "722f57")):
-            box(20.958, 1.64 + k * 0.064, z, 0.012, 0.064, 0.742, col)
-        rod((20.961, 1.79, z + 0.083), (20.982, 1.79, z + 0.083), 0.091, light, 16)
+            box(19.078, 1.64 + k * 0.064, z, 0.012, 0.064, 0.742, col)
+        rod((19.081, 1.79, z + 0.083), (19.102, 1.79, z + 0.083), 0.091, light, 16)
         for k in range(3):
-            box(20.985, 1.71 - k * 0.03, z + 0.08, 0.009, 0.009, 0.27 - k * 0.07, cream)
-    box(20.916, 1.526, z + 0.36, 0.02, 0.017, 0.027, "66ff99")
-    box(21.31, 1.29, z, 0.22, 0.038, 0.63, shell)
-    for k in range(4):
-        box(21.236 + k * 0.05, 1.318, z, 0.039, 0.032, 0.56 if k < 3 else 0.32, "596065")
+            box(19.105, 1.71 - k * 0.03, z + 0.08, 0.009, 0.009, 0.27 - k * 0.07, cream)
+    box(19.036, 1.526, z + 0.36, 0.02, 0.017, 0.027, "66ff99")
 
 
 def periodicals(z, j):

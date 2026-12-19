@@ -32,6 +32,27 @@ func _run() -> void:
 		var body := world.find_child(part + "_Body", true, false) as StaticBody3D
 		_check(part, body != null and body.find_children("*", "CollisionShape3D", true, false).size() == 1,
 				"Original solid footprint has one collision shape")
+	var rooms := {
+		"mina_mart": "MinaStock", "coffee": "CoffeeBar",
+		"diner": "RitaKitchen", "tech247": "TechService",
+	}
+	for id in rooms:
+		var room: Node3D = world._shop_interiors[id].root
+		var trim := room.find_child(rooms[id], true, false) as MeshInstance3D
+		_check(id, trim != null and trim.material_override is ShaderMaterial
+				and not trim.is_visible_in_tree()
+				and trim.get_parent().find_children("*", "CollisionObject3D", true, false).is_empty(),
+				"Back wall decor is visual only and hidden from the street")
+	var tech: Node3D = world._shop_interiors["tech247"].root
+	var laptops := world.find_children("Laptop", "MeshInstance3D", true, false)
+	_check("Workstation", laptops.size() == 1 and tech.is_ancestor_of(laptops[0]),
+			"Only the indoor Tech 24/7 service desk has a laptop")
+	var stock := world.district_b.find_child("BarryStockGlass", true, false) as MeshInstance3D
+	var showcase := world.district_b.find_child("BarryShowcase", true, false) as MeshInstance3D
+	_check("Barry", stock != null and showcase != null and stock.position.x < showcase.position.x - 1.5
+			and showcase.position.x + showcase.get_aabb().size.x * 0.5 <= 21.451,
+			"Rear display is recessed and the glass stops at the edge of the stall")
+
 	print("SHOP QA: %d passed, %d failed" % [passed, failed])
 	world._get_sound_manager().set_city_ambient(false)
 	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
