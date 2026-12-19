@@ -1,6 +1,10 @@
 # Margin Bay · Từ tháp đồng hồ đến bến Chartwell
 
-[**So sánh lần nâng cấp gần nhất tại Barry, Mina, Margin Brew, Bếp Rita và Tech 24/7**](Shops.md)
+[**Quảng trường hiện tại · Ảnh trước/sau và video đi vòng quanh tháp**](../Plaza/README.md)
+
+Video Chartwell và ảnh bên dưới ghi lại tuyến đi bộ trước khi làm lại sân tháp. Mặt đồng hồ, cổng và ba điểm trên tuyến vẫn giữ vị trí cũ.
+
+[**So sánh quầy tại Barry, Mina, Margin Brew, Bếp Rita và Tech 24/7**](Shops.md)
 
 [**Xem hoặc tải video đi bộ hai chiều · MP4**](Chartwell.mp4?raw=true) · [Sơ đồ tuyến](Route.png) · [Quầy Khu A](#quầy-khu-a) · [Nguồn 19 model](../../../game/assets/counters/SOURCES.md)
 
