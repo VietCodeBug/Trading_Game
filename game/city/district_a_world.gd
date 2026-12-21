@@ -25,6 +25,7 @@ const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
 const GLB_APT := "res://game/assets/district_a/apt_a_building.glb"
 const StreetFronts := preload("res://game/city/street_fronts.gd")
+const ShopDressing := preload("res://game/city/shop_dressing.gd")
 const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
 const GLB_TREES := "res://game/assets/district_a/trees_foliage.glb"
 const GLB_VEHICLES := "res://game/assets/district_a/vehicles.glb"
@@ -255,6 +256,7 @@ var _next_room_litter_at := -1.0
 var _room_litter_spot := 0
 
 # 4 Enterable Dedicated Shop Interiors at Y = -42m (hidden until entered)
+var _dressing := ShopDressing.new()
 var _shop_interiors: Dictionary = {} # shop_id -> Dictionary
 var active_interior_id: String = ""
 var _shop_transitioning: bool = false
@@ -2548,16 +2550,7 @@ func _build_nw_services() -> void:
 			Vector3(2.40, 0.055, 0.137), pallet_wood, false)
 	_box(self, "BuuCucPalletStripe", Vector3(-7.6, SIDEWALK_Y + 0.285, -7.94), Vector3(2.42, 0.02, 0.06), pallet_trim, false)
 
-	_add_glowing_sign(
-		self,
-		"BƯU CỤC — KHU NHẬN ĐỒ SHIP KHU A",
-		ship_pos + Vector3(0.0, 2.66, 1.14),
-		Vector2(4.2, 0.58),
-		Color("#0c1e30"),
-		Color("#e0f2fe"),
-		34,
-		0.0
-	)
+	_dressing.services(self, ship_pos, true)
 	interactables.append({
 		"id": "post_pickup",
 		"pos": Vector3(BUU_CUC_PALLET_POS.x, SIDEWALK_Y, BUU_CUC_PALLET_POS.z + 0.92),
@@ -2612,6 +2605,7 @@ func _build_ne_commercial_block() -> void:
 		_box(self, "MinaMartFallback", mart_pos + Vector3(0, 3.0, 0), Vector3(11.4, 6.0, 8.4), _mat(Color("#2e7d52"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopMinaMartCol", mart_pos + Vector3(0.0, 3.1, 0.0), Vector3(11.6, 6.2, 8.6))
 	StreetFronts.new().market(self, mart_node, mart_pos)
+	_dressing.facade(self, mart_node, "MinaCanopy", Color("#ffe0a3"), 4.3)
 	_shopfront_sign("mina_market", mart_pos + Vector3(0, 4.66, 4.80), 7.9, 0.0)
 	_add_floating_tag(self, "🚪 [E] VÀO MINA MART", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
 	interactables.append({
@@ -2646,6 +2640,7 @@ func _build_ne_commercial_block() -> void:
 	if not cafe_node:
 		_box(self, "CoffeeFallback", cafe_pos + Vector3(0, 2.8, 0), Vector3(8.0, 5.6, 7.6), _mat(Color("#5c3d2e"), 0.75, 0.1), false)
 	_add_collider_box(self, "ShopCoffeeCol", cafe_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.2, 5.6, 7.6))
+	_dressing.facade(self, cafe_node, "BrewCanopy", Color("#ffd39b"), 3.8)
 	_shopfront_sign("margin_brew", cafe_pos + Vector3(0, 4.23, 4.08), 6.2, 0.0)
 	_add_floating_tag(self, "🚪 [E] VÀO MARGIN BREW CAFÉ", cafe_pos + Vector3(0.0, 2.45, 4.45), Color("#fde68a"))
 	interactables.append({
@@ -2670,6 +2665,7 @@ func _build_sw_food_and_tech_block() -> void:
 	if not diner_node:
 		_box(self, "DinerFallback", diner_pos + Vector3(0, 2.8, 0), Vector3(10.2, 5.6, 8.0), _mat(Color("#c94336"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopDinerCol", diner_pos + Vector3(0.0, 2.9, 0.0), Vector3(10.4, 5.8, 8.2))
+	_dressing.facade(self, diner_node, "RitaCanopy", Color("#ffcc83"), 4.1)
 	_shopfront_sign("ritas_diner", diner_pos + Vector3(0, 4.58, -4.39), 7.6, 180.0)
 	_add_floating_tag(self, "🚪 [E] VÀO QUÁN PHỞ", diner_pos + Vector3(0.0, 2.45, -4.65), Color("#fbbf24"))
 	interactables.append({
@@ -2690,6 +2686,7 @@ func _build_sw_food_and_tech_block() -> void:
 	if not tech_node:
 		_box(self, "TechFallback", tech_pos + Vector3(0, 2.8, 0), Vector3(8.4, 5.6, 7.6), _mat(Color("#22497a"), 0.65, 0.2), false)
 	_add_collider_box(self, "ShopTech247Col", tech_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.6, 5.6, 7.6))
+	_dressing.facade(self, tech_node, "TechCanopy", Color("#89ceff"), 3.8)
 	_shopfront_sign("tech247", tech_pos + Vector3(0, 3.75, -4.88), 6.0, 180.0)
 	_add_floating_tag(self, "🚪 [E] VÀO TECH 24/7", tech_pos + Vector3(0.0, 2.45, -4.45), Color("#38bdf8"))
 	interactables.append({
@@ -2721,16 +2718,7 @@ func _build_se_warehouse_and_jobs() -> void:
 		_box(self, "WarehouseFallback", ware_pos + Vector3(0, 3.2, 0), Vector3(11.6, 6.4, 8.4), _mat(Color("#4c5b6e"), 0.65, 0.35), false)
 	_add_collider_box(self, "ShopWarehouseCol", ware_pos + Vector3(0.0, 3.3, 0.0), Vector3(11.8, 6.6, 8.6))
 	StreetFronts.new().warehouse(self, ware_node, ware_pos)
-	_add_glowing_sign(
-		self,
-		"SÂN VIỆC BIG AL · KHO HÀNG",
-		ware_pos + Vector3(0.0, 5.25, -4.65),
-		Vector2(7.8, 0.90),
-		Color("#1f2733"),
-		Color("#fbbf24"),
-		32,
-		180.0
-	)
+	_dressing.services(self, ware_pos, false)
 	interactables.append({
 		"id": "warehouse_job",
 		"pos": ware_pos + Vector3(0.0, 0.0, -5.6),
@@ -3000,19 +2988,24 @@ func _make_interior_shell(
 	# Stylized Glass Exit Door on Front (+Z) wall
 	var door_frame_m := _mat(Color("#1e293b"), 0.35, 0.70)
 	var door_glass_m := _mat(Color(0.55, 0.80, 0.96, 0.38), 0.08, 0.15, Color("#7dd3fc"), 0.25)
-	door_glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if shop_id == "second_chance":
+		door_glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	else:
+		# The outdoor view does not exist on this side of the transition.
+		door_glass_m = _mat(Color("#7caaa8"), .47, .09, Color("#afd4c8"), .26)
+		StreetFronts.new().exit_hardware(root, hd)
 	_box(root, "ExitDoorFrameL", Vector3(-0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
 	_box(root, "ExitDoorFrameR", Vector3(0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
 	_box(root, "ExitDoorFrameT", Vector3(0.0, 2.32, hd - 0.04), Vector3(1.74, 0.10, 0.10), door_frame_m, false)
 	_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
 	_add_glowing_sign(
 		root,
-		"EXIT · NIGHT MARKET" if shop_id == "second_chance" else "EXIT · [E] RA NGOÀI PHỐ KHU A",
+		"EXIT · NIGHT MARKET" if shop_id == "second_chance" else "LỐI RA    ↑",
 		Vector3(0.0, 2.62, hd - 0.08),
-		Vector2(2.6, 0.36),
+		Vector2(2.6, 0.36) if shop_id == "second_chance" else Vector2(1.45, .329),
 		Color("#052e16"),
-		Color("#4ade80"),
-		22,
+		Color("#4ade80") if shop_id == "second_chance" else Color("#fff2cc"),
+		22 if shop_id == "second_chance" else 52,
 		180.0
 	)
 
@@ -3045,6 +3038,17 @@ func _shop_floor(texture: Texture2D, tint: Color, repeat_size: Vector2,
 	surface.set_shader_parameter("room_half_size", room_half_size)
 	surface.set_shader_parameter("counter", counter)
 	return surface
+
+
+# Local-space contact shading on the existing floor, with no extra shadow lights.
+func _floor_contacts(floor_mat: ShaderMaterial, items: PackedVector4Array, seats := PackedVector2Array()) -> void:
+	assert(items.size() <= 4 and (seats.is_empty() or seats.size() == items.size()))
+	floor_mat.set_shader_parameter("fixture_count", items.size())
+	floor_mat.set_shader_parameter("has_seats", not seats.is_empty())
+	items.resize(4)
+	seats.resize(4)
+	floor_mat.set_shader_parameter("footprints", items)
+	floor_mat.set_shader_parameter("seats", seats)
 
 
 func _backbar(room: Node3D, key: String, origin: Vector3, title: String, detail: String) -> void:
@@ -3088,7 +3092,8 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 	_add_omni_light(root, "MartLightB", Vector3(2.4, 3.0, 0.6), Color("#f8fffc"), 2.0, 11.0)
 	_add_omni_light(root, "MartLightC", Vector3(0.0, 2.9, 2.8), Color("#fffbeb"), 1.4, 8.5)
 
-	_backbar(root, "MinaStock", Vector3(-2.5, 0, -4.5), "MINA NOODLES MART", "S I Ê U  T H Ị    •    K H U  A")
+	_dressing.room(self, root, "Pantry", 5.0, ShopDressing.FRUIT)
+	_backbar(root, "MinaStock", Vector3(-2.5, 0, -4.5), "MINA MARKET", "S I Ê U  T H Ị    •    K H U  A")
 	for x in [-4.04, -0.96]:
 		for dx in [-0.34, 0.34]:
 			_fixture(root, "Groceries", Vector3(x + dx, 1.20, -4.26), Vector3(0.65, 0.30, 0.14))
@@ -3101,7 +3106,6 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 	var chrome_m := _mat(Color("#cbd5e1"), 0.18, 0.90)
 	var shelf_edge := _mat(Color("#f8fafc"), 0.40, 0.10)
 	var price_tag_m := _mat(Color("#fde047"), 0.45, 0.0)
-	var drink_cols := [Color("#dc2626"), Color("#16a34a"), Color("#0284c7"), Color("#d97706"), Color("#7c3aed")]
 	for ci in 3:
 		var cx := 1.0 + float(ci) * 1.35
 		_box(root, "CoolerBody_%d" % ci, Vector3(cx, 1.08, -4.05), Vector3(1.26, 2.16, 0.68), cooler_frame, true)
@@ -3111,11 +3115,7 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 		for row in 4:
 			var ry := 0.52 + float(row) * 0.39
 			_box(root, "CoolerShelf", Vector3(cx, ry - 0.12, -3.72), Vector3(1.08, 0.025, 0.42), shelf_edge, false)
-			for bi in 5:
-				var bx := cx - 0.40 + float(bi) * 0.20
-				var dcol: Color = drink_cols[(ci + row + bi) % drink_cols.size()]
-				_cyl(root, "BottleBody", Vector3(bx, ry, -3.66), 0.040, 0.20, _mat(dcol, 0.18, 0.12), false)
-				_cyl(root, "BottleCap", Vector3(bx, ry + 0.11, -3.66), 0.020, 0.035, _mat(Color("#f8fafc"), 0.25, 0.05), false)
+		_dressing.piece(self, root, "ColdShelf", Vector3(cx, 0, 0))
 		# Glass door pane + vertical chrome pull handle
 		_box(root, "CoolerDoorGlass", Vector3(cx, 1.12, -3.50), Vector3(1.10, 1.76, 0.02), cooler_glass, false)
 		_cyl(root, "CoolerHandle", Vector3(cx - 0.48, 1.12, -3.45), 0.014, 0.48, chrome_m, false)
@@ -3123,14 +3123,11 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 	# 2 Stocked Supermarket Product Gondola Shelves in the right/center aisles (realistic packaging + price strips!)
 	var shelf_metal := _mat(Color("#334155"), 0.42, 0.60)
 	var shelf_plank := _mat(Color("#f1f5f9"), 0.48, 0.10)
-	var prod_cols := [
-		Color("#b91c1c"), Color("#d97706"), Color("#15803d"),
-		Color("#1d4ed8"), Color("#be185d"), Color("#ca8a04"), Color("#0e7490")
-	]
-	var label_band_m := _mat(Color("#fef3c7"), 0.55, 0.0)
 	var gondola_xs := [0.65, 3.25]
+	var racks := PackedVector4Array()
 	for gi in gondola_xs.size():
 		var gx: float = gondola_xs[gi]
+		racks.append(Vector4(gx, .45, .475, 1.775))
 		_box(root, "GondolaSpine_%d" % gi, Vector3(gx, 0.88, 0.45), Vector3(0.08, 1.74, 3.45), shelf_metal, true)
 		_box(root, "GondolaCapTop_%d" % gi, Vector3(gx, 1.77, 0.45), Vector3(0.92, 0.06, 3.48), _mat(Color("#15803d"), 0.45, 0.1), false)
 		_add_collider_box(root, "GondolaCol_%d" % gi, Vector3(gx, 0.88, 0.45), Vector3(0.95, 1.78, 3.55))
@@ -3140,13 +3137,9 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 			# Crisp yellow price rail along shelf edges
 			_box(root, "PriceRailL", Vector3(gx - 0.445, sy, 0.45), Vector3(0.012, 0.038, 3.44), price_tag_m, false)
 			_box(root, "PriceRailR", Vector3(gx + 0.445, sy, 0.45), Vector3(0.012, 0.038, 3.44), price_tag_m, false)
-			for side in [-0.24, 0.24]:
-				for pi in 8:
-					var pz := -1.02 + float(pi) * 0.42
-					var pcol: Color = prod_cols[(gi * 3 + lv * 2 + pi) % prod_cols.size()]
-					var bh := 0.18 + float((pi + lv) % 3) * 0.042
-					_box(root, "ProdBox", Vector3(gx + side, sy + 0.02 + bh * 0.5, pz), Vector3(0.18, bh, 0.25), _mat(pcol, 0.52, 0.04), false)
-					_box(root, "ProdLabel", Vector3(gx + side + (0.092 if side > 0 else -0.092), sy + 0.02 + bh * 0.55, pz), Vector3(0.008, bh * 0.34, 0.18), label_band_m, false)
+		var display := _dressing.piece(self, root, "StockAisle", Vector3(gx, 0, 0))
+		_dressing.print_art(display, ShopDressing.FRUIT if gi == 0 else ShopDressing.COFFEE,
+				Vector3(0, 1.005, 2.209), 0, Vector2(.748, .748))
 
 	# Left Wall Realistic Convenience Store Snack & Instant Noodle Rack (open shelves + dividers + header!)
 	_box(root, "WallRackBack", Vector3(-4.84, 1.05, 0.65), Vector3(0.10, 2.10, 3.90), _mat(Color("#e2e8f0"), 0.60, 0.05), true)
@@ -3158,17 +3151,10 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 		var sy := 0.28 + float(lv) * 0.44
 		_box(root, "WallShelfTier", Vector3(-4.60, sy, 0.65), Vector3(0.52, 0.035, 3.84), shelf_plank, false)
 		_box(root, "WallPriceRail", Vector3(-4.335, sy, 0.65), Vector3(0.012, 0.038, 3.84), price_tag_m, false)
-		for pi in 8:
-			var pz := -1.00 + float(pi) * 0.47
-			var pcol: Color = prod_cols[(lv * 2 + pi) % prod_cols.size()]
-			if lv == 1 or lv == 3:
-				# Instant cup noodles cylinders
-				_cyl(root, "CupNoodle", Vector3(-4.52, sy + 0.11, pz), 0.065, 0.17, _mat(pcol, 0.42, 0.04), false)
-				_cyl(root, "CupLid", Vector3(-4.52, sy + 0.20, pz), 0.068, 0.014, label_band_m, false)
-			else:
-				# Snack / cereal boxes with label stripe
-				_box(root, "WallProd", Vector3(-4.54, sy + 0.15, pz), Vector3(0.22, 0.24, 0.30), _mat(pcol, 0.50, 0.04), false)
-				_box(root, "WallProdBand", Vector3(-4.426, sy + 0.16, pz), Vector3(0.008, 0.08, 0.22), label_band_m, false)
+	_dressing.piece(self, root, "PantryWall")
+	racks.append(Vector4(-4.60, .65, .31, 1.96))
+	racks.append(Vector4(2.35, -4.05, 1.98, .34))
+	_floor_contacts(floor_m, racks)
 
 	# Checkout Counter with 3D Scanner, POS Monitor & Warm Green Accent Front
 	_counter(root, "CheckoutBase", Vector3(-2.6, 0.46, -2.05), Vector3(3.1, 0.92, 0.82), "Fluted")
@@ -3214,6 +3200,7 @@ func _build_interior_coffee(origin: Vector3) -> void:
 
 	# Shades and their mountings are part of the cafe mesh.
 	var cord_m := _mat(Color("#1f242b"), 0.5, 0.6)
+	_dressing.room(self, root, "Roast", 4.5, ShopDressing.COFFEE)
 	_backbar(root, "CoffeeBar", Vector3(0, 0, -4.25), "MARGIN BREW CAFÉ",
 		"Cà phê đá $5    ·    Latte $6    ·    Bánh $4")
 	_add_omni_light(root, "CafeLightA", Vector3(0, 2.85, 0.4), Color("#ffdab0"), 1.64, 9.8)
@@ -3242,6 +3229,8 @@ func _build_interior_coffee(origin: Vector3) -> void:
 		{"pos": Vector3(2.7, 0.0, 0.8), "seat_off": Vector3(0.0, 0.0, 0.88), "yaw": 0.0},
 		{"pos": Vector3(2.7, 0.0, -0.9), "seat_off": Vector3(-0.88, 0.0, 0.0), "yaw": -PI * 0.5},
 	]
+	var footprints := PackedVector4Array()
+	var seats := PackedVector2Array()
 	for ti in tables.size():
 		var tp: Vector3 = tables[ti].pos
 		_cyl(root, "CafeTabLeg_%d" % ti, tp + Vector3(0, 0.37, 0), 0.06, 0.74, cord_m, false)
@@ -3252,7 +3241,11 @@ func _build_interior_coffee(origin: Vector3) -> void:
 
 		var soff: Vector3 = tables[ti].seat_off
 		var chair_p := tp + soff
-		_box(root, "CafeChair_%d" % ti, chair_p + Vector3(0, 0.23, 0), Vector3(0.46, 0.46, 0.46), trim_m, true)
+		_add_collider_box(root, "CafeChair_%d_Body" % ti, chair_p + Vector3(0, 0.23, 0), Vector3(0.46, 0.46, 0.46))
+		_dressing.piece(self, root, "BistroChair", chair_p, rad_to_deg(tables[ti].yaw))
+		_dressing.piece(self, root, "CafeSetting", tp)
+		footprints.append(Vector4(tp.x, tp.z, .31, .31))
+		seats.append(Vector2(chair_p.x, chair_p.z))
 		var seat_xf := Transform3D(Basis(Vector3.UP, float(tables[ti].yaw)), origin + chair_p + Vector3(0.0, 0.02, 0.0))
 		interactables.append({
 			"id": "sit_spot:coffee_%d" % ti,
@@ -3263,6 +3256,8 @@ func _build_interior_coffee(origin: Vector3) -> void:
 			"seat_xf": seat_xf,
 			"seat_label": "Bàn Margin Brew Café",
 		})
+	_floor_contacts(floor_m, footprints, seats)
+
 
 func _build_interior_diner(origin: Vector3) -> void:
 	var floor_m := _shop_floor(preload("res://game/assets/district_a/shops_pack_tex_shop_tile_cream.png"),
@@ -3281,6 +3276,7 @@ func _build_interior_diner(origin: Vector3) -> void:
 		PI
 	)
 
+	_dressing.room(self, root, "Kitchen", 4.8, ShopDressing.SOUP)
 	_backbar(root, "RitaKitchen", Vector3(0, 0, -4.3), "BẾP RITA  •  PHỞ & CƠM",
 		"Phở bò $8    ·    Cơm tấm $7    ·    Trà đá $2")
 	_add_omni_light(root, "DinerLightA", Vector3(0, 2.85, 0.4), Color("#ffdfa5"), 1.64, 9.8)
@@ -3318,6 +3314,8 @@ func _build_interior_diner(origin: Vector3) -> void:
 		Vector3(2.8, 0.0, 2.1),
 	]
 	var tbl_m := _mat(Color("#a46c3e"), 0.52, 0.03)
+	var footprints := PackedVector4Array()
+	var seats := PackedVector2Array()
 	for ti in table_spots.size():
 		var tp: Vector3 = table_spots[ti]
 		_box(root, "PhoTable_%d" % ti, tp + Vector3(0, 0.73, 0), Vector3(1.30, 0.06, 0.82), tbl_m, true)
@@ -3328,7 +3326,11 @@ func _build_interior_diner(origin: Vector3) -> void:
 		root.add_child(bowl)
 
 		var stool_p := tp + Vector3(0.0, 0.0, 0.74)
-		_cyl(root, "Stool_%d" % ti, stool_p + Vector3(0, 0.22, 0), 0.19, 0.44, trim_m, true)
+		var seat_body := _add_collider_cylinder(root, "Stool_%d_Body" % ti, stool_p + Vector3(0, 0.22, 0), .19, .44)
+		_dressing.piece(self, seat_body, "NoodleStool", Vector3.DOWN * .22)
+		_dressing.piece(self, root, "NoodleSetting", tp)
+		footprints.append(Vector4(tp.x, tp.z, .614, .35))
+		seats.append(Vector2(stool_p.x, stool_p.z))
 		var seat_xf := Transform3D(Basis(Vector3.UP, 0.0), origin + stool_p + Vector3(0.0, 0.02, 0.0))
 		interactables.append({
 			"id": "sit_spot:diner_%d" % ti,
@@ -3339,6 +3341,8 @@ func _build_interior_diner(origin: Vector3) -> void:
 			"seat_xf": seat_xf,
 			"seat_label": "Bàn Quán Phở Bình Dân",
 		})
+	_floor_contacts(floor_m, footprints, seats)
+
 
 func _build_interior_tech247(origin: Vector3) -> void:
 	var floor_m := _shop_floor(preload("res://game/assets/district_a/apt_a_building_tex_bathroom_tile.png"),
@@ -3360,14 +3364,15 @@ func _build_interior_tech247(origin: Vector3) -> void:
 	# Sleek Neon LED Strips + Cool Tech Ceiling Lights
 	var violet_neon := _mat(Color("#a855f7"), 0.18, 0.1, Color("#c084fc"), 2.6)
 	var cool_panel := _mat(Color("#e0f2fe"), 0.10, 0.0, Color("#bae6fd"), 2.8)
-	_box(root, "NeonL", Vector3(-4.52, 2.45, 0.0), Vector3(0.05, 0.08, 7.6), violet_neon, false)
-	_box(root, "NeonR", Vector3(4.52, 2.45, 0.0), Vector3(0.05, 0.08, 7.6), trim_m, false)
+	_box(root, "NeonL", Vector3(-4.48, 3.13, 0.0), Vector3(0.05, 0.08, 7.6), violet_neon, false)
+	_box(root, "NeonR", Vector3(4.48, 3.13, 0.0), Vector3(0.05, 0.08, 7.6), trim_m, false)
 	for lx in [-2.0, 2.0]:
 		_box(root, "TechPanel", Vector3(lx, 3.36, -0.4), Vector3(1.6, 0.06, 2.6), cool_panel, false)
 	_add_omni_light(root, "TechLightA", Vector3(0, 2.85, 0.4), Color("#bcafff"), 1.64, 9.8)
 	_add_omni_light(root, "TechLightB", Vector3(-2.38, 2.47, -2.11), Color("#86ceff"), 1.37, 5.4)
 	_add_omni_light(root, "TechLightC", Vector3(2.38, 2.47, -2.11), Color("#bcafff"), 1.32, 5.4)
 
+	_dressing.room(self, root, "Circuit", 4.6, ShopDressing.CIRCUIT)
 	_backbar(root, "TechService", Vector3(0, 0, -4.3), "TECH 24/7", "GAMING PC    •    TRADING RIGS")
 
 	# Tech Service Counter at back
@@ -3379,23 +3384,22 @@ func _build_interior_tech247(origin: Vector3) -> void:
 	_box(root, "TechCounterLED", Vector3(0.0, 0.90, -1.98), Vector3(4.8, 0.05, 0.04), trim_m, false)
 
 	# Demo Gaming Monitors & RGB PC Cases on Left & Right Display Benches
-	var screen_cyan := _mat(Color("#0c1f33"), 0.15, 0.1, Color("#22d3ee"), 2.0)
-	var screen_green := _mat(Color("#0c291e"), 0.15, 0.1, Color("#34d399"), 1.9)
+	var screen_cyan := _mat(Color("#103344"), 0.15, 0.1, Color("#22b3cf"), .39)
+	var displays := PackedVector4Array()
 	for side_x in [-3.85, 3.85]:
+		displays.append(Vector4(side_x, .2, .525, 2.4))
 		_counter(root, "TechBench", Vector3(side_x, 0.42, 0.2), Vector3(1.05, 0.84, 4.8),
 			"ServiceDesk", 2, 90.0 if side_x < 0 else -90.0)
 		for mi in 3:
-			var mz := -1.3 + float(mi) * 1.5
-			_box(root, "MonFrame", Vector3(side_x, 1.14, mz), Vector3(0.06, 0.44, 0.72), dark_metal, false)
-			var inward := 0.04 if side_x < 0.0 else -0.04
-			_box(root, "MonScreen", Vector3(side_x + inward, 1.14, mz), Vector3(0.02, 0.38, 0.66), screen_cyan if mi % 2 == 0 else screen_green, false)
-			# RGB PC Tower beside each monitor
-			_box(root, "PCTower", Vector3(side_x, 1.08, mz + 0.55), Vector3(0.42, 0.48, 0.24), dark_metal, false)
-			_box(root, "PCRGB", Vector3(side_x + inward * 5.2, 1.08, mz + 0.55), Vector3(0.02, 0.40, 0.04), violet_neon if mi % 2 == 0 else trim_m, false)
+			_dressing.demonstration(self, root, side_x, mi)
+
+	displays.append(Vector4(3.65, 3.25, .55, .375))
+	_floor_contacts(floor_m, displays)
 
 	# Glowing Energy Drinks Cooler near front-right
 	_box(root, "EnergyCooler", Vector3(3.65, 1.05, 3.25), Vector3(1.10, 2.10, 0.75), dark_metal, true)
 	_box(root, "EnergyCoolerGlow", Vector3(3.65, 1.10, 2.86), Vector3(0.92, 1.65, 0.04), screen_cyan, false)
+	_dressing.print_art(root, ShopDressing.FRUIT, Vector3(3.65, 1.1, 2.834), 180, Vector2(.91, .91))
 
 func enter_shop_interior(shop_id: String, player: RigTestPlayer = null, instant: bool = false) -> void:
 	if _shop_transitioning or not _shop_interiors.has(shop_id):
@@ -3964,6 +3968,20 @@ func _box(parent: Node3D, nm: String, pos: Vector3, dims: Vector3, mat: Material
 	parent.add_child(mi)
 	return mi
 
+func _add_collider_cylinder(parent: Node3D, nm: String, pos: Vector3, radius: float, height: float) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = 1
+	body.position = pos
+	parent.add_child(body)
+	var col := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = radius
+	sh.height = height
+	col.shape = sh
+	body.add_child(col)
+	return body
+
 func _cyl(parent: Node3D, nm: String, pos: Vector3, radius: float, height: float, mat: Material, solid: bool = false) -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.name = nm
@@ -3974,18 +3992,8 @@ func _cyl(parent: Node3D, nm: String, pos: Vector3, radius: float, height: float
 	mi.mesh = cm
 	mi.material_override = mat
 	if solid:
-		var body := StaticBody3D.new()
-		body.name = nm + "_Body"
-		body.collision_layer = 1
-		body.position = pos
-		parent.add_child(body)
+		var body := _add_collider_cylinder(parent, nm + "_Body", pos, radius, height)
 		body.add_child(mi)
-		var col := CollisionShape3D.new()
-		var sh := CylinderShape3D.new()
-		sh.radius = radius
-		sh.height = height
-		col.shape = sh
-		body.add_child(col)
 		return body
 	mi.position = pos
 	parent.add_child(mi)

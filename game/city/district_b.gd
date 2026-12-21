@@ -151,6 +151,10 @@ func _repair_window(z: float) -> void:
 
 
 func _market() -> void:
+	var fronts := city._dressing.piece(city, self, "MarketJoinery")
+	for index in 2:
+		var motif = DistrictAWorld.ShopDressing.CIRCUIT if index == 0 else DistrictAWorld.ShopDressing.BAY
+		city._dressing.print_art(fronts, motif, Vector3(21.59, .658, 33.4 + 4.3 * index), 90, Vector2(.59, .59 if index == 0 else .337))
 	for i in 2:
 		var z := 33.4 + 4.3 * i
 		var accent := Color("#188578") if i == 0 else Color("#cf5a46")

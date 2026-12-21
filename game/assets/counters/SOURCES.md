@@ -43,3 +43,11 @@ The Blender script joins each assembly, normalizes its footprint and reduces sel
 Run `blender -b -t 2 -P art_source/shop_interiors.py` to regenerate `game/assets/harbor/shop_interiors.glb` with Blender 4.3. Each room has one authored mesh for fixtures behind the counter. `shop_trim.gdshader` reads the metal and lamp colours defined in that script. The register, coffee machine, pots and counter bodies still use the kit above.
 
 `shop_floor.gdshader` samples existing materials from `game/assets/district_a`. It places contact shading in room coordinates, using the same counter centres and dimensions as the existing collision bodies. The walls also reuse the project's brick and tile textures. There are no new network dependencies.
+
+## Storefronts and seating
+
+The new display joinery, bench equipment, seating, produce, dishes, light fittings, panelling and parcel bay details are original meshes. Rebuild `game/assets/harbor/shop_streets.glb` from the project root with Blender 4.3 using `blender -b -t 2 --python-exit-code 1 -P art_source/shop_streets.py`. It imports the existing modelling helpers from `harbor_details.py`, `market_walk.py` and `shop_interiors.py` without rebuilding their own GLBs. The shop window displays also reuse Groceries, Cake and Toolcase from the existing kit documented above.
+
+The nine SVGs in `prints/` are original vector drawings, with no font or image dependencies. Their shop colours are shared by the framed interior prints and the street signs. The sample charts and test patterns are drawn by `demo.gdshader` independently of market data. The clear frontage glass is shaded by `window.gdshader`. The opaque front doors seen on the way out screen the physical room shells used for transitions.
+
+Keep the footprints in `district_a_world.gd` with the placement code. The contact shading is computed on the floor in shop coordinates. `shop_dressing.gd` only adds visual nodes beneath the corresponding room or building. Use `godot --headless --fixed-fps 60 --script tests/shop_walk_qa.gd` for the room and seat tests.

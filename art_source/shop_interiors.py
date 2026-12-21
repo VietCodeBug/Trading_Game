@@ -305,8 +305,9 @@ def tech():
     finish("TechService")
 
 
-grocery()
-coffee()
-diner()
-tech()
-export(out.with_name("shop_interiors.glb"))
+if __name__ == "__main__":
+    grocery()
+    coffee()
+    diner()
+    tech()
+    export(out.with_name("shop_interiors.glb"))

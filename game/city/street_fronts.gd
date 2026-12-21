@@ -61,7 +61,7 @@ func _finish(holder: Node3D, changes: Dictionary) -> void:
 
 func market(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 	_finish(shop, {"Mat_ShopTileCream": [.86,"#c7b99d",true],
-		"Mat_ShopGlassClear": [.16], "Mat_GalvSteel": [.39], "Mat_DarkIron": [.48]})
+		"Mat_GalvSteel": [.39], "Mat_DarkIron": [.48]})
 	# Timber jambs and a continuous recessed kick plate below each display.
 	for side in [-1,1]:
 		var center: float = side*3.41
@@ -77,7 +77,6 @@ func market(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 			for j in [-1,0,1]:
 				_piece("Timber",x+.102*j,1.92,4.38,.075,2.60,.074)
 		_piece("Bronze",center,.655,4.405,3.63,.043,.13)
-		_display(center)
 	# High-contrast safety bands on the two sliding glass leaves.
 	for side in [-1, 1]:
 		_piece("Enamel", side * .61, 1.39, 4.222, 1.10, .085, .008)
@@ -90,26 +89,9 @@ func market(city: Node3D, shop: Node3D, pos: Vector3) -> void:
 	_piece("Enamel",0,3.28,4.36,11.62,.16,.24)
 	_assemble(city,"MinaFront",pos)
 
-func _display(center: float) -> void:
-	# Two shallow merchandise bays behind the shop glass, clear of the door.
-	for side in [-1, 1]:
-		var x: float = center + side * .86
-		for row in 2:
-			var y := .77 + .39 * row
-			_piece("Timber", x, y, 3.88, 1.56, .066, .48)
-			_piece("Bronze", x, y, 4.126, 1.56, .044, .022)
-			for i in 5:
-				var height := .20 + .045 * ((i + row) % 3)
-				var px := x + (i - 2) * .28
-				var tint: String = ["Enamel", "Render", "Timber"][(i / 2 + row) % 3]
-				_piece(tint, px, y + .033 + height * .5, 4.0, .236, height, .18)
-				_piece("Paver", px, y + .15, 4.095, .15, .065, .014)
-		# Tilted slats under the awning protect the display from afternoon sun.
-		for i in 3:
-			_piece("Timber", x, 2.76 + i * .124, 4.32, 1.68, .052, .16, .43)
-
 func warehouse(city: Node3D, shop: Node3D, pos: Vector3) -> void:
-	_finish(shop, {"Mat_CorrugatedSteel": [.64,"#718591"], "Mat_GalvSteel": [.4]})
+	_finish(shop, {"Mat_CorrugatedSteel": [.69,"#9aaeb2"], "Mat_GalvSteel": [.4],
+		"Mat_ShutterSteel": [.68,"#c8cfc6",true], "Mat_DarkIron": [.51,"#506471"]})
 	_piece("Sill",0,.37,.048,11.78,.74,.12)
 	_piece("Steel",0,.8,.093,11.82,.125,.18)
 	for x in [-5.78,-1.94,1.94,5.78]:
@@ -172,3 +154,33 @@ func port(city: Node3D) -> void:
 		_piece("Glass",x,4.51,4.68,3.53,.77,.12)
 	_piece("Steel",0,3.9,5.22,12.91,.17,1.62,.1)
 	_assemble(city,"PortShed",Vector3(67.9,0,10.7),-PI*.5)
+
+
+# Recessed display across the back of the entrance bay. It is behind the fixed
+# glass in the exterior shell, independently of the playable interior.
+func entry_display(front: Node3D, offset: Vector3, span: float, timber: String) -> void:
+	_piece(timber, 0, 1.4, 0, span, 2.8, .06)
+	var count := ceili(span / .153)
+	for i in count:
+		_piece("Steel" if timber == "Steel" else "Sill",
+				span * ((i + .5) / count - .5), 1.37, .034, .021, 2.71, .027)
+	_piece("Bronze", 0, 1.785, .066, span * .894, 1.19, .069)
+	_piece("Steel", 0, 1.785, .113, span * .868, 1.129, .043)
+	_piece("Bronze", 0, 2.508, .185, span, .053, .397)
+	_piece(timber, 0, .491, .236, span, .932, .427)
+	_piece("Bronze", 0, .864, .46, span, .028, .028)
+	_piece("Paver", 0, .973, .236, span + .054, .056, .544)
+	_assemble(front, "WindowNiche", offset)
+
+
+func exit_hardware(room: Node3D, depth: float) -> void:
+	_piece("Steel", 0, 1.13, .056, .04, 2.26, .07)
+	_piece("Steel", 0, .171, .062, 1.57, .342, .052)
+	_piece("Bronze", 0, .357, .067, 1.57, .027, .051)
+	for side in [-1, 1]:
+		_piece("Enamel", side*.395, 1.468, .057, .738, .095, .037)
+		_piece("Bronze", side*.395, 1.541, .057, .738, .018, .04)
+		_piece("Bronze", side*.109, 1.084, .162, .035, .501, .032)
+		for y in [.901, 1.265]:
+			_piece("Steel", side*.109, y, .11, .03, .044, .123)
+	_assemble(room, "ExitHardware", Vector3(0,0,depth), PI)
