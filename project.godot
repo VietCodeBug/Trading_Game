@@ -5,6 +5,13 @@ config/name="Broke Trader"
 run/main_scene="res://game/city/margin_bay_city.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
+[autoload]
+Language="*res://game/i18n/language.gd"
+
+[internationalization]
+locale/fallback="vi"
+locale/translations=PackedStringArray("res://game/i18n/shops.vi.translation", "res://game/i18n/shops.en.translation")
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=800

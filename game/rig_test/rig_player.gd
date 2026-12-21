@@ -1345,7 +1345,7 @@ func sit_at_spot(
 		saved_stand_pos = global_position
 	is_seated = true
 	seated_is_pc_desk = is_pc_desk
-	seated_label = seat_label
+	seated_label = tr(seat_label)
 	_active_seat_xf = seat_xf
 	is_crouching = false
 	hands_raised = false
@@ -1367,10 +1367,10 @@ func sit_at_spot(
 	_sync_interp_snap()
 	_play_sfx("ui_click", -6.0, 0.96)
 	if not is_pc_desk:
-		toast_requested.emit(
-			"🛋️ Đang thư giãn tại %s (+3 Cảm xúc/giây)  ·  [E] / [Space] Đứng dậy" % seat_label,
-			Color("#38bdf8"),
-		)
+		var rest := "🛋️ Đang thư giãn tại %s (+3 Cảm xúc/giây)  ·  [E] / [Space] Đứng dậy" % seat_label
+		if seat_label.begins_with("SHOP_"):
+			rest = tr("SHOP_REST").format({"seat": seated_label})
+		toast_requested.emit(rest, Color("#38bdf8"))
 	state_changed.emit()
 
 

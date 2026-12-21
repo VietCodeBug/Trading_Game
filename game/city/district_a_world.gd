@@ -25,6 +25,14 @@ const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
 const GLB_APT := "res://game/assets/district_a/apt_a_building.glb"
 const StreetFronts := preload("res://game/city/street_fronts.gd")
+const ShopSign := preload("res://game/i18n/shop_sign.gd")
+# Same values drive the transaction, dialogue choices and prices on the back wall.
+const SHOP_OFFERS := {
+	"mina": {"key": "SHOP_MINA", "cost": 10, "food": 45, "drink": 35, "bladder": 12, "mood": 10, "sound": "eat_crunch"},
+	"npc1": {"key": "SHOP_CAFE", "cost": 5, "food": 4, "drink": 45, "bladder": 18, "mood": 15, "sound": "drink_gulp"},
+	"npc2": {"key": "SHOP_RITA", "cost": 8, "food": 55, "drink": 25, "bladder": 14, "mood": 18, "sound": "eat_crunch"},
+	"tech": {"key": "SHOP_TECH", "cost": 4, "food": 0, "drink": 40, "bladder": 16, "mood": 12, "sound": "drink_gulp"},
+}
 const ShopDressing := preload("res://game/city/shop_dressing.gd")
 const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
 const GLB_TREES := "res://game/assets/district_a/trees_foliage.glb"
@@ -452,7 +460,7 @@ func spawn_npcs(target_player: Node3D) -> void:
 	mina.name = "NpcMina"
 	mina.position = Vector3(9.8, SIDEWALK_Y, -8.4)
 	add_child(mina)
-	mina.setup("MINA", "MINA — Chủ Siêu thị", Color("#6ee7b7"), target_player, -10.0, [], [], "mina", "mina")
+	mina.setup("MINA", "SHOP_MINA_ROLE", Color("#6ee7b7"), target_player, -10.0, [], [], "mina", "mina")
 	npcs.append(mina)
 
 	# 2. NPC 1 — Nhân viên Ship & Café (outside Margin Brew Café patio)
@@ -464,7 +472,7 @@ func spawn_npcs(target_player: Node3D) -> void:
 		Vector3(21.0, SIDEWALK_Y, -8.4),
 		Vector3(24.6, SIDEWALK_Y, -8.4),
 	]
-	npc1.setup("NPC 1", "NPC 1 — Barista & Shipper", Color("#7dd3fc"), target_player, -15.0, p1, [], "npc1", "npc1")
+	npc1.setup("SHOP_CAFE_NAME", "SHOP_CAFE_STREET", Color("#7dd3fc"), target_player, -15.0, p1, [], "npc1", "npc1")
 	npcs.append(npc1)
 
 	# 3. NPC 2 — Chủ Quán Phở (SW Diner sidewalk patrol)
@@ -476,7 +484,7 @@ func spawn_npcs(target_player: Node3D) -> void:
 		Vector3(-10.2, SIDEWALK_Y, 8.4),
 		Vector3(-16.0, SIDEWALK_Y, 8.4),
 	]
-	npc2.setup("NPC 2", "NPC 2 — Chủ Quán Phở", Color("#fcd34d"), target_player, 165.0, p2, [], "npc2", "npc2")
+	npc2.setup("SHOP_RITA_NAME", "SHOP_RITA_ROLE", Color("#fcd34d"), target_player, 165.0, p2, [], "npc2", "npc2")
 	npcs.append(npc2)
 
 	# Bind target_player onto interior NPCs as well!
@@ -489,10 +497,10 @@ func _spawn_interior_npcs(target_player: Node3D) -> void:
 	_interior_npcs.clear()
 
 	var specs := [
-		{"shop": "mina_mart", "pos": Vector3(-2.6, 0.04, -3.05), "yaw": 12.0, "name": "MINA", "role": "MINA — Chủ Siêu thị", "col": Color("#6ee7b7"), "id": "mina", "blip": "mina"},
-		{"shop": "coffee", "pos": Vector3(0.0, 0.04, -3.25), "yaw": 0.0, "name": "NPC 1", "role": "Barista Margin Brew", "col": Color("#7dd3fc"), "id": "npc1", "blip": "npc1"},
-		{"shop": "diner", "pos": Vector3(0.0, 0.04, -3.35), "yaw": 0.0, "name": "NPC 2", "role": "Chủ Quán Phở Bình Dân", "col": Color("#fcd34d"), "id": "npc2", "blip": "npc2"},
-		{"shop": "tech247", "pos": Vector3(0.0, 0.04, -3.25), "yaw": 0.0, "name": "Tech Clerk", "role": "Kỹ thuật viên Tech 24/7", "col": Color("#38bdf8"), "id": "tech", "blip": "npc1"},
+		{"shop": "mina_mart", "pos": Vector3(-2.6, 0.04, -3.05), "yaw": 12.0, "name": "MINA", "role": "SHOP_MINA_ROLE", "col": Color("#6ee7b7"), "id": "mina", "blip": "mina"},
+		{"shop": "coffee", "pos": Vector3(0.0, 0.04, -3.25), "yaw": 0.0, "name": "SHOP_CAFE_NAME", "role": "SHOP_CAFE_ROLE", "col": Color("#7dd3fc"), "id": "npc1", "blip": "npc1"},
+		{"shop": "diner", "pos": Vector3(0.0, 0.04, -3.35), "yaw": 0.0, "name": "SHOP_RITA_NAME", "role": "SHOP_RITA_ROLE", "col": Color("#fcd34d"), "id": "npc2", "blip": "npc2"},
+		{"shop": "tech247", "pos": Vector3(0.0, 0.04, -3.25), "yaw": 0.0, "name": "SHOP_TECH_NAME", "role": "SHOP_TECH_ROLE", "col": Color("#38bdf8"), "id": "tech", "blip": "npc1"},
 	]
 	for sp in specs:
 		var shop_id: String = sp.shop
@@ -608,7 +616,7 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 			best_prompt = "[E] Xuống Xe Máy   |   [W/S] Ga/Phanh · [A/D] Lái   |   [V] Đổi góc nhìn"
 		else:
 			best_id = "stand_up"
-			best_prompt = "[E] Đứng dậy   |   [V] Đổi góc nhìn"
+			best_prompt = tr("SHOP_STAND") if active_interior_id in ["coffee", "diner"] else "[E] Đứng dậy   |   [V] Đổi góc nhìn"
 			if _tracked_player is RigTestPlayer and _tracked_player.seated_is_pc_desk:
 				best_prompt = "[Enter] Mở TradeX tại PC   |   [E] Đứng dậy"
 	elif _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "parcel" and is_inside_room101(player_pos):
@@ -645,7 +653,9 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 			if d < radius and d < best_score:
 				best_score = d
 				best_id = String(item.id)
-				best_prompt = String(item.prompt)
+				best_prompt = tr(item.prompt)
+				if best_id == "mina_mart":
+					best_prompt = best_prompt.format(SHOP_OFFERS.mina)
 				if best_id == "trash_zone" and _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "trash":
 					best_prompt = "[E] Bỏ túi rác vào thùng   |   [G] Ném túi rác"
 				if best_id == "street_shift" and _tracked_player is RigTestPlayer:
@@ -678,7 +688,7 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 			if dn < talk_r and dn < best_score:
 				best_score = dn
 				best_id = ("inpc_talk:%d" if active_interior_id != "" else "npc_talk:%d") % i
-				best_prompt = "[E] Nói chuyện với %s" % npc.npc_name
+				best_prompt = tr("SHOP_TALK").format({"name": npc.npc_name})
 
 	if best_id != nearest_target_id or best_prompt != nearest_prompt:
 		nearest_target_id = best_id
@@ -826,30 +836,27 @@ func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
 			return true
 
 		"mina_mart":
-			if player.cash < 10:
-				player.toast_requested.emit("💸 Không đủ $10! Hãy làm việc hoặc nhận ship để kiếm tiền!", Color("#ef4444"))
+			var offer: Dictionary = SHOP_OFFERS.mina
+			if player.cash < offer.cost:
+				player.toast_requested.emit(tr("SHOP_MINA_SHORT").format(offer), Color("#ef4444"))
 			else:
 				_play_sfx("cash_register", -3.5, 1.0)
 				_play_sfx("eat_crunch", -5.0, 1.0)
-				player.modify_stats(45.0, 35.0, 12.0, 8.0, -10, "🛒 Mua combo đồ ăn & nước Mina Mart (-$10, +45 Đói, +35 Khát)")
+				# The outdoor checkout has always granted 8 mood instead of Mina's 10.
+				player.modify_stats(offer.food, offer.drink, offer.bladder, 8.0, -offer.cost,
+						tr("SHOP_QUICK_OK").format(offer))
 			return true
 
-		"shop_coffee":
-			if player.cash < 5:
-				player.toast_requested.emit("💸 Không đủ $5 mua Cà phê đá!", Color("#ef4444"))
+		"shop_coffee", "shop_diner":
+			var coffee := target_id == "shop_coffee"
+			var offer: Dictionary = SHOP_OFFERS.npc1 if coffee else SHOP_OFFERS.npc2
+			if player.cash < offer.cost:
+				player.toast_requested.emit(tr(offer.key + "_SHORT").format(offer), Color("#ef4444"))
 			else:
-				_play_sfx("cash_register", -4.0, 1.05)
-				_play_sfx("drink_gulp", -4.0, 1.0)
-				player.modify_stats(4.0, 45.0, 18.0, 15.0, -5, "☕ Uống Cà phê đá Margin Brew (-$5, +45 Khát, +15 Cảm xúc)")
-			return true
-
-		"shop_diner":
-			if player.cash < 8:
-				player.toast_requested.emit("💸 Không đủ $8 ăn Phở bò đặc biệt!", Color("#ef4444"))
-			else:
-				_play_sfx("cash_register", -4.0, 0.98)
-				_play_sfx("eat_crunch", -4.0, 0.95)
-				player.modify_stats(55.0, 25.0, 14.0, 18.0, -8, "🍜 Ăn Phở bò đặc biệt nóng hổi (-$8, +55 Đói, +18 Cảm xúc)")
+				_play_sfx("cash_register", -4.0, 1.05 if coffee else 0.98)
+				_play_sfx(offer.sound, -4.0, 1.0 if coffee else 0.95)
+				player.modify_stats(offer.food, offer.drink, offer.bladder, offer.mood, -offer.cost,
+						tr(offer.key + "_OK").format(offer))
 			return true
 
 		"vending_machine":
@@ -977,7 +984,7 @@ func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 	npc.interact_talk()
 	var hud := _get_hud()
 	if not hud or not hud.has_method("open_dialogue"):
-		player.toast_requested.emit("💬 %s chào bạn!" % npc.npc_name, npc.marker_color)
+		player.toast_requested.emit(tr("SHOP_GREETING").format({"name": npc.npc_name}), npc.marker_color)
 		return
 
 	if _active_dialogue_npc and is_instance_valid(_active_dialogue_npc):
@@ -987,118 +994,37 @@ func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 
 	var title := npc.role_label if npc.role_label != "" else npc.npc_name
 	var col := npc.marker_color
-	var choices: Array[Dictionary] = []
-	var subtitle := ""
+	var offer: Dictionary = SHOP_OFFERS.get(npc.npc_id, SHOP_OFFERS.tech)
+	var key: String = offer.key
+	var choices := [
+		{
+			"label": tr(key + "_BUY").format(offer),
+			"callback": _dlg_buy_consumable.bind(npc, player, offer),
+		},
+		{
+			"label": tr(key + "_ASK"),
+			"callback": _dlg_show_followup.bind(npc, hud, title, col, tr(key + "_TIP"), tr(key + "_THANKS")),
+		},
+		{
+			"label": tr(key + "_BYE"),
+			"callback": _close_npc_dialogue.bind(npc),
+		},
+	]
+	hud.call("open_dialogue", title, col, tr(key + "_HELLO"), choices, npc.blip_key)
 
-	match npc.npc_id:
-		"mina":
-			subtitle = "Chào bạn nha! Hôm nay thị trường nến xanh hay nến đỏ vậy? Ghé Mina Mart làm gói mì nóng với chai nước lấy sức cày tiếp đi!"
-			choices = [
-				{
-					"label": "🛒 Mua Combo Mì & Nước ($10 · +45 Đói, +35 Khát)",
-					"callback": _dlg_buy_consumable.bind(npc, player, 10, 45.0, 35.0, 12.0, 10.0, "eat_crunch", "🛒 Mina: Cảm ơn bạn! Combo Mì & Nước ngon tuyệt (-$10)", "💸 Không đủ $10! Ra Kho Việc Làm hoặc Bưu Cục kiếm thêm nhé."),
-				},
-				{
-					"label": "📦 Hỏi thăm Khu vực A & cách mua đồ trang trí Trọ",
-					"callback": _dlg_show_followup.bind(
-						npc, hud, title, col,
-						"Vào ShopZone trên điện thoại [P], rồi [E] nhận kiện ở Bưu Cục. Trong phòng 101, [E] chọn chỗ kê hoặc [G] mở kiện tại chỗ.",
-						"👍 Cảm ơn Mina! Mình hiểu rồi"
-					),
-				},
-				{
-					"label": "👋 Chào Mina, mình đi dạo tiếp nhé",
-					"callback": _close_npc_dialogue.bind(npc),
-				},
-			]
 
-		"npc1":
-			subtitle = "Ê trader! Làm ly Cà phê đá Margin Brew tỉnh táo soi biểu đồ không? Hạt rang mộc mới pha thơm nức cả phố luôn!"
-			choices = [
-				{
-					"label": "☕ Mua Cà phê đá Margin Brew ($5 · +45 Khát, +15 Vui)",
-					"callback": _dlg_buy_consumable.bind(npc, player, 5, 4.0, 45.0, 18.0, 15.0, "drink_gulp", "☕ Cà phê đá Margin Brew cực tỉnh táo (-$5, +45 Khát)", "💸 Không đủ $5 mua Cà phê đá!"),
-				},
-				{
-					"label": "🏍️ Hỏi về Trạm Xe Máy Thuê & việc giao hàng",
-					"callback": _dlg_show_followup.bind(
-						npc, hud, title, col,
-						"Chiếc xe máy xanh đậu ngay cạnh Bưu Cục chỉ $1 mỗi 18 mét thôi! Lái bằng WASD cực mượt. Còn thiếu tiền thì qua Kho Hàng phía Nam làm ca bốc vác +$22/lượt nhé!",
-						"👌 Quá xịn, cảm ơn bạn!"
-					),
-				},
-				{
-					"label": "👋 Để lát mình ghé lại nha",
-					"callback": _close_npc_dialogue.bind(npc),
-				},
-			]
-
-		"npc2":
-			subtitle = "Vào đây cháu ơi! Nồi nước dùng Phở bò hầm xương từ 4 giờ sáng ngọt lịm, ăn một bát nóng hổi là có sức trade tới tối!"
-			choices = [
-				{
-					"label": "🍜 Gọi Phở Bò Đặc Biệt ($8 · +55 Đói, +25 Khát, +18 Vui)",
-					"callback": _dlg_buy_consumable.bind(npc, player, 8, 55.0, 25.0, 14.0, 18.0, "eat_crunch", "🍜 Bát Phở bò đặc biệt thơm ngon ấm bụng (-$8, +55 Đói)", "💸 Không đủ $8 ăn Phở bò!"),
-				},
-				{
-					"label": "🏙️ Hỏi chuyện phố xá Khu vực A",
-					"callback": _dlg_show_followup.bind(
-						npc, hud, title, col,
-						"Khu A dạo này nhộn nhịp lắm cháu! Cả 4 quán đều mở cửa cho vào tận trong ngồi ăn uống. Nhớ đặt GrabBite trên điện thoại nếu bận quá nhé, hàng giao tới ngay Bưu Cục!",
-						"🙏 Cháu cảm ơn bác nhiều!"
-					),
-				},
-				{
-					"label": "👋 Cháu chào bác, lát cháu quay lại",
-					"callback": _close_npc_dialogue.bind(npc),
-				},
-			]
-
-		_:
-			subtitle = "Yo! Chào mừng tới Tech 24/7! Cần nước tăng lực cày biểu đồ đêm hay hỏi mẹo setup góc Trading Phòng 101 không?"
-			choices = [
-				{
-					"label": "🥤 Mua Nước tăng lực Coder ($4 · +40 Khát, +12 Vui)",
-					"callback": _dlg_buy_consumable.bind(npc, player, 4, 0.0, 40.0, 16.0, 12.0, "drink_gulp", "⚡ Nước tăng lực Tech 24/7 (-$4, +40 Khát, +12 Vui)", "💸 Không đủ $4 mua nước tăng lực!"),
-				},
-				{
-					"label": "🎨 Hỏi cách sơn tường & đổi sàn Phòng 101",
-					"callback": _dlg_show_followup.bind(
-						npc, hud, title, col,
-						"Mở app ShopZone trên điện thoại [P], kéo xuống mục Tuỳ biến Phòng Trọ là đổi màu sơn tường & sàn gỗ/gạch ngay tức thì! Còn muốn dịch chuyển đồ đã đặt thì nhìn vào đồ rồi bấm [F] nhé!",
-						"✨ Quá đã, thử liền!"
-					),
-				},
-				{
-					"label": "👋 Cảm ơn bạn, hẹn gặp lại!",
-					"callback": _close_npc_dialogue.bind(npc),
-				},
-			]
-
-	hud.call("open_dialogue", title, col, subtitle, choices, npc.blip_key)
-
-func _dlg_buy_consumable(
-	npc: NpcResident,
-	player: RigTestPlayer,
-	cost: int,
-	d_hunger: float,
-	d_thirst: float,
-	d_bladder: float,
-	d_mood: float,
-	consume_sfx: String,
-	ok_msg: String,
-	fail_msg: String
-) -> void:
+func _dlg_buy_consumable(npc: NpcResident, player: RigTestPlayer, offer: Dictionary) -> void:
 	_close_npc_dialogue(npc)
 	if not is_instance_valid(player):
 		return
-	if player.cash < cost:
-		player.toast_requested.emit(fail_msg, Color("#ef4444"))
+	if player.cash < offer.cost:
+		player.toast_requested.emit(tr(offer.key + "_SHORT").format(offer), Color("#ef4444"))
 	else:
 		_play_sfx("cash_register", -3.5, 1.0)
-		if consume_sfx != "":
-			_play_sfx(consume_sfx, -4.5, 1.0)
-		player.modify_stats(d_hunger, d_thirst, d_bladder, d_mood, -cost, ok_msg)
+		_play_sfx(offer.sound, -4.5, 1.0)
+		player.modify_stats(offer.food, offer.drink, offer.bladder, offer.mood, -offer.cost,
+				tr(offer.key + "_OK").format(offer))
+
 
 func _dlg_show_followup(
 	npc: NpcResident,
@@ -2607,12 +2533,12 @@ func _build_ne_commercial_block() -> void:
 	StreetFronts.new().market(self, mart_node, mart_pos)
 	_dressing.facade(self, mart_node, "MinaCanopy", Color("#ffe0a3"), 4.3)
 	_shopfront_sign("mina_market", mart_pos + Vector3(0, 4.66, 4.80), 7.9, 0.0)
-	_add_floating_tag(self, "🚪 [E] VÀO MINA MART", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
+	_add_floating_tag(self, "SHOP_MINA_ENTER", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
 	interactables.append({
 		"id": "enter_shop:mina_mart",
 		"pos": Vector3(11.6, SIDEWALK_Y, -9.15),
 		"radius": 2.4,
-		"prompt": "[E] Vào trong Mina Noodles Mart",
+		"prompt": "SHOP_MINA_ENTER",
 		"interior_id": "",
 	})
 
@@ -2631,7 +2557,7 @@ func _build_ne_commercial_block() -> void:
 		"id": "mina_mart",
 		"pos": counter_pos + Vector3(0.55, 0.0, 1.35),
 		"radius": 2.2,
-		"prompt": "[E] Mua nhanh đồ ăn & nước Mina Mart (-$10)",
+		"prompt": "SHOP_QUICK_BUY",
 		"interior_id": "",
 	})
 
@@ -2642,12 +2568,12 @@ func _build_ne_commercial_block() -> void:
 	_add_collider_box(self, "ShopCoffeeCol", cafe_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.2, 5.6, 7.6))
 	_dressing.facade(self, cafe_node, "BrewCanopy", Color("#ffd39b"), 3.8)
 	_shopfront_sign("margin_brew", cafe_pos + Vector3(0, 4.23, 4.08), 6.2, 0.0)
-	_add_floating_tag(self, "🚪 [E] VÀO MARGIN BREW CAFÉ", cafe_pos + Vector3(0.0, 2.45, 4.45), Color("#fde68a"))
+	_add_floating_tag(self, "SHOP_CAFE_ENTER", cafe_pos + Vector3(0.0, 2.45, 4.45), Color("#fde68a"))
 	interactables.append({
 		"id": "enter_shop:coffee",
 		"pos": cafe_pos + Vector3(0.0, 0.0, 4.75),
 		"radius": 2.6,
-		"prompt": "[E] Vào trong Margin Brew Café",
+		"prompt": "SHOP_CAFE_ENTER",
 		"interior_id": "",
 	})
 
@@ -2667,12 +2593,12 @@ func _build_sw_food_and_tech_block() -> void:
 	_add_collider_box(self, "ShopDinerCol", diner_pos + Vector3(0.0, 2.9, 0.0), Vector3(10.4, 5.8, 8.2))
 	_dressing.facade(self, diner_node, "RitaCanopy", Color("#ffcc83"), 4.1)
 	_shopfront_sign("ritas_diner", diner_pos + Vector3(0, 4.58, -4.39), 7.6, 180.0)
-	_add_floating_tag(self, "🚪 [E] VÀO QUÁN PHỞ", diner_pos + Vector3(0.0, 2.45, -4.65), Color("#fbbf24"))
+	_add_floating_tag(self, "SHOP_RITA_ENTER", diner_pos + Vector3(0.0, 2.45, -4.65), Color("#fbbf24"))
 	interactables.append({
 		"id": "enter_shop:diner",
 		"pos": diner_pos + Vector3(0.0, 0.0, -4.95),
 		"radius": 2.7,
-		"prompt": "[E] Vào trong Quán Phở Bình Dân",
+		"prompt": "SHOP_RITA_ENTER",
 		"interior_id": "",
 	})
 
@@ -2688,12 +2614,12 @@ func _build_sw_food_and_tech_block() -> void:
 	_add_collider_box(self, "ShopTech247Col", tech_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.6, 5.6, 7.6))
 	_dressing.facade(self, tech_node, "TechCanopy", Color("#89ceff"), 3.8)
 	_shopfront_sign("tech247", tech_pos + Vector3(0, 3.75, -4.88), 6.0, 180.0)
-	_add_floating_tag(self, "🚪 [E] VÀO TECH 24/7", tech_pos + Vector3(0.0, 2.45, -4.45), Color("#38bdf8"))
+	_add_floating_tag(self, "SHOP_TECH_ENTER", tech_pos + Vector3(0.0, 2.45, -4.45), Color("#38bdf8"))
 	interactables.append({
 		"id": "enter_shop:tech247",
 		"pos": tech_pos + Vector3(0.0, 0.0, -4.75),
 		"radius": 2.6,
-		"prompt": "[E] Vào trong Tech 24/7",
+		"prompt": "SHOP_TECH_ENTER",
 		"interior_id": "",
 	})
 
@@ -3000,7 +2926,7 @@ func _make_interior_shell(
 	_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
 	_add_glowing_sign(
 		root,
-		"EXIT · NIGHT MARKET" if shop_id == "second_chance" else "LỐI RA    ↑",
+		"EXIT · NIGHT MARKET" if shop_id == "second_chance" else "SHOP_EXIT",
 		Vector3(0.0, 2.62, hd - 0.08),
 		Vector2(2.6, 0.36) if shop_id == "second_chance" else Vector2(1.45, .329),
 		Color("#052e16"),
@@ -3014,7 +2940,7 @@ func _make_interior_shell(
 		"id": "exit_shop:" + shop_id,
 		"pos": origin + Vector3(0.0, 0.05, hd - 0.65),
 		"radius": 2.35,
-		"prompt": "[E] Return to Night Market" if shop_id == "second_chance" else "[E] Ra ngoài Phố Khu A",
+		"prompt": "[E] Return to Night Market" if shop_id == "second_chance" else "SHOP_LEAVE",
 		"interior_id": shop_id,
 	})
 
@@ -3051,17 +2977,19 @@ func _floor_contacts(floor_mat: ShaderMaterial, items: PackedVector4Array, seats
 	floor_mat.set_shader_parameter("seats", seats)
 
 
-func _backbar(room: Node3D, key: String, origin: Vector3, title: String, detail: String) -> void:
+func _backbar(room: Node3D, key: String, origin: Vector3, prefix: String,
+		width: float, prices := {}) -> void:
 	var display := _spawn_glb_object("res://game/assets/harbor/shop_interiors.glb", key, room, origin)
 	var finish := ShaderMaterial.new()
 	finish.shader = preload("res://game/assets/counters/shop_trim.gdshader")
 	for part in display.find_children("*", "MeshInstance3D", true, false):
 		part.material_override = finish
 	for is_title in [true, false]:
-		var label := _label3d(title if is_title else detail, 60 if is_title else 37,
-				Color("#fff5d8") if is_title else Color("#ffcf80"), false)
+		# Leave the three trim strokes at either end of the sign clear.
+		var label := ShopSign.new(prefix + ("_TITLE" if is_title else "_MENU"),
+				width - .78, 60 if is_title else 37,
+				Color("#fff5d8") if is_title else Color("#ffcf80"), prices)
 		label.name = "StoreName" if is_title else "StoreDetail"
-		label.outline_size = 1
 		label.position = Vector3(0, 2.95 if is_title else 2.66, 0.192)
 		display.add_child(label)
 
@@ -3093,7 +3021,7 @@ func _build_interior_mina_mart(origin: Vector3) -> void:
 	_add_omni_light(root, "MartLightC", Vector3(0.0, 2.9, 2.8), Color("#fffbeb"), 1.4, 8.5)
 
 	_dressing.room(self, root, "Pantry", 5.0, ShopDressing.FRUIT)
-	_backbar(root, "MinaStock", Vector3(-2.5, 0, -4.5), "MINA MARKET", "S I Ê U  T H Ị    •    K H U  A")
+	_backbar(root, "MinaStock", Vector3(-2.5, 0, -4.5), "SHOP_MINA", 4.44)
 	for x in [-4.04, -0.96]:
 		for dx in [-0.34, 0.34]:
 			_fixture(root, "Groceries", Vector3(x + dx, 1.20, -4.26), Vector3(0.65, 0.30, 0.14))
@@ -3201,8 +3129,8 @@ func _build_interior_coffee(origin: Vector3) -> void:
 	# Shades and their mountings are part of the cafe mesh.
 	var cord_m := _mat(Color("#1f242b"), 0.5, 0.6)
 	_dressing.room(self, root, "Roast", 4.5, ShopDressing.COFFEE)
-	_backbar(root, "CoffeeBar", Vector3(0, 0, -4.25), "MARGIN BREW CAFÉ",
-		"Cà phê đá $5    ·    Latte $6    ·    Bánh $4")
+	_backbar(root, "CoffeeBar", Vector3(0, 0, -4.25), "SHOP_CAFE", 3.74,
+		{"coffee": SHOP_OFFERS.npc1.cost, "latte": 6, "cake": 4})
 	_add_omni_light(root, "CafeLightA", Vector3(0, 2.85, 0.4), Color("#ffdab0"), 1.64, 9.8)
 	_add_omni_light(root, "CafeLightB", Vector3(-2.38, 2.47, -2.11), Color("#ffc482"), 1.15, 5.4)
 	_add_omni_light(root, "CafeLightC", Vector3(2.38, 2.47, -2.11), Color("#ffdab0"), 1.32, 5.4)
@@ -3251,10 +3179,10 @@ func _build_interior_coffee(origin: Vector3) -> void:
 			"id": "sit_spot:coffee_%d" % ti,
 			"pos": origin + chair_p,
 			"radius": 1.9,
-			"prompt": "[E] Ngồi uống cà phê Margin Brew",
+			"prompt": "SHOP_CAFE_SIT",
 			"interior_id": "coffee",
 			"seat_xf": seat_xf,
-			"seat_label": "Bàn Margin Brew Café",
+			"seat_label": "SHOP_CAFE_TABLE",
 		})
 	_floor_contacts(floor_m, footprints, seats)
 
@@ -3277,8 +3205,8 @@ func _build_interior_diner(origin: Vector3) -> void:
 	)
 
 	_dressing.room(self, root, "Kitchen", 4.8, ShopDressing.SOUP)
-	_backbar(root, "RitaKitchen", Vector3(0, 0, -4.3), "BẾP RITA  •  PHỞ & CƠM",
-		"Phở bò $8    ·    Cơm tấm $7    ·    Trà đá $2")
+	_backbar(root, "RitaKitchen", Vector3(0, 0, -4.3), "SHOP_RITA", 3.91,
+		{"pho": SHOP_OFFERS.npc2.cost, "rice": 7, "tea": 2})
 	_add_omni_light(root, "DinerLightA", Vector3(0, 2.85, 0.4), Color("#ffdfa5"), 1.64, 9.8)
 	_add_omni_light(root, "DinerLightB", Vector3(-2.38, 2.47, -2.11), Color("#ffcc93"), 1.12, 5.4)
 	_add_omni_light(root, "DinerLightC", Vector3(2.38, 2.47, -2.11), Color("#ffdfa5"), 1.10, 5.4)
@@ -3336,10 +3264,10 @@ func _build_interior_diner(origin: Vector3) -> void:
 			"id": "sit_spot:diner_%d" % ti,
 			"pos": origin + stool_p,
 			"radius": 1.9,
-			"prompt": "[E] Ngồi ăn Phở Bình Dân",
+			"prompt": "SHOP_RITA_SIT",
 			"interior_id": "diner",
 			"seat_xf": seat_xf,
-			"seat_label": "Bàn Quán Phở Bình Dân",
+			"seat_label": "SHOP_RITA_TABLE",
 		})
 	_floor_contacts(floor_m, footprints, seats)
 
@@ -3373,7 +3301,7 @@ func _build_interior_tech247(origin: Vector3) -> void:
 	_add_omni_light(root, "TechLightC", Vector3(2.38, 2.47, -2.11), Color("#bcafff"), 1.32, 5.4)
 
 	_dressing.room(self, root, "Circuit", 4.6, ShopDressing.CIRCUIT)
-	_backbar(root, "TechService", Vector3(0, 0, -4.3), "TECH 24/7", "GAMING PC    •    TRADING RIGS")
+	_backbar(root, "TechService", Vector3(0, 0, -4.3), "SHOP_TECH", 4.24)
 
 	# Tech Service Counter at back
 	var dark_metal := _mat(Color("#1e293b"), 0.35, 0.65)
@@ -3905,7 +3833,12 @@ func _add_glowing_sign(
 	_box(holder, "SignBorder", Vector3(0, 0, -0.02), Vector3(panel_size.x + 0.14, panel_size.y + 0.14, 0.08), frame_mat, false)
 	_box(holder, "SignFace", Vector3(0, 0, 0.01), Vector3(panel_size.x, panel_size.y, 0.06), bg_mat, false)
 
-	var lbl := _label3d(text_val, font_sz, text_col, false)
+	var lbl: Label3D
+	if text_val == "SHOP_EXIT":
+		lbl = ShopSign.new(text_val, panel_size.x - .12, font_sz, text_col)
+		lbl.name = "ShopExit"
+	else:
+		lbl = _label3d(text_val, font_sz, text_col, false)
 	lbl.position = Vector3(0.0, 0.0, 0.06)
 	holder.add_child(lbl)
 

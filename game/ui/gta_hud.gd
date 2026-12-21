@@ -13,6 +13,8 @@ extends CanvasLayer
 #  6. Smooth Shop Interior Screen Fade Overlay (play_screen_fade)
 #  7. Full-Screen Interactive District Map & Pause Menu ([M] / [ESC]) + Optional [F2] Anim Studio Drawer
 
+const LanguagePreference := preload("res://game/i18n/language.gd")
+
 var player: RigTestPlayer
 var world: Node
 
@@ -1667,7 +1669,7 @@ func _build_npc_dialogue_box() -> void:
 	lbl_dialogue_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	speaker_hb.add_child(lbl_dialogue_speaker)
 
-	var lbl_key_hint := _make_label("Bấm [1–3] hoặc click chọn  ·  [ESC] Đóng", 10, Color("#94a3b8"), font_semibold)
+	var lbl_key_hint := _make_label("SHOP_KEYS", 10, Color("#94a3b8"), font_semibold)
 	speaker_hb.add_child(lbl_key_hint)
 
 	lbl_dialogue_subtitle = _make_label("", 14, Color("#f8fafc"), font_semibold)
@@ -3525,7 +3527,7 @@ func _build_district_pause_map_menu() -> void:
 		"BẢN ĐỒ",
 		"ĐỜI SỐNG",
 		"PHÍM CHƠI",
-		"CÀI ĐẶT",
+		"SHOP_SETTINGS",
 	]
 	for i: int in range(tab_titles.size()):
 		var t_vb := VBoxContainer.new()
@@ -3951,6 +3953,31 @@ func _build_tip_card(title: String, body: String, accent: Color, btn_txt: String
 	return card
 
 
+func _build_shop_language_picker(parent: VBoxContainer) -> void:
+	parent.add_child(_make_label("SHOP_LANGUAGE", 13, Color("#7dd3fc"), font_bold))
+	var picker := OptionButton.new()
+	picker.name = "ShopLanguage"
+	picker.custom_minimum_size.y = 38
+	picker.add_theme_font_size_override("font_size", 14)
+	_style_button(picker, true)
+	parent.add_child(picker)
+	var locales := TranslationServer.get_loaded_locales()
+	for i in locales.size():
+		var locale := locales[i]
+		var catalog := TranslationServer.get_translation_object(locale)
+		picker.add_item(catalog.get_message("SHOP_LANGUAGE_NAME"))
+		picker.set_item_metadata(i, locale)
+		if locale == TranslationServer.get_locale():
+			picker.select(i)
+	var help := _make_label("SHOP_LANGUAGE_HELP", 12, Color("#bac9dd"), font_regular)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(help)
+	picker.item_selected.connect(func(index: int) -> void:
+		var result := LanguagePreference.select_locale(picker.get_item_metadata(index))
+		help.text = "SHOP_LANGUAGE_HELP" if result == OK else "SHOP_LANGUAGE_UNSAVED"
+	)
+
+
 func _build_menu_tab_settings() -> Control:
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 16)
@@ -4067,6 +4094,8 @@ func _build_menu_tab_settings() -> Control:
 	rvb.add_theme_constant_override("separation", 12)
 	right_card.add_child(rvb)
 
+	_build_shop_language_picker(rvb)
+	rvb.add_child(HSeparator.new())
 	rvb.add_child(_make_label("CHUYỂN NHANH BẢN ĐỒ (SCENES)", 13, Color("#fde68a"), font_bold))
 
 	var scene_defs: Array[Dictionary] = [

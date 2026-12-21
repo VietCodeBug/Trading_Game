@@ -1,5 +1,7 @@
 # Margin Bay · Từ mặt phố vào cửa hàng
 
+[**Đổi tiếng Việt và tiếng Anh trong cửa hàng**](Language/README.md) · [So sánh bốn bảng giá và biển hiệu](Language/signs.jpg) · [Hội thoại ở Bếp Rita](Language/dialogue.jpg)
+
 [**Phóng to bốn mặt tiền**](outside.jpg) · [**Phóng to bốn nội thất**](inside.jpg) · [Bưu cục và kho](#bưu-cục-và-kho-big-al) · [Chợ ven vịnh](#chợ-ven-vịnh)
 
 Theo chiều đọc từ trái sang phải, hàng trên là Margin Brew và Bếp Rita. Hàng dưới là Mina và Tech 24/7.

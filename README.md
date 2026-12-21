@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Đổi tiếng Việt và tiếng Anh trong cửa hàng**](Docs/Margin-Bay/Storefronts/Language/README.md) · [So sánh bốn bảng giá và biển hiệu](Docs/Margin-Bay/Storefronts/Language/signs.jpg) · [Hội thoại ở Bếp Rita](Docs/Margin-Bay/Storefronts/Language/dialogue.jpg)
+
 [**Cửa hàng Margin Bay · 19 cặp ảnh trước/sau trong Godot**](Docs/Margin-Bay/Storefronts/README.md) · [Bốn mặt tiền](Docs/Margin-Bay/Storefronts/outside.jpg) · [Bốn nội thất](Docs/Margin-Bay/Storefronts/inside.jpg)
 
 [![Bốn cửa hàng nhìn từ cửa vào](Docs/Margin-Bay/Storefronts/inside.jpg)](Docs/Margin-Bay/Storefronts/README.md)

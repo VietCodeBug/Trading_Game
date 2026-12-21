@@ -9,8 +9,14 @@ const MINA_MODEL_PATH := "res://3D/MINA/base_basic_pbr.glb"
 const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
 
 var npc_id: String = "mina"
-var npc_name: String = "NPC"
-var role_label: String = ""
+var _name_key := "NPC"
+var _role_key := ""
+var npc_name: String:
+	get:
+		return tr(_name_key)
+var role_label: String:
+	get:
+		return tr(_role_key) if not _role_key.is_empty() else ""
 var marker_color: Color = Color("#4ade80")
 var blip_key: String = "mina"
 var in_interior: bool = false
@@ -47,8 +53,8 @@ func setup(
 	p_npc_id: String = "",
 	p_blip_key: String = ""
 ) -> void:
-	npc_name = p_name
-	role_label = p_role
+	_name_key = p_name
+	_role_key = p_role
 	marker_color = p_color
 	target_player = p_player
 	base_yaw = deg_to_rad(p_base_yaw_deg)
@@ -116,10 +122,10 @@ func _build_npc() -> void:
 	col_body.add_child(col_shape)
 	add_child(col_body)
 
-	# Crisp Vietnamese role badge above NPC head
+	# Keep the source key on the badge so Godot can update it on locale changes.
 	name_label = Label3D.new()
 	name_label.name = "RoleBadge"
-	name_label.text = role_label if role_label != "" else npc_name
+	name_label.text = _role_key if _role_key != "" else _name_key
 	name_label.font_size = 28
 	name_label.pixel_size = 0.0036
 	name_label.modulate = marker_color
