@@ -52,7 +52,7 @@ func _sign(parent: Node3D, title: String, p: Vector3, width: float, yaw: float, 
 
 
 func _point(key: String, pos: Vector3, prompt: String, inside := false) -> void:
-	city.interactables.append({"id": "bay:" + key, "pos": pos, "prompt": "[E] " + prompt,
+	city.interactables.append({"id": "bay:" + key, "pos": pos, "prompt": prompt,
 		"interior_id": "second_chance" if inside else "", "radius": 1.85})
 
 
@@ -75,9 +75,12 @@ func _promenade() -> void:
 	pavement.shader = preload("res://game/assets/harbor/market_paving.gdshader")
 	city._box(self, "BayWalk", Vector3(26, 0.07, 37), Vector3(16, 0.14, 14), pavement, true)
 	# These meshes are authored in world coordinates. Keep the original collision boxes.
-	for part in ["Portico", "PlanterGarden", "Barry", "Prints", "ShopHouses", "LanternString",
+	for part in ["Portico", "PlanterGarden", "Barry", "Prints", "LanternString",
 			"QuayPalms", "CoralTree", "EastTree", "EntryTrim"]:
 		city._quay_model(part, self, Vector3.ZERO, "res://game/assets/harbor/market_walk.glb")
+	# The upper floors are set behind the stalls, within the former row-house plots.
+	city._terrace("RepairFlats", self, Vector3(17.84, 0, 33.35), 90)
+	city._terrace("BinderyFlat", self, Vector3(17.52, 0, 37.68), 90)
 	for x in [20, 30]:
 		_block(self, "EntryPlanter", Vector3(x, 0.46, 30.4), Vector3(3.9, 0.65, 0.65), INK, true)
 	for x in [22.4, 27.6]:
@@ -98,7 +101,7 @@ func _promenade() -> void:
 	paper.position = Vector3(27.84, 1.23, 20.5)
 	paper.rotation_degrees.y = -90
 	add_child(paper)
-	_point("wire", Vector3(27.35, 0.14, 20.5), "Read Bay Wire")
+	_point("wire", Vector3(27.35, 0.14, 20.5), "SHOP_BAY_WIRE_PROMPT")
 	for x in [18.1, 33.9]:
 		_block(self, "SideRail", Vector3(x, 0.7, 37), Vector3(0.2, 1.1, 14), INK, true)
 		_block(self, "RailCap", Vector3(x, 1.27, 37), Vector3(0.26, 0.08, 14), GOLD)
@@ -124,7 +127,7 @@ func _promenade() -> void:
 	for x in [19.4, 32.6]:
 		city._cyl(self, "TreeBed", Vector3(x, 0.28, 41), 0.72, 0.28, _material(INK), true)
 	city._spawn_glb_object(city.GLB_PROPS, "ParkBench", self, Vector3(28, 0.15, 41), 0)
-	_point("quay", Vector3(28, 0.14, 42), "Read Chartwell's notebook")
+	_point("quay", Vector3(28, 0.14, 42), "SHOP_BAY_QUAY_PROMPT")
 	_pin("quay", "Chartwell Pier", Vector3(26, 0.14, 42), MINT)
 
 
@@ -173,8 +176,8 @@ func _market() -> void:
 		_market_lettering("BARRY'S USED TECH" if i == 0 else "MARGIN PRINTS",
 			Vector3(21.901, 2.356, z), 90, 42)
 		city.minimap_buildings.append({"pos": Vector2(20, z), "size": Vector2(3, 3.4), "color": accent, "label": ""})
-	_point("barry", Vector3(22, 0.14, 33.4), "Inspect Barry's monitors")
-	_point("prints", Vector3(22, 0.14, 37.7), "Read the market paper")
+	_point("barry", Vector3(22, 0.14, 33.4), "SHOP_BAY_BARRY_PROMPT")
+	_point("prints", Vector3(22, 0.14, 37.7), "SHOP_BAY_PRINTS_PROMPT")
 	_pin("barry", "Barry's Market", Vector3(22.5, 0.14, 33.4), GOLD)
 	for z in [32, 39]:
 		for side in [22, 30]:
@@ -210,7 +213,7 @@ func _casino() -> void:
 	for i in 24:
 		city._cyl(neon, "Bulb", Vector3(29.64, 3.12, 31.32 + i * 0.32), 0.075, 0.14, bulbs)
 	city._add_omni_light(neon, "MarqueeLight", Vector3(29.9, 2.62, 35), ROSE, 2.2, 6)
-	_point("door", DOOR, "Second Chance • 18:00 - 03:00")
+	_point("door", DOOR, "[E] Second Chance • 18:00 - 03:00")
 	_pin("casino", "Second Chance", DOOR, ROSE)
 	city.minimap_buildings.append({"pos": Vector2(34.5, 35), "size": Vector2(6, 8), "color": ROSE, "label": ""})
 
@@ -262,7 +265,7 @@ func _hall() -> void:
 		else:
 			_wheel(room, p + Vector3.UP * 1.45, true)
 		_sign(room, title, p + Vector3(0, 2.71, -0.25), 2.7, 0)
-		_point(str(i), HALL + p + Vector3.BACK * 1.16, "Play " + title, true)
+		_point(str(i), HALL + p + Vector3.BACK * 1.16, "[E] Play " + title, true)
 
 
 func _wheel(parent: Node3D, p: Vector3, upright: bool) -> void:
@@ -302,7 +305,7 @@ func tick(player: RigTestPlayer) -> void:
 		host.in_interior = true
 		city._shop_interiors.second_chance.root.add_child(host)
 		host.setup("HypeKid", "Risk coach", GOLD, player, -65, [], [], "hypekid", "npc1")
-		_point("hype", HALL + Vector3(5.92, 0.04, 2.9), "Talk to HypeKid", true)
+		_point("hype", HALL + Vector3(5.92, 0.04, 2.9), "SHOP_BAY_HYPE_PROMPT", true)
 	var now := is_open(player.game_minutes)
 	if now != clock_open:
 		_update_hours(now)
@@ -327,23 +330,15 @@ func interact(key: String, player: RigTestPlayer) -> void:
 		if clock_open and city.active_interior_id == "second_chance":
 			games.show_table(hud, key.to_int())
 		return
-	var stories := [
-		"Waiting for Rumb's press conference. Start a practice session at the PC in Room 101.",
-		"Rumb: 'A tax on all imports...' The microphone cut out. Nobody has the full quote yet.",
-		"Correction: Rumb's import tax applies to one vending machine on the second floor."
-	]
-	var posts := [
-		"HypeKid: Buying a third monitor. The first two can't fit all my profits.",
-		"HypeKid: Just emailed my resignation. Financial freedom!",
-		"HypeKid: Monitor for sale. Includes a template for asking for your job back."
-	]
+	var story := tr("SHOP_BAY_STORY_%d" % last_issue)
+	var post := tr("SHOP_BAY_POST_%d" % last_issue)
 	var pages := {
-		"door": ["Second Chance", "Open 18:00 - 03:00. Tonight: HypeKid's risk management class. Meet at the roulette table."],
-		"hype": ["HypeKid", "Yes, I sold my monitor. Now I use the screens here." if last_issue == 2 else "Welcome to risk management class. Today is the practical exam."],
-		"wire": ["Bay Wire", stories[last_issue] + "\n" + posts[last_issue]],
-		"prints": ["Margin Prints", stories[last_issue]],
-		"barry": ["Barry's Used Tech", "Fresh consignment from HypeKid. Resume still open on screen two." if last_issue == 2 else "Three monitors on display. Two show charts. One just says 'Reconnect'."],
-		"quay": ["Chartwell's notebook", "A headline is half a sentence. The other half cost HypeKid his desk." if last_issue == 2 else "Write down what would change your mind before you open a trade."]
+		"door": ["Second Chance", tr("SHOP_BAY_DOOR")],
+		"hype": ["HypeKid", tr("SHOP_BAY_HYPE_SOLD") if last_issue == 2 else tr("SHOP_BAY_HYPE")],
+		"wire": ["Bay Wire", story + "\n" + post],
+		"prints": ["Margin Prints", story],
+		"barry": ["Barry's Used Tech", tr("SHOP_BAY_BARRY_SOLD") if last_issue == 2 else tr("SHOP_BAY_BARRY")],
+		"quay": [tr("SHOP_BAY_BOOK"), tr("SHOP_BAY_QUAY_SOLD") if last_issue == 2 else tr("SHOP_BAY_QUAY")]
 	}
 	if pages.has(key):
-		hud.call("open_dialogue", pages[key][0], MINT, pages[key][1], [{"label": "Back to the street"}])
+		hud.call("open_dialogue", pages[key][0], MINT, pages[key][1], [{"label": tr("SHOP_BAY_BACK")}])

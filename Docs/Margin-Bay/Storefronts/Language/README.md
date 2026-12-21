@@ -1,5 +1,7 @@
 # Đổi ngôn ngữ trong cửa hàng
 
+[Xem khung hội thoại mới ở cả hai ngôn ngữ](../../Terraces/README.md). Ảnh trên trang này dùng giao diện cũ.
+
 Nhấn **Esc → Cài đặt → Ngôn ngữ cửa hàng** rồi chọn **Tiếng Việt** hoặc **English**. Trong chế độ tiếng Anh, mục này nằm ở **Settings → Shop language**. Bảng trong tiệm cập nhật ngay cả khi người chơi đang đứng ở quầy. Game nhớ lựa chọn trong `user://language.cfg` và mặc định dùng tiếng Việt.
 
 Các cặp ảnh dưới đây chụp trực tiếp trong Godot 4.7.2 trên Linux bằng OpenGL Compatibility. Bên trái là tiếng Việt, bên phải là tiếng Anh.

@@ -11,6 +11,12 @@ The portico, canopy frames, awnings, hanging lamps, electronics, printed papers,
 
 Barry's street counter has a glass case for used audio and repair equipment. The three monitors on the rear shelf are part of the `Barry` mesh. The laptop is only instantiated inside Tech 24/7. The glass and lighting are placed in `district_b.gd` so the existing collision footprint and interaction remain separate from the visuals.
 
+## Flats above the shops and market
+
+Run `blender -b -t 2 --python-exit-code 1 -P art_source/bay_terraces.py` at the repository root with Blender 4.3 to regenerate `bay_terraces.glb`. The six original façades and two cable spans use the mesh helpers in `harbor_details.py`. The two market gables reuse the local Bay and Pier illustrations. The old `ShopHouses` mesh stays in `market_walk.glb`. District B loads `RepairFlats` and `BinderyFlat` on those plots and keeps its existing collision boxes.
+
+The window vertex colours `#428199` and `#426299` mark rooms with lights on and off at night. Keep these in sync with the linear colour values in `bay_terraces.gdshader`. All façades share the same daylight parameter from the city clock.
+
 ## Clock gardens
 
 Run `blender -b -t 2 --python-exit-code 1 -P art_source/clock_square.py` from the repository root to regenerate `clock_square.glb` with Blender 4.3. All meshes are original. The script reuses the quay geometry helpers and the market's planting function. Importing those modules leaves the other GLBs untouched.

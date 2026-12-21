@@ -185,7 +185,7 @@ func _process(delta: float) -> void:
 		var dist_y := absf(to_p.y)
 		var dist_xz := Vector2(to_p.x, to_p.z).length()
 		if name_label:
-			name_label.visible = (dist_y < 4.0 and dist_xz < 24.0)
+			name_label.visible = not dialogue_active and dist_y < 4.0 and dist_xz < 24.0
 		if dist_y < 3.2 and dist_xz < 5.0 and dist_xz > 0.20:
 			player_near = true
 			# Untouched MINA model faces +Z, so atan2(dx, dz) turns front toward player

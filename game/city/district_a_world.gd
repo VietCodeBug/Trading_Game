@@ -33,6 +33,7 @@ const SHOP_OFFERS := {
 	"npc2": {"key": "SHOP_RITA", "cost": 8, "food": 55, "drink": 25, "bladder": 14, "mood": 18, "sound": "eat_crunch"},
 	"tech": {"key": "SHOP_TECH", "cost": 4, "food": 0, "drink": 40, "bladder": 16, "mood": 12, "sound": "drink_gulp"},
 }
+const BAY_TERRACES := "res://game/assets/harbor/bay_terraces.glb"
 const ShopDressing := preload("res://game/city/shop_dressing.gd")
 const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
 const GLB_TREES := "res://game/assets/district_a/trees_foliage.glb"
@@ -234,6 +235,7 @@ var _traffic: Traffic
 var _animals: AmbientAnimals
 var district_b := preload("res://game/city/district_b.gd").new()
 var _quay_paint := ShaderMaterial.new()
+var _terrace_paint := ShaderMaterial.new()
 var _clock_hands: Array[Node3D] = []
 
 # Rental Motorbike
@@ -993,12 +995,15 @@ func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 	npc.set_talking(true)
 
 	var title := npc.role_label if npc.role_label != "" else npc.npc_name
-	var col := npc.marker_color
+	var col: Color = {"mina": Color("#216b54"), "npc1": Color("#8d502f"),
+			"npc2": Color("#b22d32"), "tech": Color("#24588f")}.get(npc.npc_id, npc.marker_color)
 	var offer: Dictionary = SHOP_OFFERS.get(npc.npc_id, SHOP_OFFERS.tech)
 	var key: String = offer.key
 	var choices := [
 		{
-			"label": tr(key + "_BUY").format(offer),
+			"label": "%s  $%d" % [tr(key + "_BUY"), offer.cost],
+			"caption": tr(key + "_BUY"),
+			"offer": offer,
 			"callback": _dlg_buy_consumable.bind(npc, player, offer),
 		},
 		{
@@ -1010,7 +1015,7 @@ func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 			"callback": _close_npc_dialogue.bind(npc),
 		},
 	]
-	hud.call("open_dialogue", title, col, tr(key + "_HELLO"), choices, npc.blip_key)
+	hud.call("open_dialogue", title, col, tr(key + "_HELLO"), choices, npc.blip_key, npc)
 
 
 func _dlg_buy_consumable(npc: NpcResident, player: RigTestPlayer, offer: Dictionary) -> void:
@@ -1044,7 +1049,7 @@ func _dlg_show_followup(
 			"callback": _close_npc_dialogue.bind(npc),
 		}
 	]
-	hud.call("open_dialogue", title, col, body_text, follow_choices, npc.blip_key if is_instance_valid(npc) else "mina")
+	hud.call("open_dialogue", title, col, body_text, follow_choices, npc.blip_key if is_instance_valid(npc) else "mina", npc)
 
 func _close_npc_dialogue(npc: NpcResident) -> void:
 	if is_instance_valid(npc):
@@ -1784,6 +1789,7 @@ func _update_day_night_and_weather(_delta: float) -> void:
 		_sky_mat.set_shader_parameter("sun_energy", lerpf(11.0, 0.5, night_factor) * weather_dim)
 		_sky_mat.set_shader_parameter("exposure_scale", lerpf(1.08, 0.75, night_factor))
 
+	_terrace_paint.set_shader_parameter("daylight", day_factor)
 	_quay_paint.set_shader_parameter("daylight", day_factor)
 	_quay_paint.set_shader_parameter("dusk", golden_factor)
 	if district_b.sea.shader and _sun_light:
@@ -2531,6 +2537,8 @@ func _build_ne_commercial_block() -> void:
 		_box(self, "MinaMartFallback", mart_pos + Vector3(0, 3.0, 0), Vector3(11.4, 6.0, 8.4), _mat(Color("#2e7d52"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopMinaMartCol", mart_pos + Vector3(0.0, 3.1, 0.0), Vector3(11.6, 6.2, 8.6))
 	StreetFronts.new().market(self, mart_node, mart_pos)
+	_terrace("MinaFlats", self, mart_pos, 0)
+	_terrace("EastService", self, mart_pos, 0)
 	_dressing.facade(self, mart_node, "MinaCanopy", Color("#ffe0a3"), 4.3)
 	_shopfront_sign("mina_market", mart_pos + Vector3(0, 4.66, 4.80), 7.9, 0.0)
 	_add_floating_tag(self, "SHOP_MINA_ENTER", Vector3(11.6, SIDEWALK_Y + 2.45, -9.35), Color("#6ee7b7"))
@@ -2566,6 +2574,7 @@ func _build_ne_commercial_block() -> void:
 	if not cafe_node:
 		_box(self, "CoffeeFallback", cafe_pos + Vector3(0, 2.8, 0), Vector3(8.0, 5.6, 7.6), _mat(Color("#5c3d2e"), 0.75, 0.1), false)
 	_add_collider_box(self, "ShopCoffeeCol", cafe_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.2, 5.6, 7.6))
+	_terrace("RoasteryFlat", self, cafe_pos, 0)
 	_dressing.facade(self, cafe_node, "BrewCanopy", Color("#ffd39b"), 3.8)
 	_shopfront_sign("margin_brew", cafe_pos + Vector3(0, 4.23, 4.08), 6.2, 0.0)
 	_add_floating_tag(self, "SHOP_CAFE_ENTER", cafe_pos + Vector3(0.0, 2.45, 4.45), Color("#fde68a"))
@@ -2591,6 +2600,8 @@ func _build_sw_food_and_tech_block() -> void:
 	if not diner_node:
 		_box(self, "DinerFallback", diner_pos + Vector3(0, 2.8, 0), Vector3(10.2, 5.6, 8.0), _mat(Color("#c94336"), 0.7, 0.1), false)
 	_add_collider_box(self, "ShopDinerCol", diner_pos + Vector3(0.0, 2.9, 0.0), Vector3(10.4, 5.8, 8.2))
+	_terrace("RitaFlat", self, diner_pos, 180)
+	_terrace("WestService", self, diner_pos, 180)
 	_dressing.facade(self, diner_node, "RitaCanopy", Color("#ffcc83"), 4.1)
 	_shopfront_sign("ritas_diner", diner_pos + Vector3(0, 4.58, -4.39), 7.6, 180.0)
 	_add_floating_tag(self, "SHOP_RITA_ENTER", diner_pos + Vector3(0.0, 2.45, -4.65), Color("#fbbf24"))
@@ -2612,6 +2623,7 @@ func _build_sw_food_and_tech_block() -> void:
 	if not tech_node:
 		_box(self, "TechFallback", tech_pos + Vector3(0, 2.8, 0), Vector3(8.4, 5.6, 7.6), _mat(Color("#22497a"), 0.65, 0.2), false)
 	_add_collider_box(self, "ShopTech247Col", tech_pos + Vector3(0.0, 2.8, 0.0), Vector3(8.6, 5.6, 7.6))
+	_terrace("TechFlats", self, tech_pos, 180)
 	_dressing.facade(self, tech_node, "TechCanopy", Color("#89ceff"), 3.8)
 	_shopfront_sign("tech247", tech_pos + Vector3(0, 3.75, -4.88), 6.0, 180.0)
 	_add_floating_tag(self, "SHOP_TECH_ENTER", tech_pos + Vector3(0.0, 2.45, -4.45), Color("#38bdf8"))
@@ -3766,6 +3778,21 @@ func _spawn_glb_object(
 	dup.position = Vector3.ZERO
 	holder.add_child(dup)
 	return holder
+
+func _terrace(key: String, parent: Node3D, pos: Vector3, yaw: float) -> void:
+	var model := _spawn_glb_object(BAY_TERRACES, key, parent, pos, yaw)
+	if not model:
+		return
+	if not _terrace_paint.shader:
+		_terrace_paint.shader = preload("res://game/assets/harbor/bay_terraces.gdshader")
+	for part in model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = _terrace_paint
+	# Street and pier ends of the row carry prints from the shop below.
+	if key == "RepairFlats" or key == "BinderyFlat":
+		var side := 1 if key == "RepairFlats" else -1
+		_dressing.print_art(model, ShopDressing.BAY if side > 0 else ShopDressing.PIER,
+				Vector3(side * 2.239, 1.786, -1.211), side * 90, Vector2(1.77, .9))
+
 
 func _quay_model(key: String, parent: Node3D, pos: Vector3,
 		source := "res://game/assets/harbor/quay.glb") -> Node3D:

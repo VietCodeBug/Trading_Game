@@ -26,7 +26,7 @@ SHOP_REST,🛋️ Thư giãn tại {seat} (+3 Cảm xúc/giây)  ·  [E] / [Spac
 SHOP_STAND,[E] Đứng dậy   ·   [V] Đổi góc nhìn,[E] Stand up   ·   [V] Switch view
 SHOP_TALK,[E] Nói chuyện với {name},[E] Talk to {name}
 SHOP_GREETING,💬 {name} chào bạn!,💬 {name} says hello!
-SHOP_KEYS,Bấm [1–3] hoặc nhấp để chọn  ·  [ESC] Đóng,Press [1–3] or click to choose  ·  [ESC] Close
+SHOP_KEYS,[{keys}] Chọn    ·    [Esc] Đóng,[{keys}] Select    ·    [Esc] Close
 SHOP_MINA_ROLE,Mina — Chủ siêu thị,Mina — Market owner
 SHOP_CAFE_NAME,Nhân viên pha chế,Barista
 SHOP_CAFE_ROLE,Nhân viên pha chế Margin Brew,Margin Brew barista
@@ -36,36 +36,59 @@ SHOP_RITA_ROLE,Chủ quán Bếp Rita,Rita's Diner owner
 SHOP_TECH_NAME,Kỹ thuật viên,Technician
 SHOP_TECH_ROLE,Kỹ thuật viên Tech 24/7,Tech 24/7 technician
 SHOP_MINA_HELLO,Chào bạn nha! Hôm nay nến xanh hay nến đỏ vậy? Làm gói mì nóng với chai nước lấy sức giao dịch tiếp nhé!,Hey there! Green candles or red today? How about some hot noodles and a bottle of water before your next trade?
-SHOP_MINA_BUY,"🛒 Mua mì và nước (${cost} · +{food} Đói, +{drink} Khát)","🛒 Buy noodles and water (${cost} · +{food} food, +{drink} hydration)"
+SHOP_MINA_BUY,Mua mì và nước,Buy noodles and water
 SHOP_MINA_OK,🛒 Mina cảm ơn bạn! Mì và nước (-${cost}),🛒 Thanks from Mina! Noodles and water (-${cost})
 SHOP_MINA_SHORT,💸 Bạn chưa đủ ${cost}. Ghé kho hoặc bưu cục kiếm thêm nhé.,💸 You need ${cost}. Try a shift at the warehouse or post office.
-SHOP_MINA_ASK,📦 Mua đồ trang trí phòng trọ ở đâu vậy?,📦 Where can I buy things for my room?
+SHOP_MINA_ASK,Mua đồ trang trí phòng trọ ở đâu vậy?,Where can I buy things for my room?
 SHOP_MINA_TIP,"Mở ShopZone trên điện thoại [P], rồi bấm [E] nhận kiện ở bưu cục. Trong phòng 101, bấm [E] để chọn chỗ kê hoặc [G] để mở kiện tại chỗ.","Open ShopZone on your phone [P]. Press [E] at the post office to collect your parcel. In Room 101, press [E] to place it or [G] to unpack it on the spot."
-SHOP_MINA_THANKS,"👍 Hiểu rồi, cảm ơn Mina!","👍 Got it, thanks Mina!"
-SHOP_MINA_BYE,"👋 Chào Mina, mình đi dạo tiếp nhé.","👋 See you, Mina. I'm off for a walk."
+SHOP_MINA_THANKS,"Hiểu rồi, cảm ơn Mina!","Got it, thanks Mina!"
+SHOP_MINA_BYE,"Chào Mina, mình đi dạo tiếp nhé.","See you, Mina. I'm off for a walk."
 SHOP_CAFE_HELLO,Ê trader! Làm ly cà phê đá cho tỉnh táo soi biểu đồ không? Hạt rang mộc mới pha thơm nức cả phố luôn!,"Hey, trader! Need an iced coffee to stay sharp for the charts? You can smell our fresh roast all the way down the street."
-SHOP_CAFE_BUY,"☕ Mua cà phê đá (${cost} · +{drink} Khát, +{mood} Vui)","☕ Buy iced coffee (${cost} · +{drink} hydration, +{mood} mood)"
+SHOP_CAFE_BUY,Mua cà phê đá,Buy iced coffee
 SHOP_CAFE_OK,"☕ Cà phê đá Margin Brew (-${cost}, +{drink} Khát)","☕ Margin Brew iced coffee (-${cost}, +{drink} hydration)"
 SHOP_CAFE_SHORT,💸 Bạn chưa đủ ${cost} mua cà phê đá.,💸 You need ${cost} for an iced coffee.
-SHOP_CAFE_ASK,🏍️ Thuê xe máy và kiếm việc ở đâu?,🏍️ Where can I rent a motorbike and find work?
+SHOP_CAFE_ASK,Thuê xe máy và kiếm việc ở đâu?,Where can I rent a motorbike and find work?
 SHOP_CAFE_TIP,"Xe máy xanh cạnh bưu cục có giá $1 mỗi 18 mét. Lái bằng WASD. Muốn kiếm thêm thì qua kho phía nam bốc hàng, mỗi ca được $22.",The blue motorbike by the post office costs $1 per 18 metres. Use WASD to ride. The warehouse to the south pays $22 per shift for loading boxes.
-SHOP_CAFE_THANKS,👌 Cảm ơn bạn nhé!,👌 Thanks for the tip!
-SHOP_CAFE_BYE,👋 Lát mình ghé lại nhé.,👋 I'll come back later.
+SHOP_CAFE_THANKS,Cảm ơn bạn nhé!,Thanks for the tip!
+SHOP_CAFE_BYE,Lát mình ghé lại nhé.,I'll come back later.
 SHOP_RITA_HELLO,Vào đây cháu ơi! Nồi nước dùng phở bò hầm xương từ 4 giờ sáng đấy. Làm một bát nóng hổi cho có sức giao dịch tới tối nhé!,"Come in, dear! I've been simmering beef bones since four this morning. A hot bowl of pho will keep you going till the closing bell."
-SHOP_RITA_BUY,"🍜 Gọi phở bò đặc biệt (${cost} · +{food} Đói, +{drink} Khát, +{mood} Vui)","🍜 Order special beef pho (${cost} · +{food} food, +{drink} hydration, +{mood} mood)"
+SHOP_RITA_BUY,Gọi phở bò đặc biệt,Order special beef pho
 SHOP_RITA_OK,"🍜 Phở bò đặc biệt nóng hổi (-${cost}, +{food} Đói)","🍜 Hot special beef pho (-${cost}, +{food} food)"
 SHOP_RITA_SHORT,💸 Bạn chưa đủ ${cost} ăn phở bò.,💸 You need ${cost} for beef pho.
-SHOP_RITA_ASK,🏙️ Dạo này Khu A thế nào rồi bác?,🏙️ What's going on in District A?
+SHOP_RITA_ASK,Dạo này Khu A thế nào rồi bác?,What's going on in District A?
 SHOP_RITA_TIP,Khu A dạo này nhộn nhịp lắm cháu! Cả bốn cửa hàng đều mở cửa. Bận quá thì đặt GrabBite trên điện thoại rồi ghé bưu cục nhận đồ nhé!,"It's been busy around here! All four shops are open. If you're short on time, order through GrabBite on your phone and collect your food at the post office."
-SHOP_RITA_THANKS,🙏 Cháu cảm ơn bác nhiều!,🙏 Thanks so much!
-SHOP_RITA_BYE,"👋 Cháu chào bác, lát cháu quay lại.",👋 See you later!
+SHOP_RITA_THANKS,Cháu cảm ơn bác nhiều!,Thanks so much!
+SHOP_RITA_BYE,"Cháu chào bác, lát cháu quay lại.",See you later!
 SHOP_TECH_HELLO,Chào mừng tới Tech 24/7! Cần nước tăng lực để canh biểu đồ đêm hay muốn hỏi cách bố trí góc giao dịch ở phòng 101?,"Welcome to Tech 24/7! Need an energy drink for a late night with the charts, or tips on setting up your trading desk in Room 101?"
-SHOP_TECH_BUY,"🥤 Mua nước tăng lực Coder (${cost} · +{drink} Khát, +{mood} Vui)","🥤 Buy a Coder energy drink (${cost} · +{drink} hydration, +{mood} mood)"
+SHOP_TECH_BUY,Mua nước tăng lực Coder,Buy a Coder energy drink
 SHOP_TECH_OK,"⚡ Nước tăng lực Tech 24/7 (-${cost}, +{drink} Khát, +{mood} Vui)","⚡ Tech 24/7 energy drink (-${cost}, +{drink} hydration, +{mood} mood)"
 SHOP_TECH_SHORT,💸 Bạn chưa đủ ${cost} mua nước tăng lực.,💸 You need ${cost} for an energy drink.
-SHOP_TECH_ASK,🎨 Làm sao để sơn tường và đổi sàn phòng 101?,🎨 How do I change the walls and floors in Room 101?
+SHOP_TECH_ASK,Làm sao để sơn tường và đổi sàn phòng 101?,How do I change the walls and floors in Room 101?
 SHOP_TECH_TIP,"Mở ShopZone trên điện thoại [P], kéo xuống mục tùy biến phòng trọ để chọn màu sơn và vật liệu sàn. Muốn di chuyển đồ đã đặt thì nhìn vào đồ rồi bấm [F].","Open ShopZone on your phone [P]. Scroll down to room customisation to pick paint and flooring. To move furniture you've already placed, look at it and press [F]."
-SHOP_TECH_THANKS,"✨ Hay quá, để mình thử!","✨ Great, I'll try it!"
-SHOP_TECH_BYE,"👋 Cảm ơn bạn, hẹn gặp lại!","👋 Thanks, see you around!"
+SHOP_TECH_THANKS,"Hay quá, để mình thử!","Great, I'll try it!"
+SHOP_TECH_BYE,"Cảm ơn bạn, hẹn gặp lại!","Thanks, see you around!"
 SHOP_QUICK_BUY,[E] Mua nhanh đồ ăn và nước Mina Market (-${cost}),[E] Buy food and water at Mina Market (-${cost})
 SHOP_QUICK_OK,"🛒 Đồ ăn và nước Mina Market (-${cost}, +{food} Đói, +{drink} Khát)","🛒 Mina Market food and water (-${cost}, +{food} food, +{drink} hydration)"
+SHOP_FOOD,+{value} Đồ ăn,+{value} Food
+SHOP_DRINK,+{value} Nước,+{value} Hydration
+SHOP_MOOD,+{value} Tâm trạng,+{value} Mood
+SHOP_BAY_BARRY_PROMPT,[E] Xem màn hình ở quầy Barry,[E] Inspect Barry's monitors
+SHOP_BAY_PRINTS_PROMPT,[E] Đọc báo ở chợ,[E] Read the market paper
+SHOP_BAY_QUAY_PROMPT,[E] Đọc sổ tay của Chartwell,[E] Read Chartwell's notebook
+SHOP_BAY_WIRE_PROMPT,[E] Đọc Bay Wire,[E] Read Bay Wire
+SHOP_BAY_HYPE_PROMPT,[E] Nói chuyện với HypeKid,[E] Talk to HypeKid
+SHOP_BAY_STORY_0,Đang chờ họp báo của Rumb. Bạn có thể mở phiên giao dịch thử trên máy tính ở phòng 101.,Waiting for Rumb's press conference. Start a practice session at the PC in Room 101.
+SHOP_BAY_STORY_1,Rumb vừa nói “Đánh thuế tất cả hàng nhập khẩu…” thì mic tắt. Chưa ai nghe được trọn câu.,Rumb: 'A tax on all imports...' The microphone cut out. Nobody has the full quote yet.
+SHOP_BAY_STORY_2,Đính chính — Thuế nhập khẩu của Rumb chỉ áp dụng cho một máy bán hàng tự động ở tầng hai.,Correction: Rumb's import tax applies to one vending machine on the second floor.
+SHOP_BAY_POST_0,HypeKid vừa đăng “Sắm thêm màn hình thứ ba thôi. Hai cái không đủ chỗ hiện hết tiền lãi!”,HypeKid: Buying a third monitor. The first two can't fit all my profits.
+SHOP_BAY_POST_1,HypeKid vừa đăng “Gửi mail xin nghỉ việc rồi. Tự do tài chính muôn năm!”,HypeKid: Just emailed my resignation. Financial freedom!
+SHOP_BAY_POST_2,HypeKid vừa đăng “Thanh lý màn hình. Tặng kèm mẫu đơn xin quay lại công ty cũ.”,HypeKid: Monitor for sale. Includes a template for asking for your job back.
+SHOP_BAY_DOOR,Mở cửa từ 18 giờ đến 3 giờ sáng. Tối nay HypeKid dạy quản trị rủi ro tại bàn roulette.,Open 18:00 - 03:00. Tonight: HypeKid's risk management class. Meet at the roulette table.
+SHOP_BAY_HYPE_SOLD,"Ừ, tôi bán màn hình rồi. Giờ tôi dùng màn hình ở đây.","Yes, I sold my monitor. Now I use the screens here."
+SHOP_BAY_HYPE,Chào mừng đến với lớp quản trị rủi ro. Hôm nay thi thực hành!,Welcome to risk management class. Today is the practical exam.
+SHOP_BAY_BARRY_SOLD,Hàng HypeKid vừa ký gửi. Màn hình thứ hai vẫn đang mở hồ sơ xin việc.,Fresh consignment from HypeKid. Resume still open on screen two.
+SHOP_BAY_BARRY,"Có ba màn hình. Hai cái đang chạy biểu đồ, cái còn lại cứ hiện mỗi chữ “Kết nối lại”.",Three monitors on display. Two show charts. One just says 'Reconnect'.
+SHOP_BAY_BOOK,Sổ tay của Chartwell,Chartwell's notebook
+SHOP_BAY_QUAY_SOLD,Tít báo chỉ kể một nửa câu chuyện. Nửa còn lại khiến HypeKid mất cả bàn làm việc.,A headline is half a sentence. The other half cost HypeKid his desk.
+SHOP_BAY_QUAY,"Trước khi vào lệnh, hãy ghi ra điều gì sẽ khiến bạn đổi ý.",Write down what would change your mind before you open a trade.
+SHOP_BAY_BACK,Quay lại phố,Back to the street

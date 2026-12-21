@@ -2,6 +2,10 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Nhà phố và hội thoại mới ở khu A và B**](Docs/Margin-Bay/Terraces/README.md) · [Phố Mina Market](Docs/Margin-Bay/Terraces/brew.jpg) · [Chợ ven vịnh](Docs/Margin-Bay/Terraces/west.jpg) · [Bếp Rita bằng tiếng Anh](Docs/Margin-Bay/Terraces/chat-rita.jpg)
+
+[![Gọi phở ở Bếp Rita bằng tiếng Việt](Docs/Margin-Bay/Terraces/chat-pho.jpg)](Docs/Margin-Bay/Terraces/README.md)
+
 [**Đổi tiếng Việt và tiếng Anh trong cửa hàng**](Docs/Margin-Bay/Storefronts/Language/README.md) · [So sánh bốn bảng giá và biển hiệu](Docs/Margin-Bay/Storefronts/Language/signs.jpg) · [Hội thoại ở Bếp Rita](Docs/Margin-Bay/Storefronts/Language/dialogue.jpg)
 
 [**Cửa hàng Margin Bay · 19 cặp ảnh trước/sau trong Godot**](Docs/Margin-Bay/Storefronts/README.md) · [Bốn mặt tiền](Docs/Margin-Bay/Storefronts/outside.jpg) · [Bốn nội thất](Docs/Margin-Bay/Storefronts/inside.jpg)

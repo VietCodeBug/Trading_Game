@@ -157,12 +157,9 @@ var lbl_sms_header_count: Label
 var lbl_phone_weather_status: Label
 
 # 6. NPC Subtitle & Interactive Choice Dialogue Box
-var dialogue_panel: PanelContainer
-var dialogue_accent_bar: ColorRect
-var dialogue_speaker_dot: ColorRect
-var lbl_dialogue_speaker: Label
+const StreetDialogue := preload("res://game/ui/street_dialogue.gd")
+var dialogue_panel: StreetDialogue
 var lbl_dialogue_subtitle: Label
-var dialogue_choices_box: VBoxContainer
 var _dialogue_open: bool = false
 var _dialogue_full_text: String = ""
 var _dialogue_visible_chars: int = 0
@@ -331,7 +328,8 @@ func setup(target_player: RigTestPlayer, target_world: Node) -> void:
 # ==============================================================================
 # Public API for World / NPCs / Verification
 # ==============================================================================
-func open_dialogue(npc_name: String, accent_color: Color, subtitle: String, choices: Array = [], blip_key: String = "") -> void:
+func open_dialogue(npc_name: String, accent_color: Color, subtitle: String, choices: Array = [],
+		blip_key: String = "", speaker: Node3D = null) -> void:
 	_dialogue_session_id += 1
 	_dialogue_open = true
 	_dialogue_full_text = subtitle
@@ -352,22 +350,8 @@ func open_dialogue(npc_name: String, accent_color: Color, subtitle: String, choi
 	if _dialogue_choices.is_empty():
 		_dialogue_choices.append({"label": "Đóng hội thoại", "callback": Callable()})
 
-	if dialogue_accent_bar != null:
-		dialogue_accent_bar.color = accent_color
-	if dialogue_speaker_dot != null:
-		dialogue_speaker_dot.color = accent_color
-	if lbl_dialogue_speaker != null:
-		lbl_dialogue_speaker.text = npc_name.to_upper()
-		lbl_dialogue_speaker.add_theme_color_override("font_color", accent_color.lightened(0.28))
-	if lbl_dialogue_subtitle != null:
-		lbl_dialogue_subtitle.text = _dialogue_full_text
-		lbl_dialogue_subtitle.visible_characters = _dialogue_visible_chars
-
-	if dialogue_panel != null:
-		dialogue_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.036, 0.052, 0.082, 0.94), 14, accent_color.lerp(Color("#94a3b8"), 0.35), 2, 16, 12))
-		dialogue_panel.visible = true
-
-	_rebuild_dialogue_choices(accent_color)
+	dialogue_panel.present(npc_name, accent_color, subtitle, _dialogue_choices, speaker)
+	lbl_dialogue_subtitle.visible_characters = _dialogue_visible_chars
 
 	if player != null and player.has_method("set_dialogue_open"):
 		player.call("set_dialogue_open", true)
@@ -518,7 +502,7 @@ func _process(delta: float) -> void:
 			_refresh_settings_ui()
 		_update_toast_anchor(is_menu)
 	if gameplay_layer != null:
-		gameplay_layer.visible = not is_menu
+		gameplay_layer.visible = not is_menu and not is_dlg
 	if dev_drawer != null and dev_drawer.visible != is_dev:
 		dev_drawer.visible = is_dev
 	if phone_panel != null and phone_panel.visible != show_phone:
@@ -616,7 +600,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		_select_menu_tab(0)
-	# Active NPC Dialogue intercepts [1-4], [Space/Enter], and [ESC] cleanly
+	# Active NPC Dialogue intercepts [1-5], [Space/Enter], and [ESC] cleanly
 	if _dialogue_open and event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if not kev.pressed or kev.echo:
@@ -644,6 +628,8 @@ func _input(event: InputEvent) -> void:
 			choice_idx = 2
 		elif kc == KEY_4 or kc == KEY_KP_4:
 			choice_idx = 3
+		elif kc == KEY_5 or kc == KEY_KP_5:
+			choice_idx = 4
 		if choice_idx >= 0 and choice_idx < _dialogue_choices.size():
 			_trigger_dialogue_choice(choice_idx)
 			get_viewport().set_input_as_handled()
@@ -1622,89 +1608,15 @@ func _build_carry_dock() -> void:
 
 
 # ------------------------------------------------------------------------------
-# 5. NPC SUBTITLE & INTERACTIVE CHOICE DIALOGUE BOX (Bottom-Center Cinematic Bar)
+# 5. NPC SPEECH AND INTERACTIVE REPLIES
 # ------------------------------------------------------------------------------
 func _build_npc_dialogue_box() -> void:
-	dialogue_panel = PanelContainer.new()
-	dialogue_panel.name = "NpcDialogueBox"
-	dialogue_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	dialogue_panel.offset_left = -335
-	dialogue_panel.offset_right = 335
-	dialogue_panel.offset_top = -220
-	dialogue_panel.offset_bottom = -20
-	dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	dialogue_panel.visible = false
-	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	dialogue_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.036, 0.052, 0.082, 0.94), 14, Color("#38bdf8"), 2, 16, 12))
-	dialogue_panel.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton:
-			var mb: InputEventMouseButton = ev as InputEventMouseButton
-			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _dialogue_visible_chars < _dialogue_full_text.length():
-				finish_dialogue_typewriter()
-	)
+	dialogue_panel = StreetDialogue.new()
 	hud_root.add_child(dialogue_panel)
-
-	var dvb := VBoxContainer.new()
-	dvb.add_theme_constant_override("separation", 8)
-	dialogue_panel.add_child(dvb)
-
-	dialogue_accent_bar = ColorRect.new()
-	dialogue_accent_bar.color = Color("#38bdf8")
-	dialogue_accent_bar.custom_minimum_size = Vector2(0, 3)
-	dialogue_accent_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dvb.add_child(dialogue_accent_bar)
-
-	var speaker_hb := HBoxContainer.new()
-	speaker_hb.add_theme_constant_override("separation", 8)
-	dvb.add_child(speaker_hb)
-
-	dialogue_speaker_dot = ColorRect.new()
-	dialogue_speaker_dot.color = Color("#38bdf8")
-	dialogue_speaker_dot.custom_minimum_size = Vector2(9, 9)
-	dialogue_speaker_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dialogue_speaker_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	speaker_hb.add_child(dialogue_speaker_dot)
-
-	lbl_dialogue_speaker = _make_label("MINA", 14, Color("#7dd3fc"), font_black, true)
-	lbl_dialogue_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	speaker_hb.add_child(lbl_dialogue_speaker)
-
-	var lbl_key_hint := _make_label("SHOP_KEYS", 10, Color("#94a3b8"), font_semibold)
-	speaker_hb.add_child(lbl_key_hint)
-
-	lbl_dialogue_subtitle = _make_label("", 14, Color("#f8fafc"), font_semibold)
-	lbl_dialogue_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD
-	lbl_dialogue_subtitle.custom_minimum_size = Vector2(0, 40)
-	dvb.add_child(lbl_dialogue_subtitle)
-
-	var div := ColorRect.new()
-	div.color = Color(0.28, 0.38, 0.52, 0.42)
-	div.custom_minimum_size = Vector2(0, 1)
-	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dvb.add_child(div)
-
-	dialogue_choices_box = VBoxContainer.new()
-	dialogue_choices_box.add_theme_constant_override("separation", 6)
-	dvb.add_child(dialogue_choices_box)
-
-
-func _rebuild_dialogue_choices(accent: Color) -> void:
-	if dialogue_choices_box == null:
-		return
-	for c: Node in dialogue_choices_box.get_children():
-		c.queue_free()
-	for i: int in range(_dialogue_choices.size()):
-		var ch: Dictionary = _dialogue_choices[i]
-		var lbl_txt: String = str(ch.get("label", "Tiếp tục"))
-		var b := _make_button("[%d]  %s" % [i + 1, lbl_txt], 12, 34)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_button(b, i == 0, accent)
-		var idx: int = i
-		b.pressed.connect(func() -> void:
-			_trigger_dialogue_choice(idx)
-		)
-		dialogue_choices_box.add_child(b)
+	dialogue_panel.setup(font_regular, font_semibold)
+	dialogue_panel.reveal_requested.connect(finish_dialogue_typewriter)
+	dialogue_panel.chosen.connect(_trigger_dialogue_choice)
+	lbl_dialogue_subtitle = dialogue_panel.subtitle
 
 
 func _trigger_dialogue_choice(idx: int) -> void:
