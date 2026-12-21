@@ -2,6 +2,10 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Cửa hàng Margin Bay · 19 cặp ảnh trước/sau trong Godot**](Docs/Margin-Bay/Storefronts/README.md) · [Bốn mặt tiền](Docs/Margin-Bay/Storefronts/outside.jpg) · [Bốn nội thất](Docs/Margin-Bay/Storefronts/inside.jpg)
+
+[![Bốn cửa hàng nhìn từ cửa vào](Docs/Margin-Bay/Storefronts/inside.jpg)](Docs/Margin-Bay/Storefronts/README.md)
+
 [**Quảng trường đồng hồ · Xem toàn cảnh và ảnh trước/sau**](Docs/Margin-Bay/Plaza/README.md) · [Video góc nhìn thứ nhất](Docs/Margin-Bay/Plaza/Clock-Plaza.mp4?raw=true)
 
 [![Từ cổng chợ đi quanh tháp đồng hồ](Docs/Margin-Bay/Plaza/Clock-Plaza.gif)](Docs/Margin-Bay/Plaza/README.md)
