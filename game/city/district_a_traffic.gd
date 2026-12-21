@@ -18,6 +18,7 @@ class Vehicle:
 	var headlight: SpotLight3D
 	var engine: AudioStreamPlayer3D
 	var engine_tone: float
+	var axles: Array[Node3D] = []
 	var lane: int
 	var progress: float
 	var speed: float
@@ -71,7 +72,9 @@ func advance(delta: float, player: Node3D, bike: Node3D, hear_traffic := true) -
 		var gap := _clear_distance(vehicle, player, bike)
 		var target_speed := minf(vehicle.cruise, sqrt(2.0 * BRAKE * gap))
 		vehicle.speed = move_toward(vehicle.speed, target_speed, (BRAKE if target_speed < vehicle.speed else 3.7) * delta)
-		vehicle.progress += minf(vehicle.speed * delta, gap)
+		var travel := minf(vehicle.speed * delta, gap)
+		vehicle.progress += travel
+		roll_wheels(vehicle.axles, travel)
 		if vehicle.progress >= ROAD_END + vehicle.half_length:
 			vehicle.active = false
 			vehicle.body.hide()
@@ -215,6 +218,21 @@ func _apply_lamp_state(material: StandardMaterial3D, color: Color, lit: bool) ->
 	material.emission_energy_multiplier = 1.75
 
 
+static func find_axles(visual: Node3D, model: String) -> Array[Node3D]:
+	var axles: Array[Node3D] = []
+	for suffix in ["Front", "Rear"]:
+		var axle := visual.find_child(model + suffix, true, false) as Node3D
+		if axle and axle.position.y > 0.0:
+			axles.append(axle)
+	return axles
+
+
+static func roll_wheels(axles: Array[Node3D], travel: float) -> void:
+	# Each axle pivot sits one tyre radius above the road.
+	for axle in axles:
+		axle.rotate_x(-travel / axle.position.y)
+
+
 func _add_vehicle(spawn_model: Callable, model: String, lane: int, progress: float, speed: float, size: Vector3, yaw_offset: float) -> void:
 	var vehicle := Vehicle.new()
 	vehicle.body = AnimatableBody3D.new()
@@ -230,12 +248,12 @@ func _add_vehicle(spawn_model: Callable, model: String, lane: int, progress: flo
 	vehicle.body.rotation.y = atan2(-dir.x, -dir.z) + deg_to_rad(yaw_offset)
 	add_child(vehicle.body)
 
-	if model in ["PortPickup", "BayShuttle", "WaterfrontTaxi"]:
-		_build_local_vehicle(vehicle.body, model, size)
+	var visual: Node3D = spawn_model.call(model, vehicle.body)
+	if visual:
+		vehicle.axles = find_axles(visual, model)
 	else:
-		var glb: Node3D = spawn_model.call(model, vehicle.body)
-		if glb == null:
-			_build_local_vehicle(vehicle.body, "PortPickup", size)
+		push_error("Missing traffic model " + model)
+		_box(vehicle.body, Vector3.UP * size.y * .5, size, _paint(Color("#486476")))
 
 	vehicle.collider = CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -263,67 +281,6 @@ func _add_vehicle(spawn_model: Callable, model: String, lane: int, progress: flo
 		vehicle.engine_tone = clampf(1.13 - (size.z - 3.5) * 0.16, 0.80, 1.48)
 		vehicle.body.add_child(vehicle.engine)
 	_vehicles.append(vehicle)
-
-
-func _build_local_vehicle(parent: Node3D, kind: String, size: Vector3) -> void:
-	var width := size.x
-	var length := size.z
-	var trim := _paint(Color("#242a30"), 0.15)
-	var glass := _paint(Color("#254c61"), 0.28)
-	var cream := _paint(Color("#fff7db"))
-	var is_shuttle := kind == "BayShuttle"
-	var is_taxi := kind == "WaterfrontTaxi"
-	var chassis := _paint(Color("#e6a832") if is_taxi else Color("#417d77") if is_shuttle else Color("#a9453c"), 0.45)
-	_box(parent, Vector3(0.0, 0.61, 0.0), Vector3(width * 0.94, 0.62, length * 0.94), chassis)
-	_box(parent, Vector3(0.0, 0.45, length * 0.48), Vector3(width * 0.97, 0.21, 0.15), trim)
-	_box(parent, Vector3(0.0, 0.45, -length * 0.48), Vector3(width * 0.97, 0.21, 0.15), trim)
-	var wheel_radius := 0.33 if is_shuttle else 0.29
-	for side in [-1.0, 1.0]:
-		for axle in [-1.0, 1.0]:
-			var wheel_pos := Vector3(side * width * 0.43, wheel_radius, axle * length * 0.31)
-			var wheel := _cylinder(parent, wheel_pos, wheel_radius, 0.20, trim)
-			wheel.rotation_degrees.z = 90.0
-			var cap := _cylinder(parent, wheel_pos + Vector3.RIGHT * side * 0.11, wheel_radius * 0.53, 0.025, cream)
-			cap.rotation_degrees.z = 90.0
-		_box(parent, Vector3(side * width * 0.33, 0.73, -length * 0.48), Vector3(0.22, 0.13, 0.07), cream)
-		_box(parent, Vector3(side * width * 0.33, 0.73, length * 0.48), Vector3(0.19, 0.12, 0.07), _paint(Color("#f25351")))
-
-	if is_shuttle:
-		_box(parent, Vector3(0.0, 1.54, 0.04), Vector3(width * 0.91, 1.60, length * 0.88), chassis)
-		_box(parent, Vector3(0.0, 2.33, 0.04), Vector3(width * 0.92, 0.12, length * 0.90), cream)
-		_box(parent, Vector3(0.0, 1.68, -length * 0.445), Vector3(width * 0.75, 0.54, 0.06), glass)
-		for side in [-1.0, 1.0]:
-			for window in range(4):
-				_box(parent, Vector3(side * width * 0.458, 1.73, -1.48 + window * 0.93), Vector3(0.035, 0.54, 0.74), glass)
-			_box(parent, Vector3(side * width * 0.46, 1.12, 0.07), Vector3(0.04, 0.16, length * 0.86), cream)
-		_add_destination(parent, "BAY SHUTTLE", Vector3(0.0, 2.13, -length * 0.45), 180.0)
-	else:
-		var cabin_depth := length * (0.47 if is_taxi else 0.38)
-		_box(parent, Vector3(0.0, 1.13, -0.38), Vector3(width * 0.79, 0.56, cabin_depth), glass)
-		_box(parent, Vector3(0.0, 1.42, -0.38), Vector3(width * 0.84, 0.12, cabin_depth + 0.07), chassis)
-		if is_taxi:
-			_box(parent, Vector3(0.0, 1.57, -0.38), Vector3(0.60, 0.19, 0.30), cream)
-			_add_destination(parent, "TAXI", Vector3(0.0, 1.57, -0.55), 180.0)
-			for side in [-1.0, 1.0]:
-				for tile in range(7):
-					_box(parent, Vector3(side * width * 0.474, 0.77, -0.92 + tile * 0.27), Vector3(0.033, 0.11, 0.22), trim)
-		else:
-			for side in [-1.0, 1.0]:
-				_box(parent, Vector3(side * width * 0.43, 0.95, length * 0.26), Vector3(0.16, 0.33, length * 0.39), chassis)
-			_box(parent, Vector3(0.0, 0.94, length * 0.43), Vector3(width * 0.91, 0.31, 0.11), chassis)
-			_box(parent, Vector3(0.0, 0.96, length * 0.20), Vector3(width * 0.61, 0.28, length * 0.17), _paint(Color("#85654a")))
-
-
-func _add_destination(parent: Node3D, text: String, pos: Vector3, yaw: float) -> void:
-	var label := Label3D.new()
-	label.text = text
-	label.font_size = 38
-	label.pixel_size = 0.0025
-	label.outline_size = 3
-	label.modulate = Color("#fff1ac")
-	label.position = pos
-	label.rotation_degrees.y = yaw
-	parent.add_child(label)
 
 
 func _paint(color: Color, metallic: float = 0.0) -> StandardMaterial3D:

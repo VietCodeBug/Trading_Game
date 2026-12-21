@@ -2,6 +2,10 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Xe Margin Bay · 11 cặp ảnh trước/sau**](Docs/Margin-Bay/Fleet/README.md) · [Taxi](Docs/Margin-Bay/Fleet/gold.jpg) · [Xe giao hàng](Docs/Margin-Bay/Fleet/scoot.jpg) · [Góc lái xe thuê](Docs/Margin-Bay/Fleet/ride.jpg)
+
+[![So sánh xe đỗ và xe chạy trước Mina Market](Docs/Margin-Bay/Fleet/mina.jpg)](Docs/Margin-Bay/Fleet/README.md)
+
 [**Nhà phố và hội thoại mới ở khu A và B**](Docs/Margin-Bay/Terraces/README.md) · [Phố Mina Market](Docs/Margin-Bay/Terraces/brew.jpg) · [Chợ ven vịnh](Docs/Margin-Bay/Terraces/west.jpg) · [Bếp Rita bằng tiếng Anh](Docs/Margin-Bay/Terraces/chat-rita.jpg)
 
 [![Gọi phở ở Bếp Rita bằng tiếng Việt](Docs/Margin-Bay/Terraces/chat-pho.jpg)](Docs/Margin-Bay/Terraces/README.md)

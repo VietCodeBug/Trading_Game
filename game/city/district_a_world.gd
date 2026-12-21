@@ -37,6 +37,7 @@ const BAY_TERRACES := "res://game/assets/harbor/bay_terraces.glb"
 const ShopDressing := preload("res://game/city/shop_dressing.gd")
 const GLB_SHOPS := "res://game/assets/district_a/shops_pack.glb"
 const GLB_TREES := "res://game/assets/district_a/trees_foliage.glb"
+const GLB_FLEET := "res://game/assets/district_a/bay_fleet.glb"
 const GLB_VEHICLES := "res://game/assets/district_a/vehicles.glb"
 const GLB_PROPS := "res://game/assets/district_a/street_props.glb"
 const GLB_RENTAL_BIKE := "res://game/assets/district_a/rental_motorbike.glb"
@@ -235,11 +236,14 @@ var _traffic: Traffic
 var _animals: AmbientAnimals
 var district_b := preload("res://game/city/district_b.gd").new()
 var _quay_paint := ShaderMaterial.new()
+var _fleet_paint := ShaderMaterial.new()
+var _parked_paint := ShaderMaterial.new()
 var _terrace_paint := ShaderMaterial.new()
 var _clock_hands: Array[Node3D] = []
 
 # Rental Motorbike
 var rental_bike_node: Node3D
+var _rental_axles: Array[Node3D] = []
 var _rental_bike_spawn := Vector3(-3.3, 0.0, -7.8)
 
 # Customizable Room 101 Furniture & Wall/Floor Themes
@@ -1806,7 +1810,10 @@ func _update_day_night_and_weather(_delta: float) -> void:
 			sl.light_energy = lamp_power
 
 	if _traffic:
-		_traffic.set_night(clampf(night_factor + (0.24 if weather_mode == "rain" else 0.0), 0.0, 1.0))
+		var lamps := clampf(night_factor + (0.24 if weather_mode == "rain" else 0.0), 0.0, 1.0)
+		_traffic.set_night(lamps)
+		_fleet_paint.set_shader_parameter("night", lamps)
+		_parked_paint.set_shader_parameter("night", lamps)
 
 	if _asphalt_mat:
 		if weather_mode == "rain":
@@ -2754,8 +2761,8 @@ func _build_urban_street_details() -> void:
 
 	# Curb-parked vehicles tucked neatly at ±3.42 so moving traffic lanes at ±1.45 stay 100% clear!
 	var vehicle_placements := [
-		["CarSedanBlue", Vector3(-16.2, 0.0, -3.42), -90.0, Vector3(4.4, 1.5, 2.05)],
-		["CarSedanRed", Vector3(16.8, 0.0, -3.42), -90.0, Vector3(4.3, 1.5, 2.05)],
+		["ParkWagon", Vector3(-16.2, 0.0, -3.42), -90.0, Vector3(4.4, 1.5, 2.05)],
+		["ParkHatch", Vector3(16.8, 0.0, -3.42), -90.0, Vector3(4.3, 1.5, 2.05)],
 		["VanDelivery", Vector3(-3.70, 0.0, -16.5), 180.0, Vector3(2.38, 2.55, 5.2)],
 		["CarSedanBlue", Vector3(-17.5, 0.0, 3.42), 90.0, Vector3(4.4, 1.5, 2.05)],
 		["ScooterDelivery", Vector3(-5.8, SIDEWALK_Y, -7.8), 160.0, Vector3(0.95, 1.28, 1.95)],
@@ -2767,7 +2774,7 @@ func _build_urban_street_details() -> void:
 		var vpos: Vector3 = vd[1]
 		var vrot: float = float(vd[2]) + vehicle_yaw_offset_deg
 		var vcol: Vector3 = vd[3]
-		_spawn_glb_object(GLB_VEHICLES, vname, self, vpos, vrot)
+		_fleet_model(vname, self, vpos, vrot)
 		_add_collider_box(self, "VehCol_%d" % i, vpos + Vector3(0.0, vcol.y * 0.5, 0.0), vcol)
 
 	var lamp_placements := [
@@ -2823,19 +2830,37 @@ func _build_urban_street_details() -> void:
 # ==============================================================================
 # 8B. Live Continuously Moving Urban Traffic (7.5 m/s, Zero Deadlock, Headlights!)
 # ==============================================================================
+func _fleet_model(model: String, parent: Node3D, pos := Vector3.ZERO, yaw := 0.0) -> Node3D:
+	var visual := _spawn_glb_object(GLB_FLEET, model, parent, pos, yaw)
+	if visual:
+		if not _fleet_paint.shader:
+			_fleet_paint.shader = preload("res://game/assets/district_a/bay_fleet.gdshader")
+			_parked_paint.shader = _fleet_paint.shader
+			_parked_paint.set_shader_parameter("parked", true)
+		var parked := parent == self and model != "RentalMotorbike"
+		if parked and model == "ScooterDelivery":
+			var rider := visual.find_child("Courier", true, false) as Node3D
+			if rider:
+				rider.hide()
+		for part in visual.find_children("*", "MeshInstance3D", true, false):
+			part.material_override = _parked_paint if parked else _fleet_paint
+	return visual
+
+
 func _build_live_traffic() -> void:
 	_traffic = Traffic.new()
 	_traffic.name = "AvenueTraffic"
 	add_child(_traffic)
-	var spawn_model := func(model: String, parent: Node3D) -> Node3D:
-		return _spawn_glb_object(GLB_VEHICLES, model, parent, Vector3.ZERO, 0.0)
-	_traffic.setup(spawn_model, vehicle_yaw_offset_deg, SIDEWALK_Y)
+	_traffic.setup(_fleet_model, vehicle_yaw_offset_deg, SIDEWALK_Y)
 
 func _update_traffic(delta: float) -> void:
 	if _traffic:
 		var outside := active_interior_id.is_empty()
 		if _tracked_player is RigTestPlayer:
 			outside = outside and not is_inside_room101(_tracked_player.global_position)
+			if _tracked_player.is_riding_bike and is_instance_valid(rental_bike_node):
+				var forward := -rental_bike_node.global_basis.z
+				Traffic.roll_wheels(_rental_axles, _tracked_player.get_position_delta().dot(forward))
 		_traffic.advance(delta, _tracked_player, rental_bike_node, outside)
 
 func _build_ambient_animals() -> void:
@@ -2849,7 +2874,11 @@ func _build_ambient_animals() -> void:
 # ==============================================================================
 func _build_rental_motorbike() -> void:
 	var bike_pos := _rental_bike_spawn
-	rental_bike_node = _spawn_glb_object(GLB_RENTAL_BIKE, "RentalMotorbike", self, bike_pos, 180.0)
+	rental_bike_node = _fleet_model("RentalMotorbike", self, bike_pos, 180.0)
+	if rental_bike_node:
+		_rental_axles = Traffic.find_axles(rental_bike_node, "RentalMotorbike")
+	else:
+		rental_bike_node = _spawn_glb_object(GLB_RENTAL_BIKE, "RentalMotorbike", self, bike_pos, 180.0)
 	if not rental_bike_node:
 		rental_bike_node = _spawn_glb_object(GLB_VEHICLES, "ScooterDelivery", self, bike_pos, 180.0)
 	if not rental_bike_node:
