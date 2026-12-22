@@ -984,6 +984,12 @@ func store_fridge_food() -> bool:
 # ==============================================================================
 # Interactive NPC Dialogue with Subtitles & Choices (NO Robotic TTS!)
 # ==============================================================================
+func set_dialogue_speaker(npc: NpcResident) -> void:
+	if _active_dialogue_npc and is_instance_valid(_active_dialogue_npc):
+		_active_dialogue_npc.set_talking(false)
+	_active_dialogue_npc = npc
+	npc.set_talking(true)
+
 func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 	if not is_instance_valid(npc):
 		return
@@ -993,11 +999,7 @@ func open_npc_dialogue(npc: NpcResident, player: RigTestPlayer) -> void:
 		player.toast_requested.emit(tr("SHOP_GREETING").format({"name": npc.npc_name}), npc.marker_color)
 		return
 
-	if _active_dialogue_npc and is_instance_valid(_active_dialogue_npc):
-		_active_dialogue_npc.set_talking(false)
-	_active_dialogue_npc = npc
-	npc.set_talking(true)
-
+	set_dialogue_speaker(npc)
 	var title := npc.role_label if npc.role_label != "" else npc.npc_name
 	var col: Color = {"mina": Color("#216b54"), "npc1": Color("#8d502f"),
 			"npc2": Color("#b22d32"), "tech": Color("#24588f")}.get(npc.npc_id, npc.marker_color)

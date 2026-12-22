@@ -76,6 +76,8 @@ SHOP_BAY_BARRY_PROMPT,[E] Xem màn hình ở quầy Barry,[E] Inspect Barry's mo
 SHOP_BAY_PRINTS_PROMPT,[E] Đọc báo ở chợ,[E] Read the market paper
 SHOP_BAY_QUAY_PROMPT,[E] Đọc sổ tay của Chartwell,[E] Read Chartwell's notebook
 SHOP_BAY_WIRE_PROMPT,[E] Đọc Bay Wire,[E] Read Bay Wire
+SHOP_BAY_HYPE_ROLE,Huấn luyện viên quản trị rủi ro,Risk coach
+SHOP_BAY_HYPE_BYE,Hẹn gặp lại nhé!,See you around!
 SHOP_BAY_HYPE_PROMPT,[E] Nói chuyện với HypeKid,[E] Talk to HypeKid
 SHOP_BAY_STORY_0,Đang chờ họp báo của Rumb. Bạn có thể mở phiên giao dịch thử trên máy tính ở phòng 101.,Waiting for Rumb's press conference. Start a practice session at the PC in Room 101.
 SHOP_BAY_STORY_1,Rumb vừa nói “Đánh thuế tất cả hàng nhập khẩu…” thì mic tắt. Chưa ai nghe được trọn câu.,Rumb: 'A tax on all imports...' The microphone cut out. Nobody has the full quote yet.

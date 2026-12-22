@@ -1,10 +1,9 @@
 class_name NpcResident
 extends Node3D
 
-# Living District A Resident NPC using untouched res://3D/MINA/base_basic_pbr.glb!
-# Zero mesh modification — attaches StudioAnimRig directly for real Walk_Loop,
-# Idle_Loop, and Idle_Talking_Loop animations, smooth turning, and warm indie dialogue blips.
+## Both skins face +Z and share StudioAnimRig's idle, walk and dialogue clips.
 
+const HYPEKID_MODEL_PATH := "res://game/characters/residents/hypekid.glb"
 const MINA_MODEL_PATH := "res://3D/MINA/base_basic_pbr.glb"
 const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
 
@@ -40,7 +39,7 @@ var is_moving: bool = false
 
 var _cur_anim_clip: String = ""
 
-static var _cached_mina_scene: PackedScene
+static var _model_scenes: Dictionary[String, PackedScene] = {}
 
 func setup(
 	p_name: String,
@@ -95,11 +94,12 @@ func _build_npc() -> void:
 	model_pivot.rotation.y = cur_yaw
 	add_child(model_pivot)
 
-	if not _cached_mina_scene:
-		_cached_mina_scene = load(MINA_MODEL_PATH)
-	if _cached_mina_scene:
-		model_inst = _cached_mina_scene.instantiate()
-		model_inst.name = "MinaOriginalModel"
+	var path := HYPEKID_MODEL_PATH if npc_id == "hypekid" else MINA_MODEL_PATH
+	if not _model_scenes.has(path):
+		_model_scenes[path] = load(path)
+	if _model_scenes[path]:
+		model_inst = _model_scenes[path].instantiate()
+		model_inst.name = "HypeKidModel" if npc_id == "hypekid" else "MinaOriginalModel"
 		model_pivot.add_child(model_inst)
 
 		rig = StudioAnimRig.new()
@@ -188,7 +188,6 @@ func _process(delta: float) -> void:
 			name_label.visible = not dialogue_active and dist_y < 4.0 and dist_xz < 24.0
 		if dist_y < 3.2 and dist_xz < 5.0 and dist_xz > 0.20:
 			player_near = true
-			# Untouched MINA model faces +Z, so atan2(dx, dz) turns front toward player
 			desired_yaw = atan2(to_p.x, to_p.z)
 
 	# Smooth sidewalk patrol when player is not talking / standing right beside NPC

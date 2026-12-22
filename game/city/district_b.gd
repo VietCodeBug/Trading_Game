@@ -304,7 +304,7 @@ func tick(player: RigTestPlayer) -> void:
 		host.position = Vector3(6.15, 0.04, 2.35)
 		host.in_interior = true
 		city._shop_interiors.second_chance.root.add_child(host)
-		host.setup("HypeKid", "Risk coach", GOLD, player, -65, [], [], "hypekid", "npc1")
+		host.setup("HypeKid", "SHOP_BAY_HYPE_ROLE", GOLD, player, -65, [], [], "hypekid", "npc1")
 		_point("hype", HALL + Vector3(5.92, 0.04, 2.9), "SHOP_BAY_HYPE_PROMPT", true)
 	var now := is_open(player.game_minutes)
 	if now != clock_open:
@@ -330,11 +330,16 @@ func interact(key: String, player: RigTestPlayer) -> void:
 		if clock_open and city.active_interior_id == "second_chance":
 			games.show_table(hud, key.to_int())
 		return
+	if key == "hype":
+		city.set_dialogue_speaker(host)
+		var message := tr("SHOP_BAY_HYPE_SOLD" if last_issue == 2 else "SHOP_BAY_HYPE")
+		hud.call("open_dialogue", host.npc_name, GOLD, message,
+				[{"label": tr("SHOP_BAY_HYPE_BYE")}], host.blip_key, host)
+		return
 	var story := tr("SHOP_BAY_STORY_%d" % last_issue)
 	var post := tr("SHOP_BAY_POST_%d" % last_issue)
 	var pages := {
 		"door": ["Second Chance", tr("SHOP_BAY_DOOR")],
-		"hype": ["HypeKid", tr("SHOP_BAY_HYPE_SOLD") if last_issue == 2 else tr("SHOP_BAY_HYPE")],
 		"wire": ["Bay Wire", story + "\n" + post],
 		"prints": ["Margin Prints", story],
 		"barry": ["Barry's Used Tech", tr("SHOP_BAY_BARRY_SOLD") if last_issue == 2 else tr("SHOP_BAY_BARRY")],

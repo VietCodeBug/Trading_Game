@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Gặp HypeKid ở Second Chance**](Docs/Margin-Bay/HypeKid/README.md) · [Xem chuyển động](Docs/Margin-Bay/HypeKid/motion.gif) · [Hội thoại trong game](Docs/Margin-Bay/HypeKid/dialogue.jpg)
+
 [**Xe Margin Bay · 11 cặp ảnh trước/sau**](Docs/Margin-Bay/Fleet/README.md) · [Taxi](Docs/Margin-Bay/Fleet/gold.jpg) · [Xe giao hàng](Docs/Margin-Bay/Fleet/scoot.jpg) · [Góc lái xe thuê](Docs/Margin-Bay/Fleet/ride.jpg)
 
 [![So sánh xe đỗ và xe chạy trước Mina Market](Docs/Margin-Bay/Fleet/mina.jpg)](Docs/Margin-Bay/Fleet/README.md)

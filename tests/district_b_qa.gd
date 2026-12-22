@@ -50,8 +50,39 @@ func _run() -> void:
 		_check("B07", shown and hud._dialogue_choices.size() == 1 and player.dialogue_open, "Result for table %d" % i)
 		hud.close_dialogue()
 	_check("B08", cash == player.cash and balance == session.balance, "Wallet and forex unchanged")
+	var host := bay.host
+	var mina: NpcResident = world._shop_interiors.mina_mart.npc
+	_check("B09M", host.model_inst.scene_file_path == NpcResident.HYPEKID_MODEL_PATH
+			and mina.model_inst.scene_file_path == NpcResident.MINA_MODEL_PATH,
+			"HypeKid and Mina have separate models")
+	var skin := host.model_inst.find_child("HypeKid", true, false) as MeshInstance3D
+	var cloth := skin.get_active_material(0) as StandardMaterial3D if skin else null
+	_check("B09C", cloth != null and cloth.vertex_color_use_as_albedo and cloth.vertex_color_is_srgb,
+			"Godot imports painted vertex colours")
+	var ap := host.rig.anim_player
+	_check("B09R", host.rig.get_bone_count() == 52 and host.rig.get_finger_bone_count() == 30
+			and ap.get_animation_list().size() == 85 and ap.has_animation("Walk")
+			and ap.current_animation == "Idle", "Shared skeleton, fingers and animation library")
 	_check("B09", _interact_at("bay:hype") and player.dialogue_open, "HypeKid")
+	await _frames(3)
+	_check("B09T", host.dialogue_active and not host.name_label.visible
+			and ap.current_animation == "Idle_Talking", "Conversation hides the badge and starts the talk clip")
 	hud.close_dialogue()
+	await _frames(18)
+	_check("B09I", not host.dialogue_active and host.name_label.visible
+			and ap.current_animation == "Idle", "Closing dialogue restores the badge and idle clip")
+	var original_locale := TranslationServer.get_locale()
+	for locale in ["en", "vi"]:
+		TranslationServer.set_locale(locale)
+		_interact_at("bay:hype")
+		var goodbye := "Hẹn gặp lại nhé!" if locale == "vi" else "See you around!"
+		_check("B09L", hud._dialogue_choices[0].label == goodbye and host.role_label != "SHOP_BAY_HYPE_ROLE",
+				"Translated role and reply in " + locale)
+		hud._trigger_dialogue_choice(0)
+		await _frames(2)
+		_check("B09E", not player.dialogue_open and world.active_interior_id == "second_chance",
+				"Goodbye ends the conversation without leaving the hall")
+	TranslationServer.set_locale(original_locale)
 	_interact_at("exit_shop:second_chance")
 	await _frames(36)
 	_check("B10", world.active_interior_id == "" and player.global_position.distance_to(bay.DOOR) < 0.5, "Return to street")
