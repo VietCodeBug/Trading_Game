@@ -2969,7 +2969,7 @@ func _make_interior_shell(
 	_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
 	_add_glowing_sign(
 		root,
-		"EXIT · NIGHT MARKET" if shop_id == "second_chance" else "SHOP_EXIT",
+		"SHOP_CLUB_EXIT" if shop_id == "second_chance" else "SHOP_EXIT",
 		Vector3(0.0, 2.62, hd - 0.08),
 		Vector2(2.6, 0.36) if shop_id == "second_chance" else Vector2(1.45, .329),
 		Color("#052e16"),
@@ -2983,7 +2983,7 @@ func _make_interior_shell(
 		"id": "exit_shop:" + shop_id,
 		"pos": origin + Vector3(0.0, 0.05, hd - 0.65),
 		"radius": 2.35,
-		"prompt": "[E] Return to Night Market" if shop_id == "second_chance" else "SHOP_LEAVE",
+		"prompt": "SHOP_CLUB_LEAVE" if shop_id == "second_chance" else "SHOP_LEAVE",
 		"interior_id": shop_id,
 	})
 

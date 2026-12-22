@@ -12,6 +12,7 @@ var city: DistrictAWorld
 var games := Games.new()
 var neon: Node3D
 var marquee: Label3D
+var facade := ShaderMaterial.new()
 var bulbs: StandardMaterial3D
 var quay_caps: StandardMaterial3D
 var clock_open := false
@@ -76,7 +77,7 @@ func _promenade() -> void:
 	city._box(self, "BayWalk", Vector3(26, 0.07, 37), Vector3(16, 0.14, 14), pavement, true)
 	# These meshes are authored in world coordinates. Keep the original collision boxes.
 	for part in ["Portico", "PlanterGarden", "Barry", "Prints", "LanternString",
-			"QuayPalms", "CoralTree", "EastTree", "EntryTrim"]:
+			"QuayPalms", "CoralTree", "EastTree"]:
 		city._quay_model(part, self, Vector3.ZERO, "res://game/assets/harbor/market_walk.glb")
 	# The upper floors are set behind the stalls, within the former row-house plots.
 	city._terrace("RepairFlats", self, Vector3(17.84, 0, 33.35), 90)
@@ -191,101 +192,76 @@ func _market() -> void:
 
 func _casino() -> void:
 	_block(self, "Theater", Vector3(34.5, 3.14, 35), Vector3(6, 6, 8), Color("#632445"), true)
-	_block(self, "Cornice", Vector3(34.4, 6.1, 35), Vector3(6.5, 0.25, 8.4), INK)
-	_block(self, "Entry", Vector3(31.43, 1.58, 35), Vector3(0.14, 2.88, 2.7), INK)
-	_block(self, "Canopy", Vector3(30.65, 3.12, 35), Vector3(2, 0.26, 7.9), INK)
-	for side in [-1, 1]:
-		_block(self, "Brass", Vector3(31.32, 1.39, 35 + side * 0.18), Vector3(0.06, 0.62, 0.06), GOLD)
-		for i in 3:
-			_block(self, "FlutedPier", Vector3(31.34, 3.1, 35 + side * (2.9 + i * 0.36)),
-				Vector3(0.31, 6.1 - i * 0.45, 0.2), GOLD if i == 0 else ROSE)
-	_sign(self, "SECOND CHANCE", Vector3(31.35, 5.12, 35), 5.1, -90, GOLD)
-	var title := city._label3d("C A S I N O", 112, ROSE, false)
-	title.position = Vector3(31.32, 4.25, 35)
-	title.rotation_degrees.y = -90
-	add_child(title)
-	marquee = city._label3d("", 34, MINT, false)
-	marquee.position = Vector3(31.27, 2.51, 35)
+	var frontage := preload("res://game/assets/harbor/club_front.glb").instantiate() as Node3D
+	frontage.position = Vector3(31.5, 0, 35)
+	frontage.rotation_degrees.y = -90
+	add_child(frontage)
+	facade.shader = preload("res://game/assets/harbor/club.gdshader")
+	facade.set_shader_parameter("exterior", true)
+	for mesh in frontage.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = facade
+	_market_lettering("SECOND CHANCE", Vector3(31.04, 4.865, 35), -90, 94)
+	_market_lettering("C A S I N O", Vector3(31.04, 4.35, 35), -90, 61)
+	marquee = city._label3d("", 36, MINT, false)
+	marquee.position = Vector3(31.28, 2.66, 35)
 	marquee.rotation_degrees.y = -90
+	marquee.outline_size = 2
 	add_child(marquee)
 	neon = Node3D.new()
 	add_child(neon)
-	for i in 24:
-		city._cyl(neon, "Bulb", Vector3(29.64, 3.12, 31.32 + i * 0.32), 0.075, 0.14, bulbs)
-	city._add_omni_light(neon, "MarqueeLight", Vector3(29.9, 2.62, 35), ROSE, 2.2, 6)
-	_point("door", DOOR, "[E] Second Chance • 18:00 - 03:00")
+	city._add_omni_light(neon, "MarqueeLight", Vector3(30.36, 2.54, 35), Color("#ffcc90"), 1.65, 5)
+	_point("door", DOOR, "SHOP_CLUB_ENTER")
 	_pin("casino", "Second Chance", DOOR, ROSE)
 	city.minimap_buildings.append({"pos": Vector2(34.5, 35), "size": Vector2(6, 8), "color": ROSE, "label": ""})
 
 
 func _hall() -> void:
+	var carpet := ShaderMaterial.new()
+	carpet.shader = preload("res://game/assets/harbor/club_carpet.gdshader")
 	var room := city._make_interior_shell("second_chance", "SecondChance", HALL,
-		Vector3(18, 5, 14), _material(Color("#401e38")), _material(INK), _material(GOLD),
+		Vector3(18, 5, 14), carpet, _material(INK), _material(GOLD),
 		_material(Color("#15192e")), DOOR, PI / 2)
-	_block(room, "Runner", Vector3.ZERO, Vector3(3.1, 0.02, 13.9), Color("#aa324c"))
+	var decor := preload("res://game/assets/harbor/second_chance.glb").instantiate()
+	room.add_child(decor)
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://game/assets/harbor/club.gdshader")
+	for mesh in decor.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = finish
 	for side in [-1, 1]:
-		_block(room, "Trim", Vector3(side * 1.51, 0.012, 0), Vector3(0.055, 0.01, 13.9), GOLD)
-		var tint := MINT if side < 0 else ROSE
-		_sign(room, "LUCKY LANE" if side < 0 else "SUNSET CLUB", Vector3(side * 5.6, 3.2, -6.84), 4, 0, tint)
 		for z in [-3, 3]:
 			city._add_omni_light(room, "HouseLight", Vector3(side * 4, 3.5, z), Color("#ffdfbe"), 2.2, 10)
-			city._cyl(room, "Pendant", Vector3(side * 4, 4.25, z), 0.62, 0.32, bulbs)
-		for j in 7:
-			_block(room, "WallRib", Vector3(side * 8.85, 2.5, -6 + j * 2), Vector3(0.2, 5, 0.15), tint)
-	_sign(room, "BAY STAGE", Vector3(0, 3.42, -6.84), 4.7, 0)
+	var stage_title := city._label3d("S E C O N D   C H A N C E", 54, GOLD, false)
+	stage_title.position = Vector3(0, 3.11, -6.34)
+	room.add_child(stage_title)
 	_block(room, "Stage", Vector3(0, 0.21, -5.9), Vector3(6.5, 0.42, 2.1), INK, true)
 	var spots := [Vector3(-4, 0, 2.6), Vector3(-4, 0, -1.8), Vector3(4, 0, 2.6),
 		Vector3(4, 0, -1.8), Vector3(-1.65, 0, -5.45), Vector3(1.65, 0, -5.45)]
 	for i in spots.size():
 		var p: Vector3 = spots[i]
-		var title: String = Games.TITLES[i]
 		if i < 3:
-			city._cyl(room, "Base", p + Vector3.UP * 0.5, 0.56, 1, _material(INK), true)
-			city._cyl(room, "BrassRim", p + Vector3.UP, 1.14, 0.16, _material(GOLD), true)
+			# Keep the original table hitboxes independent of the turned woodwork.
+			city._add_collider_cylinder(room, "Base_Body", p + Vector3.UP * 0.5, 0.56, 1)
+			city._add_collider_cylinder(room, "BrassRim_Body", p + Vector3.UP, 1.14, 0.16)
 			city._cyl(room, "Felt", p + Vector3.UP * 1.09, 1.07, 0.04, _material(Color("#147064")))
-			if i == 2:
-				_wheel(room, p + Vector3.UP * 1.15, false)
-			else:
-				for j in 3:
-					var die := p + Vector3(j * 0.38 - 0.38, 1.27, 0)
-					_block(room, "Die", die, Vector3.ONE * 0.31, Color("#fff3df")).rotation.y = j * 0.32
-					city._cyl(room, "Pip", die + Vector3.UP * 0.16, 0.047, 0.02, _material(ROSE))
 		elif i == 3:
 			for j in [-1, 0, 1]:
 				var machine := p + Vector3(j * 1.1, 1, 0)
-				_block(room, "Cabinet", machine, Vector3(1, 2, 0.8), INK, true)
-				for k in 3:
-					_block(room, "Reel", machine + Vector3(k * 0.28 - 0.28, 0.34, 0.42),
-						Vector3(0.22, 0.46, 0.06), [MINT, GOLD, ROSE][k])
+				city._add_collider_box(room, "Cabinet_Body", machine, Vector3(1, 2, 0.8))
+				var plate := city._label3d("★   7 7 7   ★", 24, Color("#ffefbc"), false)
+				plate.position = machine + Vector3(0, .87, .48)
+				room.add_child(plate)
 		elif i == 4:
-			_block(room, "Board", p + Vector3.UP * 1.5, Vector3(2, 1.7, 0.18), Color("#14645d"))
-			var label := city._label3d("03   14   25\n32   40   51\n61   72   89", 57, GOLD, false)
+			var label := city._label3d("01   02   03\n04   05   06\n07   08   09", 57, GOLD, false)
 			label.position = p + Vector3(0, 1.5, 0.1)
 			room.add_child(label)
-		else:
-			_wheel(room, p + Vector3.UP * 1.45, true)
-		_sign(room, title, p + Vector3(0, 2.71, -0.25), 2.7, 0)
-		_point(str(i), HALL + p + Vector3.BACK * 1.16, "[E] Play " + title, true)
-
-
-func _wheel(parent: Node3D, p: Vector3, upright: bool) -> void:
-	var wheel := Node3D.new()
-	parent.add_child(wheel)
-	wheel.position = p
-	if upright:
-		wheel.rotation.x = PI / 2
-	city._cyl(wheel, "Rim", Vector3.ZERO, 0.82, 0.12, _material(GOLD))
-	city._cyl(wheel, "Hub", Vector3.UP * 0.09, 0.3, 0.12, _material(INK))
-	for j in 16:
-		var angle := j * TAU / 16
-		var offset := Vector3(0, 0.08, 0.55).rotated(Vector3.UP, angle)
-		_block(wheel, "Pocket", offset, Vector3(0.18, 0.06, 0.39), ROSE if j % 2 else INK).rotation.y = angle
+		_point(str(i), HALL + p + Vector3.BACK * 1.16, "SHOP_CLUB_TABLE_%d" % i, true)
 
 
 func _update_hours(value: bool) -> void:
 	clock_open = value
 	neon.visible = value
-	marquee.text = "OPEN   /   FREE PLAY" if value else "CLOSED   /   18:00 - 03:00"
+	facade.set_shader_parameter("lights_on", value)
+	marquee.text = "SHOP_CLUB_OPEN" if value else "SHOP_CLUB_CLOSED"
 
 
 static func is_open(minutes: float) -> bool:
