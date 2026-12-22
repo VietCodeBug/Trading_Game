@@ -105,3 +105,61 @@ SHOP_CLUB_TABLE_2,[E] Chơi roulette,[E] Play Roulette
 SHOP_CLUB_TABLE_3,[E] Chơi máy quay thưởng,[E] Play Slot Machines
 SHOP_CLUB_TABLE_4,[E] Chơi bingo,[E] Play Bingo
 SHOP_CLUB_TABLE_5,[E] Quay vòng trúng thưởng,[E] Play Prize Wheel
+CLUB_TITLE_0,Bầu cua,Lucky Six
+CLUB_TITLE_1,Tài xỉu,High or Low
+CLUB_TITLE_2,Roulette,Roulette
+CLUB_TITLE_3,Bộ ba may mắn,Lucky Reels
+CLUB_TITLE_4,Bingo,Bingo
+CLUB_TITLE_5,Vòng danh hiệu,Wheel of Fame
+CLUB_RULE_0,Chọn một hình. Mỗi viên trùng hình bạn chọn được 100 điểm.,Pick a symbol. Each matching die scores 100 points.
+CLUB_RULE_1,Đoán tổng ba viên. Tài hoặc xỉu được 100 điểm. Ba viên giống nhau chỉ tính cho bộ ba (+600).,Predict the sum for 100 points. Triples only score on the triple pick (+600).
+CLUB_RULE_2,Đoán màu bi sẽ rơi vào. Đỏ hoặc đen được 100 điểm. Số 0 xanh được 1.000 điểm.,Pick the pocket color. Red or black scores 100. Green zero scores 1000.
+CLUB_RULE_3,Ghép ba hình trên hàng giữa. Một đôi được 40 điểm. Bộ ba được 250 điểm.,Match the center line. A pair earns 40 points. Three of a kind earns 250.
+CLUB_RULE_4,Đã mở hai số. Chọn một hàng trước khi rút thêm bốn số. Đủ hàng được 150 điểm.,Two numbers are lit. Choose a row before four more are drawn. A full row scores 150.
+CLUB_RULE_5,Chọn biểu tượng rồi quay để nhận danh hiệu. Đoán đúng được 200 điểm.,Pick an emblem and spin for a title. A correct prediction scores 200.
+CLUB_ANIMAL_0,Bầu,Gourd
+CLUB_ANIMAL_1,Cua,Crab
+CLUB_ANIMAL_2,Tôm,Shrimp
+CLUB_ANIMAL_3,Cá,Fish
+CLUB_ANIMAL_4,Gà,Rooster
+CLUB_ANIMAL_5,Nai,Deer
+CLUB_LOW,Xỉu   4 – 10,Low   4 – 10
+CLUB_HIGH,Tài   11 – 17,High   11 – 17
+CLUB_TRIPLE,Bộ ba,Triples
+CLUB_RED,Đỏ,Red
+CLUB_BLACK,Đen,Black
+CLUB_ZERO,Xanh   0,Green   0
+CLUB_ICON_0,Anh đào,Cherry
+CLUB_ICON_1,Kim cương,Diamond
+CLUB_ICON_2,Chuông,Bell
+CLUB_ICON_3,Số 7,Seven
+CLUB_AWARD_0,Vua mì gói,Chief Noodle Officer
+CLUB_AWARD_1,Phù thủy ký quỹ,Margin Magician
+CLUB_AWARD_2,Cao thủ trụ tiền trọ,Rent Survivor
+CLUB_AWARD_3,Chủ tịch hội gấu,Chairman of the Bears
+CLUB_HOLD,Giữ tối đa hai trục rồi quay lại một lần. Hoặc chốt luôn kết quả hiện tại.,Hold up to two reels and spin again once. Or keep the current result.
+CLUB_KEEP,Giữ trục {n},Hold reel {n}
+CLUB_RELEASE,Thả trục {n},Release reel {n}
+CLUB_SPIN,Quay,Spin
+CLUB_RESPIN,Quay lại,Respin
+CLUB_BANK,Chốt kết quả,Keep result
+CLUB_PAIR,Một đôi,One pair
+CLUB_MISS,Không trùng,No match
+CLUB_NEXT,Ván tiếp theo,Next round
+CLUB_REPLAY,Chơi lại 5 ván,Play five more
+CLUB_ROUND,VÁN {n} / 5,ROUND {n} / 5
+CLUB_FREE,CHƠI MIỄN PHÍ,FREE PLAY
+CLUB_LEAVE,Rời bàn,Leave table
+CLUB_SCORE,ĐIỂM,SCORE
+CLUB_BEST,KỶ LỤC PHIÊN,SESSION BEST
+CLUB_SUM,Tổng {n},Total {n}
+CLUB_PICK,Bạn chọn   ·   {pick},Your pick   ·   {pick}
+CLUB_DONE,Hoàn thành 5 ván,Five rounds complete
+CLUB_PLAY,Chọn để bắt đầu,Make your choice
+CLUB_ROLL,Đang lắc xúc xắc,Rolling dice
+CLUB_DRAW,Đang rút số,Drawing numbers
+CLUB_SPINNING,Đang quay,Spinning
+CLUB_SLOT_LINE,Hàng giữa,Center line
+CLUB_SELECT,Nhấn số hoặc bấm để chọn,Press a number or click to choose
+CLUB_RETRY,Cơ hội thứ hai,Second chance
+CLUB_RETRY_INFO,Thử lại lựa chọn vừa trượt một lần trong 5 ván.,Retry a miss with the same pick once per five rounds.

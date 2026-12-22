@@ -158,6 +158,8 @@ var lbl_phone_weather_status: Label
 
 # 6. NPC Subtitle & Interactive Choice Dialogue Box
 const StreetDialogue := preload("res://game/ui/street_dialogue.gd")
+const ClubTable := preload("res://game/ui/club_table.gd")
+var club_panel: ClubTable
 var dialogue_panel: StreetDialogue
 var lbl_dialogue_subtitle: Label
 var _dialogue_open: bool = false
@@ -328,8 +330,22 @@ func setup(target_player: RigTestPlayer, target_world: Node) -> void:
 # ==============================================================================
 # Public API for World / NPCs / Verification
 # ==============================================================================
+func open_club_table(model: RefCounted, index: int) -> void:
+	if _dialogue_open:
+		return
+	_dialogue_open = true
+	_dialogue_full_text = ""
+	club_panel = ClubTable.new()
+	hud_root.add_child(club_panel)
+	club_panel.setup(self, model, index)
+	player.set_dialogue_open(true)
+	_play_ui_sfx("ui_open", -8.0)
+
+
 func open_dialogue(npc_name: String, accent_color: Color, subtitle: String, choices: Array = [],
 		blip_key: String = "", speaker: Node3D = null) -> void:
+	if club_panel:
+		close_dialogue()
 	_dialogue_session_id += 1
 	_dialogue_open = true
 	_dialogue_full_text = subtitle
@@ -365,6 +381,11 @@ func close_dialogue() -> void:
 	if not _dialogue_open and (dialogue_panel == null or not dialogue_panel.visible):
 		return
 	_dialogue_open = false
+	if club_panel:
+		club_panel.hide()
+		club_panel.set_process(false)
+		club_panel.queue_free()
+		club_panel = null
 	_dialogue_choices.clear()
 	if dialogue_panel != null:
 		dialogue_panel.visible = false
@@ -513,8 +534,8 @@ func _process(delta: float) -> void:
 			_refresh_tradex_ui()
 			_refresh_music_ui()
 			_play_ui_sfx("ui_open", -6.0)
-	if dialogue_panel != null and dialogue_panel.visible != is_dlg:
-		dialogue_panel.visible = is_dlg
+	if dialogue_panel != null:
+		dialogue_panel.visible = is_dlg and club_panel == null
 	if placement_banner != null and placement_banner.visible != is_placing:
 		placement_banner.visible = is_placing
 	if hotbar_panel != null:
@@ -612,6 +633,15 @@ func _input(event: InputEvent) -> void:
 				world.call("close_active_dialogue")
 			else:
 				close_dialogue()
+			get_viewport().set_input_as_handled()
+			return
+		if club_panel:
+			if kc >= KEY_1 and kc <= KEY_6:
+				club_panel.choose(kc - KEY_1)
+			elif kc >= KEY_KP_1 and kc <= KEY_KP_6:
+				club_panel.choose(kc - KEY_KP_1)
+			elif kc in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and club_panel.buttons.size() == 1:
+				club_panel.choose(0)
 			get_viewport().set_input_as_handled()
 			return
 		if kc == KEY_SPACE or kc == KEY_ENTER or kc == KEY_KP_ENTER:

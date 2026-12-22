@@ -1,73 +1,151 @@
 extends RefCounted
-## Free-play tables. Keep the city's market and wallet independent of every draw.
-const TITLES := ["Lucky Six Dice", "High or Low", "Roulette", "Slot Machines", "Bingo", "Prize Wheel"]
-const SYMBOLS := ["Gourd", "Crab", "Shrimp", "Fish", "Rooster", "Deer"]
-const REELS := ["Bull", "Bear", "Noodles", "Rent"]
-const RED := [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
+## Points are local to this city instance. No wallet, forex or inventory writes.
+enum Table { LUCKY, HIGH_LOW, ROULETTE, SLOTS, BINGO, PRIZE }
+enum Phase { CHOOSE, MOVING, HOLD, RESULT }
+const ROUNDS := 5
+const TRACK := [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26]
+const OPTIONS := [6, 3, 3, 1, 3, 4]
+const DURATION := [1.35, 1.35, 2.8, 1.8, 2.0, 2.45]
+
 var rng := RandomNumberGenerator.new()
+var records := [0, 0, 0, 0, 0, 0]
+var table: int
+var phase: Phase
+var values: Array[int] = []
+var held := [false, false, false]
+var retry_used := false
+var rerolled := false
+var pick := -1
+var score := 0
+var history: Array[int] = []
 
 
 func _init() -> void:
 	rng.randomize()
 
 
-func show_table(hud: CanvasLayer, table: int, page := 0) -> void:
-	var choices := []
-	var prompts := [
-		"Choose a symbol. Match any of three dice.",
-		"Three dice. Low: 4-10. High: 11-17. Triples lose.",
-		"Pick a color. Zero is green. HypeKid calls this diversification.",
-		"Match three symbols on the payline.",
-		"Pick a row. The MC draws six numbers from 1 to 9. Match your entire row.",
-		"Spin for a souvenir title. No inventory required."
-	]
-	var options := [["Gourd", "Crab", "Shrimp"], ["Low", "High"], ["Red", "Black"], ["Spin"],
-		["1  2  3", "4  5  6", "7  8  9"], ["Spin"]]
-	if table == 0:
-		options[0] = SYMBOLS.slice(page * 3, page * 3 + 3)
-	for i in options[table].size():
-		choices.append({"label": options[table][i], "callback": _play.bind(hud, table, page * 3 + i)})
-	if table == 0:
-		choices.append({"label": "Other symbols", "callback": show_table.bind(hud, table, 1 - page)})
-	choices.append({"label": "Leave"})
-	hud.call("open_dialogue", TITLES[table], Color("#ffcf72"), "Free play • " + prompts[table], choices)
+func start(index: int) -> void:
+	table = index
+	retry_used = false
+	history.clear()
+	score = 0
+	values.clear()
+	next_round()
 
 
-func _play(hud: CanvasLayer, table: int, pick: int) -> void:
-	var result := draw(table, pick)
-	hud.call("open_dialogue", TITLES[table], Color("#78edce"), result, [{"label": "Leave table"}])
+func next_round() -> void:
+	phase = Phase.CHOOSE
+	held.fill(false)
+	rerolled = false
+	pick = -1
+	if table == Table.BINGO:
+		values.clear()
+		_draw_unique(2)
 
 
-func draw(table: int, pick: int) -> String:
+func _draw_unique(count: int) -> void:
+	var pool := range(1, 10)
+	for v in values:
+		pool.erase(v)
+	for i in count:
+		values.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+
+
+func can_retry() -> bool:
+	return phase == Phase.RESULT and table != Table.SLOTS and not retry_used and history.back() == 0
+
+
+func option_count() -> int:
+	match phase:
+		Phase.CHOOSE: return OPTIONS[table]
+		Phase.HOLD: return 5
+		Phase.RESULT: return 2 if can_retry() else 1
+	return 0
+
+
+func choose(index: int) -> void:
+	if index < 0 or index >= option_count():
+		return
+	if phase == Phase.RESULT:
+		if index == 0:
+			if history.size() == ROUNDS:
+				start(table)
+			else:
+				next_round()
+			return
+		# Only a miss (zero points) can be replaced. Keep the pick and Bingo preview.
+		retry_used = true
+		history.pop_back()
+		if table == Table.BINGO:
+			values.resize(2)
+	elif phase == Phase.HOLD:
+		if index < 3:
+			if held[index] or held.count(true) < 2:
+				held[index] = not held[index]
+			return
+		if index == 4:
+			_score()
+			return
+		rerolled = true
+	else:
+		pick = index
+	phase = Phase.MOVING
 	match table:
-		0, 1:
-			var a := rng.randi_range(1, 6)
-			var b := rng.randi_range(1, 6)
-			var c := rng.randi_range(1, 6)
-			if table == 0:
-				return "%s / %s / %s  •  %s" % [SYMBOLS[a-1], SYMBOLS[b-1], SYMBOLS[c-1],
-					"Match!" if pick + 1 in [a, b, c] else "No match."]
-			var total := a + b + c
-			var hit := not (a == b and b == c) and (total >= 11) == (pick == 1)
-			return "%d + %d + %d = %d  •  %s" % [a, b, c, total, "Hit!" if hit else "Miss."]
-		2:
-			var n := rng.randi_range(0, 36)
-			var color := "Green" if n == 0 else ("Red" if n in RED else "Black")
-			return "%d • %s • %s" % [n, color, "Hit!" if color == ["Red", "Black"][pick] else "Miss."]
-		3:
-			var reels := []
+		Table.LUCKY, Table.HIGH_LOW:
+			values.clear()
 			for i in 3:
-				reels.append(REELS[rng.randi_range(0, 3)])
-			return " / ".join(reels) + (" • Triple!" if reels.count(reels[0]) == 3 else " • No line.")
-		4:
-			var pool := range(1, 10)
-			var calls := []
-			for i in 6:
-				calls.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-			var start := 1 + 3 * pick
-			var hit := start in calls and start + 1 in calls and start + 2 in calls
-			return "Called: %s • %s" % [str(calls), "Bingo!" if hit else "No line."]
-		5:
-			return "Tonight's honorary title: " + ["Chief Noodle Officer", "Margin Magician",
-				"Rent Survivor", "Chairman of the Bears"][rng.randi_range(0, 3)]
-	return ""
+				values.append(rng.randi_range(1, 6))
+		Table.ROULETTE:
+			values.assign([rng.randi_range(0, 36)])
+		Table.SLOTS:
+			values.resize(3)
+			for i in 3:
+				if not held[i]:
+					values[i] = rng.randi_range(0, 3)
+		Table.BINGO:
+			_draw_unique(4)
+		Table.PRIZE:
+			values.assign([rng.randi_range(0, 7)])
+
+
+func settle() -> void:
+	if phase != Phase.MOVING:
+		return
+	if table == Table.SLOTS and not rerolled and values.count(values[0]) != 3:
+		phase = Phase.HOLD
+	else:
+		_score()
+
+
+func _score() -> void:
+	phase = Phase.RESULT
+	var earned := points(table, pick, values)
+	history.append(earned)
+	score += earned
+	records[table] = maxi(records[table], score)
+
+
+# Pocket 0 is green. Odd positions on the European wheel are red.
+static func color_index(number: int) -> int:
+	return 2 if number == 0 else 1 - TRACK.find(number) % 2
+
+
+static func points(game: int, choice: int, roll: Array) -> int:
+	match game:
+		Table.LUCKY:
+			return roll.count(choice + 1) * 100
+		Table.HIGH_LOW:
+			if roll.count(roll[0]) == 3:
+				return 600 if choice == 2 else 0
+			return 100 if choice == int(roll[0] + roll[1] + roll[2] >= 11) else 0
+		Table.ROULETTE:
+			return (1000 if choice == 2 else 100) if color_index(roll[0]) == choice else 0
+		Table.SLOTS:
+			var matches := maxi(roll.count(roll[0]), roll.count(roll[1]))
+			return [0, 0, 40, 250][matches]
+		Table.BINGO:
+			var first := 1 + choice * 3
+			return 150 if first in roll and first + 1 in roll and first + 2 in roll else 0
+		Table.PRIZE:
+			return 200 if roll[0] % 4 == choice else 0
+	return 0

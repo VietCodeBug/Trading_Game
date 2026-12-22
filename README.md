@@ -2,6 +2,10 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Chơi sáu trò 3D tại Second Chance**](Docs/Margin-Bay/Second-Chance/Games/README.md) · [Xem video](Docs/Margin-Bay/Second-Chance/Games/play.mp4?raw=true)
+
+[![Bầu cua tại Second Chance](Docs/Margin-Bay/Second-Chance/Games/lucky.jpg)](Docs/Margin-Bay/Second-Chance/Games/README.md)
+
 [**Second Chance · Từ chợ đêm vào sảnh**](Docs/Margin-Bay/Second-Chance/README.md) · [Video vào và ra · 10 giây](Docs/Margin-Bay/Second-Chance/compare.mp4?raw=true)
 
 [![Second Chance trong Godot](Docs/Margin-Bay/Second-Chance/tour.gif)](Docs/Margin-Bay/Second-Chance/README.md)

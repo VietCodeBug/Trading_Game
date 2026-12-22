@@ -306,7 +306,7 @@ func interact(key: String, player: RigTestPlayer) -> void:
 		return
 	if key.is_valid_int():
 		if clock_open and city.active_interior_id == "second_chance":
-			games.show_table(hud, key.to_int())
+			hud.call("open_club_table", games, key.to_int())
 		return
 	if key == "hype":
 		city.set_dialogue_speaker(host)

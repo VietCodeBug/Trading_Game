@@ -1,5 +1,7 @@
 extends "res://tests/district_a_qa.gd"
 
+const Rules := preload("res://game/city/second_chance.gd")
+
 
 func _run() -> void:
 	if not _use_isolated_profile():
@@ -55,11 +57,27 @@ func _run() -> void:
 			"Opening lights the existing building and shows the matching hall door")
 	var balance := session.balance
 	var cash := player.cash
+	bay.games.rng.seed = 12345
 	for i in 6:
 		var shown := _interact_at("bay:" + str(i)) and player.dialogue_open
-		hud._trigger_dialogue_choice(0)
-		_check("B07", shown and hud._dialogue_choices.size() == 1 and player.dialogue_open, "Result for table %d" % i)
-		hud.close_dialogue()
+		await _frames(2)
+		_key(KEY_1)
+		var draw := bay.games.values.duplicate()
+		_key(KEY_2)
+		_check("B07A", shown and bay.games.phase == Rules.Phase.MOVING and bay.games.values == draw
+				and not hud.dialogue_panel.visible, "No duplicate draw during animation %d" % i)
+		await _frames(180)
+		if bay.games.phase == Rules.Phase.HOLD:
+			_key(KEY_1)
+			_key(KEY_4)
+			await _frames(115)
+			_check("B07H", draw[0] == bay.games.values[0], "Held reel is unchanged")
+		_check("B07", bay.games.phase == Rules.Phase.RESULT and bay.games.history.size() == 1
+				and hud.club_panel.visible and player.dialogue_open, "Exactly one result for table %d" % i)
+		_check("B07V", _visible_result(hud.club_panel.stage, bay.games),
+				"3D pieces agree with scored values at table %d" % i)
+		_key(KEY_ESCAPE)
+		_check("B07E", not player.dialogue_open and hud.club_panel == null, "Leave table %d" % i)
 	_check("B08", cash == player.cash and balance == session.balance, "Wallet and forex unchanged")
 	var host := bay.host
 	var mina: NpcResident = world._shop_interiors.mina_mart.npc
@@ -102,9 +120,10 @@ func _run() -> void:
 	player.game_minutes = 170
 	world.enter_shop_interior("second_chance", player, true)
 	_interact_at("bay:2")
+	_key(KEY_2)
 	player.game_minutes = 180
 	await _frames(36)
-	_check("B11", world.active_interior_id == "" and not player.dialogue_open and not bay.neon.visible, "03:00 closing")
+	_check("B11", world.active_interior_id == "" and not player.dialogue_open and hud.club_panel == null and not bay.neon.visible, "03:00 closing")
 	_check("B11F", bay.get_node("SecondChance/Exterior") == facade and door.is_visible_in_tree()
 			and not bay.facade.get_shader_parameter("lights_on"), "Closing switches off lights without replacing the facade")
 	print("DISTRICT B QA: %d passed, %d failed" % [passed, failed])
@@ -118,3 +137,34 @@ func _run() -> void:
 		OS.delay_msec(10)
 		await process_frame
 	quit(0 if failed == 0 else 1)
+
+# Verify transforms independently of the animation timing and the outcome label.
+func _visible_result(stage: Control, game: Rules) -> bool:
+	var values := game.values
+	match game.table:
+		Rules.Table.LUCKY, Rules.Table.HIGH_LOW:
+			for i in 3:
+				var face := stage.pieces[i].get_child(values[i]-1) as Node3D
+				if face.global_basis.z.z < .9:
+					return false
+		Rules.Table.ROULETTE, Rules.Table.PRIZE:
+			var sector: int = Rules.TRACK.find(values[0]) if game.table == Rules.Table.ROULETTE else values[0]
+			var pivot := stage.pieces[0].get_child(sector) as Node3D
+			if pivot.global_basis.y.y < .999:
+				return false
+			if game.table == Rules.Table.ROULETTE and not stage.ball.position.is_equal_approx(Vector3(0,185,22)):
+				return false
+		Rules.Table.SLOTS:
+			for i in 3:
+				var drum: Node3D = stage.pieces[i]
+				var shown := false
+				for j in [values[i],values[i]+4]:
+					var symbol := drum.get_child(j) as Node3D
+					shown = shown or symbol.global_basis.z.z > .999
+				if not shown:
+					return false
+		Rules.Table.BINGO:
+			for i in 9:
+				if (stage.pieces[i].material_override == stage.active) != (i+1 in values):
+					return false
+	return true

@@ -90,16 +90,31 @@ func _run() -> void:
 				_check_layout(panel, key)
 				_key(KEY_ESCAPE)
 				await _frames(2)
-	world.district_b.games.show_table(hud, 0)
-	await _frames(5)
-	_check_layout(panel, "B")
-	_check("B", panel.replies.get_child_count() == 5 and panel.hint.text.contains("1–5"),
-			"All five free-play choices visible")
-	_key(KEY_5)
-	_check("B", not player.dialogue_open, "Fifth key leaves the table")
+	# Tables own the dialogue focus but render their own controls.
+	player.game_minutes = 1200
+	world.enter_shop_interior("second_chance", player, true)
+	await _frames(4)
+	for locale in ["vi", "en"]:
+		TranslationServer.set_locale(locale)
+		world.district_b.interact("0", player)
+		await _frames(5)
+		_check("B", not panel.visible and hud.club_panel.buttons.size() == 6
+				and hud.club_panel.buttons[5].text.contains("Nai" if locale == "vi" else "Deer"),
+				"All six symbols accessible in " + locale)
+		_key(KEY_6)
+		_check("B", world.district_b.games.pick == 5, "Sixth symbol selected")
+		_key(KEY_ESCAPE)
+		await _frames(2)
+		_check("B", not player.dialogue_open and hud.club_panel == null, "Escape during a roll")
 	print("STREET DIALOGUE QA: %d passed, %d failed" % [passed, failed])
 	world._get_sound_manager().set_city_ambient(false)
+	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
+		sound.stop()
 	city.queue_free()
+	var deadline := Time.get_ticks_msec() + 350
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
+		await process_frame
 	await _frames(3)
 	quit(0 if failed == 0 else 1)
 
