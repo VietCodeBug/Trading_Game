@@ -2954,19 +2954,15 @@ func _make_interior_shell(
 	_box(root, "BaseRight", Vector3(hw - 0.02, 0.10, 0.0), Vector3(0.04, 0.20, d), trim_mat, false)
 	_box(root, "StripeBack", Vector3(0.0, h - 0.35, -hd + 0.02), Vector3(w, 0.14, 0.04), trim_mat, false)
 
-	# Stylized Glass Exit Door on Front (+Z) wall
-	var door_frame_m := _mat(Color("#1e293b"), 0.35, 0.70)
-	var door_glass_m := _mat(Color(0.55, 0.80, 0.96, 0.38), 0.08, 0.15, Color("#7dd3fc"), 0.25)
-	if shop_id == "second_chance":
-		door_glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	else:
-		# The outdoor view does not exist on this side of the transition.
-		door_glass_m = _mat(Color("#7caaa8"), .47, .09, Color("#afd4c8"), .26)
+	# Second Chance already has the matching inside face of its double doors.
+	if shop_id != "second_chance":
+		var door_frame_m := _mat(Color("#1e293b"), 0.35, 0.70)
+		var door_glass_m := _mat(Color("#7caaa8"), .47, .09, Color("#afd4c8"), .26)
 		StreetFronts.new().exit_hardware(root, hd)
-	_box(root, "ExitDoorFrameL", Vector3(-0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
-	_box(root, "ExitDoorFrameR", Vector3(0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
-	_box(root, "ExitDoorFrameT", Vector3(0.0, 2.32, hd - 0.04), Vector3(1.74, 0.10, 0.10), door_frame_m, false)
-	_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
+		_box(root, "ExitDoorFrameL", Vector3(-0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
+		_box(root, "ExitDoorFrameR", Vector3(0.82, 1.15, hd - 0.04), Vector3(0.10, 2.30, 0.10), door_frame_m, false)
+		_box(root, "ExitDoorFrameT", Vector3(0.0, 2.32, hd - 0.04), Vector3(1.74, 0.10, 0.10), door_frame_m, false)
+		_box(root, "ExitDoorGlass", Vector3(0.0, 1.14, hd - 0.02), Vector3(1.54, 2.24, 0.03), door_glass_m, false)
 	_add_glowing_sign(
 		root,
 		"SHOP_CLUB_EXIT" if shop_id == "second_chance" else "SHOP_EXIT",

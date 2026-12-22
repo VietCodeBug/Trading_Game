@@ -452,42 +452,9 @@ def flowering_tree(x, z, height, direction):
     finish("CoralTree" if direction < 0 else "EastTree")
 
 
-def entry_trim():
-    # A thin, non-interactive facing around the existing door and marquee.
-    for d in (-1, 1):
-        for offset, w, col in [
-            (1.41, 0.13, gold),
-            (1.55, 0.13, ink),
-            (2.02, 0.79, "612637"),
-            (2.49, 0.13, gold),
-        ]:
-            box(31.41, 1.58, 35 + d * offset, 0.19, 2.82, w, col)
-        t = 35 + d * 2.02
-        for k in range(-3, 4):
-            rod((31.296, 0.42, t), (31.296, 2.78, t + k * 0.117), 0.018, gold, 6)
-        box(31.28, 1.11, t, 0.043, 1.63, 0.56, ink)
-        box(31.25, 1.16, t, 0.03, 1.44, 0.47, glass)
-        for h in (0.39, 1.89):
-            box(31.22, h, t, 0.07, 0.062, 0.59, light)
-        t = 35 + d * 0.692
-        box(31.352, 1.33, t, 0.051, 1.96, 1.27, gold)
-        box(31.321, 1.33, t, 0.022, 1.89, 1.20, ink)
-        box(31.303, 1.61, 35 + d * 0.782, 0.018, 1.11, 0.842, glass)
-        box(31.28, 0.69, t, 0.03, 0.054, 1.20, gold)
-        for k in range(4):
-            box(31.388, 3.54 + 0.092 * k, 35 + d * 1.88, 0.13, 0.037, 1.97 - 0.22 * k, gold)
-        for k in range(-2, 3):
-            box(31.386, 4.81, 35 + d * 2.86 + k * 0.11, 0.12, 2.23, 0.042, light)
-    for y in (2.968, 3.262):
-        box(30.631, y, 35, 2.06, 0.041, 7.97, gold)
-    box(31.363, 5.72, 35, 0.26, 0.112, 6.15, gold)
-    finish("EntryTrim")
-
-
 if __name__ == "__main__":
     flowering_tree(19.63, 30.4, 3.31, -1)
     flowering_tree(30.48, 30.4, 3.84, 1)
-    entry_trim()
     entrance()
     lights()
     planting()

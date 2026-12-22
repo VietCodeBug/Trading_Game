@@ -2,7 +2,7 @@
 
 [**Quảng trường hiện tại · Ảnh trước/sau và video đi vòng quanh tháp**](../Plaza/README.md)
 
-Video Chartwell và ảnh bên dưới ghi lại tuyến đi bộ trước khi làm lại sân tháp. Mặt đồng hồ, cổng và ba điểm trên tuyến vẫn giữ vị trí cũ.
+Video Chartwell và ảnh bên dưới ghi lại tuyến đi bộ trước khi làm lại sân tháp và [Second Chance](../Second-Chance/README.md). Mặt đồng hồ, cổng và ba điểm trên tuyến vẫn giữ vị trí cũ.
 
 [**So sánh quầy tại Barry, Mina, Margin Brew, Bếp Rita và Tech 24/7**](Shops.md)
 

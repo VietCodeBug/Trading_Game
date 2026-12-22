@@ -34,7 +34,6 @@ func build(world: DistrictAWorld) -> void:
 	_promenade()
 	_market()
 	_casino()
-	_hall()
 	_update_hours(false)
 
 
@@ -191,14 +190,16 @@ func _market() -> void:
 
 
 func _casino() -> void:
-	_block(self, "Theater", Vector3(34.5, 3.14, 35), Vector3(6, 6, 8), Color("#632445"), true)
-	var frontage := preload("res://game/assets/harbor/club_front.glb").instantiate() as Node3D
+	# One building, loaded once. Only the interior follows the shop transition.
+	city._add_collider_box(self, "Theater_Body", Vector3(34.5, 3.14, 35), Vector3(6, 6, 8))
+	var frontage := preload("res://game/assets/harbor/second_chance.glb").instantiate() as Node3D
+	frontage.name = "SecondChance"
 	frontage.position = Vector3(31.5, 0, 35)
 	frontage.rotation_degrees.y = -90
 	add_child(frontage)
 	facade.shader = preload("res://game/assets/harbor/club.gdshader")
 	facade.set_shader_parameter("exterior", true)
-	for mesh in frontage.find_children("*", "MeshInstance3D", true, false):
+	for mesh in frontage.get_node("Exterior").find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = facade
 	_market_lettering("SECOND CHANCE", Vector3(31.04, 4.865, 35), -90, 94)
 	_market_lettering("C A S I N O", Vector3(31.04, 4.35, 35), -90, 61)
@@ -213,16 +214,17 @@ func _casino() -> void:
 	_point("door", DOOR, "SHOP_CLUB_ENTER")
 	_pin("casino", "Second Chance", DOOR, ROSE)
 	city.minimap_buildings.append({"pos": Vector2(34.5, 35), "size": Vector2(6, 8), "color": ROSE, "label": ""})
+	_hall(frontage.get_node("Interior"))
 
 
-func _hall() -> void:
+func _hall(decor: Node3D) -> void:
 	var carpet := ShaderMaterial.new()
 	carpet.shader = preload("res://game/assets/harbor/club_carpet.gdshader")
 	var room := city._make_interior_shell("second_chance", "SecondChance", HALL,
 		Vector3(18, 5, 14), carpet, _material(INK), _material(GOLD),
 		_material(Color("#15192e")), DOOR, PI / 2)
-	var decor := preload("res://game/assets/harbor/second_chance.glb").instantiate()
-	room.add_child(decor)
+	decor.reparent(room, false)
+	decor.transform = Transform3D.IDENTITY
 	var finish := ShaderMaterial.new()
 	finish.shader = preload("res://game/assets/harbor/club.gdshader")
 	for mesh in decor.find_children("*", "MeshInstance3D", true, false):

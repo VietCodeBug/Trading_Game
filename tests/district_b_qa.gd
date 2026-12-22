@@ -10,6 +10,15 @@ func _run() -> void:
 	var bay := world.district_b
 	player.game_minutes = 900
 	await _frames(2)
+	var facade := bay.get_node("SecondChance/Exterior")
+	var door := facade.get_node("DoubleDoor") as MeshInstance3D
+	var hall: Node3D = world._shop_interiors.second_chance.root
+	var exit_door := hall.get_node("Interior/ExitDoor") as MeshInstance3D
+	_check("B01D", door.mesh == exit_door.mesh and not hall.has_node("ExitDoorGlass"),
+			"Street and hall share one double-door mesh without a shop door overlay")
+	_check("B01F", bay.get_node("Theater_Body").find_children("*", "MeshInstance3D", true, false).is_empty()
+			and world._load_glb_template("res://game/assets/harbor/market_walk.glb").find_child("EntryTrim", true, false) == null,
+			"No competing facade in the collider or market kit")
 	_check("B01", not bay.clock_open and _interact_at("bay:door") and player.dialogue_open, "Closed before 18:00")
 	hud.close_dialogue()
 	player.teleport_to(Vector3(25, 0.19, 25), PI)
@@ -42,6 +51,8 @@ func _run() -> void:
 	var entered := _interact_at("bay:door")
 	await _frames(36)
 	_check("B06", entered and world.active_interior_id == "second_chance" and player.global_position.y < -40, "Enter at night")
+	_check("B06D", exit_door.is_visible_in_tree() and bay.facade.get_shader_parameter("lights_on"),
+			"Opening lights the existing building and shows the matching hall door")
 	var balance := session.balance
 	var cash := player.cash
 	for i in 6:
@@ -86,12 +97,16 @@ func _run() -> void:
 	_interact_at("exit_shop:second_chance")
 	await _frames(36)
 	_check("B10", world.active_interior_id == "" and player.global_position.distance_to(bay.DOOR) < 0.5, "Return to street")
+	_check("B10F", bay.get_node("SecondChance/Exterior") == facade and door.is_visible_in_tree()
+			and not exit_door.is_visible_in_tree(), "Returning from the hall keeps the original street model")
 	player.game_minutes = 170
 	world.enter_shop_interior("second_chance", player, true)
 	_interact_at("bay:2")
 	player.game_minutes = 180
 	await _frames(36)
 	_check("B11", world.active_interior_id == "" and not player.dialogue_open and not bay.neon.visible, "03:00 closing")
+	_check("B11F", bay.get_node("SecondChance/Exterior") == facade and door.is_visible_in_tree()
+			and not bay.facade.get_shader_parameter("lights_on"), "Closing switches off lights without replacing the facade")
 	print("DISTRICT B QA: %d passed, %d failed" % [passed, failed])
 	world._get_sound_manager().set_city_ambient(false)
 	for sound in root.find_children("*", "AudioStreamPlayer", true, false):

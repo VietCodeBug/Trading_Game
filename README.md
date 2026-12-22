@@ -2,7 +2,9 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-[**Second Chance · 9 cặp ảnh trước/sau**](Docs/Margin-Bay/Second-Chance/README.md) · [Clip 36 giây](Docs/Margin-Bay/Second-Chance/compare.mp4)
+[**Second Chance · Từ chợ đêm vào sảnh**](Docs/Margin-Bay/Second-Chance/README.md) · [Video vào và ra · 10 giây](Docs/Margin-Bay/Second-Chance/compare.mp4?raw=true)
+
+[![Second Chance trong Godot](Docs/Margin-Bay/Second-Chance/tour.gif)](Docs/Margin-Bay/Second-Chance/README.md)
 
 [**Gặp HypeKid ở Second Chance**](Docs/Margin-Bay/HypeKid/README.md) · [Xem chuyển động](Docs/Margin-Bay/HypeKid/motion.gif) · [Hội thoại trong game](Docs/Margin-Bay/HypeKid/dialogue.jpg)
 
