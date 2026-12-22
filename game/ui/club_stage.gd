@@ -79,7 +79,8 @@ func _decal(parent: Node3D, icon: Texture2D, width: float) -> MeshInstance3D:
 	quad.size = Vector2.ONE * width
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mat.albedo_texture = icon
 	var part := MeshInstance3D.new()
 	part.mesh = quad

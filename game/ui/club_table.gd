@@ -2,18 +2,22 @@ extends Control
 ## A five-round free-play session. Animation reveals a single draw from the rules.
 const Game := preload("res://game/city/second_chance.gd")
 const Stage := preload("res://game/ui/club_stage.gd")
-const GOLD := Color("#f4cf85")
+const FELT := preload("res://game/assets/club/harbor_felt.svg")
+const PAW := preload("res://game/assets/club/paw.svg")
+const GOLD := Color("#ffda8c")
 const MINT := Color("#76ecc6")
 const PAPER := Color("#fff3dc")
-const MUTED := Color("#b6cbca")
-const LINE := Color("#907349")
-const INK := Color("#0d1928")
+const MUTED := Color("#735467")
+const INK := Color("#412c45")
+const BERRY := Color("#a52b55")
+const JADE := Color("#08665e")
 const BOARD := Vector2(1180, 684)
 const CENTER := Vector2(380, 340)
 
 var game: Game
 var stage := Stage.new()
 var board := Control.new()
+var miu := preload("res://game/ui/club_mascot.gd").new()
 var buttons: Array[Button] = []
 var hud: CanvasLayer
 var rule: Label
@@ -45,9 +49,10 @@ func setup(owner_hud: CanvasLayer, model: Game, index: int) -> void:
 	board.add_child(stage)
 	stage.position = Vector2(20, 80)
 	stage.setup(game, hud.font_bold)
+	board.add_child(miu)
 	var logo := _text("SECOND CHANCE", 91, 24, 310, 39, 27, GOLD, true)
 	logo.add_theme_font_override("font", _serif())
-	_text(tr("CLUB_FREE"), 417, 31, 295, 26, 15, MINT, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(tr("CLUB_FREE"), 530, 33, 194, 26, 15, MINT, true, HORIZONTAL_ALIGNMENT_CENTER)
 	board.add_child(progress)
 	progress.position = Vector2(795, 334)
 	progress.size = Vector2(340, 9)
@@ -56,23 +61,23 @@ func setup(owner_hud: CanvasLayer, model: Game, index: int) -> void:
 	progress.step = 0.
 	for part in ["background", "fill"]:
 		var bar := StyleBoxFlat.new()
-		bar.bg_color = GOLD if part == "fill" else Color("#2b4651")
+		bar.bg_color = Color("#f26986") if part == "fill" else Color("#efd8cd")
 		bar.set_corner_radius_all(4)
 		progress.add_theme_stylebox_override(part, bar)
-	rounds = _text("", 785, 31, 160, 25, 16, GOLD, true)
+	rounds = _text("", 785, 31, 160, 25, 16, BERRY, true)
 	_button("Esc    " + tr("CLUB_LEAVE"), Rect2(962, 21, 187, 44), -1)
-	var headline := _text(tr("CLUB_TITLE_%d" % index), 784, 99, 371, 61, 38, PAPER, true)
+	var headline := _text(tr("CLUB_TITLE_%d" % index), 784, 99, 371, 61, 38, INK, true)
 	headline.add_theme_font_override("font", _serif())
 	rule = _text("", 785, 166, 355, 95, 18, MUTED)
 	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rule.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_text(tr("CLUB_SCORE"), 785, 574, 145, 26, 15, MUTED, true)
 	_text(tr("CLUB_BEST"), 963, 574, 181, 26, 15, MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT)
-	score = _text("", 783, 596, 170, 57, 37, MINT, true)
-	best = _text("", 976, 596, 170, 57, 37, GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT)
-	pick = _text("", 785, 266, 360, 42, 19, GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
-	status = _text("", 35, 596, 690, 47, 25, PAPER, true, HORIZONTAL_ALIGNMENT_CENTER)
-	ticker = _text("", 36, 638, 690, 25, 15, MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
+	score = _text("", 783, 596, 170, 57, 37, JADE, true)
+	best = _text("", 976, 596, 170, 57, 37, BERRY, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	pick = _text("", 785, 266, 360, 42, 19, BERRY, true, HORIZONTAL_ALIGNMENT_CENTER)
+	status = _text("", 184, 602, 423, 39, 23, PAPER, true, HORIZONTAL_ALIGNMENT_CENTER)
+	ticker = _text("", 184, 638, 423, 25, 15, Color("#c4e7e7"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	_refresh()
 
 
@@ -105,20 +110,7 @@ func _text(value: String, x: int, y: int, w: int, h: int, px: int, color: Color,
 
 
 func _paint() -> void:
-	board.draw_rect(Rect2(Vector2.ZERO,BOARD), INK)
-	# The felt and rail stay in 2D behind the moving pieces.
-	board.draw_rect(Rect2(5, 5, 750, 674), Color("#0a3638"))
-	for i in 56:
-		var u := i / 55.
-		board.draw_circle(CENTER, 332. - i*4, Color("#0a3638").lerp(Color("#12605a"), u))
-	for r in [269, 275]:
-		for a in [0., PI]:
-			board.draw_arc(CENTER, r, a-1., a+1., 80, Color("#32746a"), 1.5, true)
-	for i in 72:
-		var v := Vector2.RIGHT.rotated(TAU * i / 72.)
-		if absf(v.y) > .85:
-			continue
-		board.draw_line(CENTER+v*280, CENTER+v*(289 if i%3 == 0 else 284), Color("#508478"), 1.5, true)
+	board.draw_texture_rect(FELT, Rect2(Vector2.ZERO, BOARD), false)
 	# Soft contact shadows on the felt.
 	for j in 3 if game.table <= Game.Table.HIGH_LOW else 1:
 		var dice := game.table <= Game.Table.HIGH_LOW
@@ -127,26 +119,18 @@ func _paint() -> void:
 		for k in 18:
 			board.draw_circle(Vector2.ZERO, (121 if dice else 245)-k*2, Color(0,.03,.08,.045))
 	board.draw_set_transform(Vector2.ZERO)
-	board.draw_rect(Rect2(2,2,1176,680), LINE, false, 3)
-	board.draw_rect(Rect2(9,9,1162,666), Color("#96754c99"), false, 1)
-	board.draw_line(Vector2(754,10),Vector2(754,674),LINE,2)
-	board.draw_line(Vector2(32,80),Vector2(1148,80),LINE)
-	board.draw_line(Vector2(785,554),Vector2(1146,554),LINE)
-	var crest := Vector2(56,44)
-	for i in 16:
-		var v := Vector2.RIGHT.rotated(i*TAU/16)
-		board.draw_line(crest+v*17, crest+v*24, GOLD, 1.6, true)
-	_diamond(crest, 13, GOLD)
-	_diamond(crest, 8, Color("#b53343"))
 	for i in Game.ROUNDS:
-		var pos := Vector2(821+i*70, 510)
-		_diamond(pos, 9, LINE if i >= game.history.size() else MINT if game.history[i] else Color("#f6877e"))
-		if i >= game.history.size():
-			_diamond(pos, 6, INK)
+		var pos := Vector2(821+i*70, 507)
+		var tint := Color("#d6b9a9")
 		if i == game.history.size():
-			board.draw_arc(pos, 16, 0, TAU, 32, GOLD, 1.7, true)
-		if i < game.history.size():
-			board.draw_string(hud.font_semibold, pos+Vector2(-28,32), str(game.history[i]), HORIZONTAL_ALIGNMENT_CENTER,56,14,PAPER)
+			board.draw_circle(pos, 20, Color("#ffe0db"), true, -1., true)
+			board.draw_circle(pos, 20, Color("#d65c75"), false, 2., true)
+			tint = BERRY
+		elif i < game.history.size():
+			tint = JADE if game.history[i] else Color("#cc6672")
+			board.draw_string(hud.font_semibold, pos+Vector2(-28,34), str(game.history[i]),
+					HORIZONTAL_ALIGNMENT_CENTER, 56, 14, INK)
+		board.draw_texture_rect(PAW, Rect2(pos - Vector2.ONE*14, Vector2.ONE*28), false, tint)
 	if game.table == Game.Table.SLOTS:
 		for i in 3:
 			if game.held[i]:
@@ -170,20 +154,42 @@ func _button(value: String, rect: Rect2, index: int, icon: Texture2D = null, lit
 	b.text = value if index < 0 else "%d   %s" % [index+1, value]
 	b.icon = icon
 	b.expand_icon = true
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.add_theme_constant_override("icon_max_width", 38)
 	b.add_theme_constant_override("h_separation", 8)
 	b.add_theme_font_override("font", hud.font_semibold)
 	b.add_theme_font_size_override("font_size", 16 if index < 0 else 18)
 	for state in ["normal", "hover", "pressed"]:
 		var style := StyleBoxFlat.new()
-		var bright: bool = state != "normal" or lit
-		style.bg_color = (MINT if state == "hover" else GOLD) if bright else Color("#1c3040")
-		style.border_color = GOLD if bright else Color("#435662")
+		var normal: bool = state == "normal"
+		var roulette := game.table == Game.Table.ROULETTE and game.phase == Game.Phase.CHOOSE and index >= 0
+		var fill := Color("#fffdf8")
+		var text := INK
+		var edge := Color("#e4c0ae")
+		if roulette:
+			fill = Color(["#b62d49", "#2b2336", "#006457"][index])
+			text = Color.WHITE
+			edge = fill.darkened(.25)
+		elif lit:
+			fill = Color("#fa9ba5")
+			edge = Color("#cc5c76")
+		elif index < 0:
+			fill = Color("#ffdfd6")
+			edge = Color("#e9b8ad")
+		elif icon:
+			fill = Color(["#ffecbb","#ffdedd","#fcdfe9","#ccf2ed","#ffe0be","#e9e0ff"][index])
+		if not normal:
+			fill = Color("#91e5cc") if state == "hover" else GOLD
+			edge = JADE
+			text = INK
+		style.bg_color = fill
+		style.border_color = edge
 		style.set_border_width_all(1)
-		style.set_corner_radius_all(8)
-		style.content_margin_left = 10
+		style.border_width_bottom = 1 if state == "pressed" else 4
+		style.set_corner_radius_all(16)
+		style.content_margin_left = 12
 		b.add_theme_stylebox_override(state, style)
-		b.add_theme_color_override("font_" + ("" if state == "normal" else state+"_") + "color", INK if bright else PAPER)
+		b.add_theme_color_override("font_" + ("" if normal else state+"_") + "color", text)
 	if index == -1:
 		b.pressed.connect(hud.close_dialogue)
 	else:
@@ -229,9 +235,6 @@ func _options() -> void:
 			if count > 3:
 				rect = Rect2(785+(i%2)*185, 255+floori(i/2.)*70, 175, 61)
 			_button(_option(i),rect,i,icon,count==1)
-			if game.table == Game.Table.ROULETTE:
-				var style := buttons[i].get_theme_stylebox("normal") as StyleBoxFlat
-				style.bg_color = Color(["#9e2435", "#090d14", "#0d6454"][i])
 
 
 func _outcome() -> String:
@@ -249,6 +252,7 @@ func _outcome() -> String:
 
 
 func _refresh() -> void:
+	miu.react(game)
 	progress.visible = game.phase == Game.Phase.MOVING
 	progress.value = 0.
 	rounds.text = tr("CLUB_ROUND").format({"n":game.history.size() + int(game.phase != Game.Phase.RESULT)})

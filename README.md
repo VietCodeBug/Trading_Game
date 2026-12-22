@@ -2,7 +2,7 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-[**Chơi sáu trò 3D tại Second Chance**](Docs/Margin-Bay/Second-Chance/Games/README.md) · [Xem video](Docs/Margin-Bay/Second-Chance/Games/play.mp4?raw=true)
+[**Second Chance · Sáu trò 3D cùng mèo Miu**](Docs/Margin-Bay/Second-Chance/Games/README.md) · [Xem video](Docs/Margin-Bay/Second-Chance/Games/play.mp4?raw=true)
 
 [![Bầu cua tại Second Chance](Docs/Margin-Bay/Second-Chance/Games/lucky.jpg)](Docs/Margin-Bay/Second-Chance/Games/README.md)
 

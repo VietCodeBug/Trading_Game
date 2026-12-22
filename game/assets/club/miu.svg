@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="420" viewBox="0 0 160 140" stroke="#402e44" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="#fff2db">
+  <!-- Calico kitten leaning over the rail -->
+  <path d="M35 119Q25 136 54 134H114Q137 133 125 118L103 96H56Z" fill="#316590"/>
+  <path d="M43 110L80 130L119 110" fill="none" stroke="#95dbda"/>
+  <path d="M28 69Q21 50 25 29Q27 19 39 24L65 42L104 40L130 24Q139 21 139 35L135 73C158 131 4 136 28 69Z"/>
+  <path d="M28 67Q23 37 29 27Q34 22 48 34L68 47L48 63Z" stroke="none" fill="#fcad5d"/>
+  <path d="M105 52L130 28Q144 18 133 74Z" stroke="none" fill="#58405a"/>
+  <path d="M34 51Q29 24 39 36L53 51M116 48L130 36L129 56" stroke="none" fill="#ff9895"/>
+  <path d="M114 111Q126 103 133 92C145 75 126 40 95 42L72 45L34 76Q23 108 64 115Q89 121 114 111" stroke="none"/>
+  <path d="M34 61Q55 47 74 44C81 61 53 71 34 61" fill="#f8ae60" stroke="none"/>
+  <path d="M105 44Q125 44 132 66Q113 66 105 44" fill="#58405a" stroke="none"/>
+  <path d="M26 72Q21 55 42 49M115 47Q142 51 136 71" fill="none"/>
+  <path d="M25 71C7 112 61 118 82 118C120 118 153 102 136 70" fill="none"/>
+  <path d="M25 81L9 77M25 89L7 91M28 96L15 103M136 80L152 75M137 88L154 89M134 96L148 102" stroke="#ffe8c6" stroke-width="3"/>
+  <ellipse cx="43" cy="89" rx="10" ry="6" fill="#ff9d9f" stroke="none"/>
+  <ellipse cx="117" cy="89" rx="10" ry="6" fill="#ff9d9f" stroke="none"/>
+  <path d="M40 88L38 91M45 88L43 91M115 88L113 91M120 88L118 91" stroke="#fff1ce" stroke-width="2"/>
+  <path d="M75 113Q54 102 56 117Q56 133 75 124L85 124Q107 132 105 115Q104 102 85 114Z" fill="#fc687c" stroke-width="3"/>
+  <circle cx="80" cy="120" r="9" fill="#ffc359" stroke-width="3"/>
+  <path d="M80 129V124" stroke-width="3"/>
+  <path d="M14 134H146" stroke="#ffcf80" stroke-width="6"/>
+  <path d="M27 128C26 108 58 108 58 127C58 141 28 141 27 128ZM102 127C102 107 134 109 133 127C132 141 102 141 102 127Z" stroke-width="3.5"/>
+  <path d="M37 129V135M46 130V136M113 129V135M122 129V135" stroke-width="2.5"/>
+  <!-- Sailor cap and the club diamond -->
+  <g transform="rotate(-9 78 35)">
+    <path d="M48 37Q24 27 48 14Q73 0 100 12Q130 25 106 36Z" fill="#fff9ef"/>
+    <path d="M42 26Q75 1 114 26" stroke="#b0dedc" stroke-width="4" fill="none"/>
+    <path d="M46 30Q78 17 110 31L107 43Q78 35 50 43Z" fill="#295475"/>
+    <path d="M48 41Q80 32 108 42Q106 52 80 51Q55 52 48 41Z" fill="#213954"/>
+    <path d="M78 18L87 29L78 41L69 29Z" fill="#ffbb53" stroke-width="3"/>
+    <path d="M78 24L82 29L78 35L74 29Z" fill="#fff6d7" stroke="none"/>
+  </g>
+</svg>

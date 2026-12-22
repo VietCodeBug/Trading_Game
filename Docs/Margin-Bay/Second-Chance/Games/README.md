@@ -1,8 +1,10 @@
-# Second Chance · Sáu bàn chơi 3D
+# Second Chance · Đêm hội cùng Miu
 
 [![Chơi thử trong Godot](play.gif)](play.mp4?raw=true)
 
 [Xem video đủ sáu bàn](play.mp4?raw=true) · [Mặt tiền và đường vào sảnh](../README.md) · [Máy quay tiếng Anh](held-en.jpg) · [Kết quả tài xỉu](dice.jpg)
+
+Miu là chú mèo tam thể đội mũ thủy thủ ở góc trái bàn. Miu nháy mắt khi bạn có thể giữ trục, nghiêng đầu khi trượt và nhảy mừng khi bạn ghi điểm. Dấu chân khoanh tròn chỉ ván hiện tại. Sau mỗi ván, điểm hiện ngay dưới dấu chân.
 
 Ghé chợ đêm Khu B từ **18:00 đến trước 03:00**, vào Second Chance, đến gần bàn và nhấn **E**. Dùng chuột hoặc phím số hiển thị trên nút. Nhấn **Esc** để rời bàn kể cả khi đang quay.
 
@@ -42,7 +44,7 @@ Mỗi lượt gồm **5 ván**. Một lần trong lượt, nếu trượt, bạn
 
 Mỗi bàn mở một góc cận cảnh 3D riêng. Thuật toán rút kết quả một lần, hoạt ảnh đưa mô hình về đúng kết quả đó. Các vật trang trí trong sảnh vẫn ở vị trí cũ.
 
-Ảnh và video ghi trực tiếp trong Godot 4.7.2 trên Linux, Compatibility, llvmpipe. Clip dùng thao tác tự động và seed cố định để kiểm tra, không thu âm. Bản chơi dùng bộ sinh số ngẫu nhiên riêng. Chưa đo FPS Windows.
+Ảnh và video ghi trực tiếp trong Godot 4.7.2 trên Linux, Compatibility, llvmpipe. Clip dùng thao tác tự động và seed cố định để kiểm tra, không thu âm. Bản chơi dùng bộ sinh số ngẫu nhiên riêng. [Ảnh thử trên màn hình nhỏ bằng tiếng Anh](small-en.jpg) dùng khung hình game 768 × 480 trong cửa sổ 854 × 480. Chưa đo FPS Windows.
 
 [Luật và điểm](../../../../game/city/second_chance.gd) · [Mô hình chuyển động](../../../../game/ui/club_stage.gd) · [Nguồn Blender](../../../../art_source/club_games.py)
 

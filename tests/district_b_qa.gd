@@ -1,6 +1,7 @@
 extends "res://tests/district_a_qa.gd"
 
 const Rules := preload("res://game/city/second_chance.gd")
+const Miu := preload("res://game/ui/club_mascot.gd")
 
 
 func _run() -> void:
@@ -61,19 +62,29 @@ func _run() -> void:
 	for i in 6:
 		var shown := _interact_at("bay:" + str(i)) and player.dialogue_open
 		await _frames(2)
+		var miu: Miu = hud.club_panel.miu
+		_check("B07M", miu.mood == Miu.Mood.WATCH and miu.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+				"Mascot starts idle and ignores mouse input at table %d" % i)
 		_key(KEY_1)
+		_check("B07W", miu.mood == Miu.Mood.WAIT, "Miu watches the draw at table %d" % i)
 		var draw := bay.games.values.duplicate()
 		_key(KEY_2)
 		_check("B07A", shown and bay.games.phase == Rules.Phase.MOVING and bay.games.values == draw
 				and not hud.dialogue_panel.visible, "No duplicate draw during animation %d" % i)
 		await _frames(180)
 		if bay.games.phase == Rules.Phase.HOLD:
+			_check("B07K", miu.mood == Miu.Mood.WINK, "Miu signals the hold phase")
 			_key(KEY_1)
 			_key(KEY_4)
 			await _frames(115)
 			_check("B07H", draw[0] == bay.games.values[0], "Held reel is unchanged")
 		_check("B07", bay.games.phase == Rules.Phase.RESULT and bay.games.history.size() == 1
 				and hud.club_panel.visible and player.dialogue_open, "Exactly one result for table %d" % i)
+		var reaction := Miu.Mood.CHEER if bay.games.history.back() else Miu.Mood.TILT
+		_check("B07R", miu.mood == reaction
+				and not miu.get_global_rect().intersects(hud.club_panel.status.get_global_rect())
+				and not miu.get_global_rect().intersects(hud.club_panel.ticker.get_global_rect()),
+				"Miu reacts to the actual points and keeps the outcome clear at table %d" % i)
 		_check("B07V", _visible_result(hud.club_panel.stage, bay.games),
 				"3D pieces agree with scored values at table %d" % i)
 		_key(KEY_ESCAPE)

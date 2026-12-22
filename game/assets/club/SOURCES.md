@@ -1,6 +1,8 @@
 # Second Chance · Playable pieces
 
-The ten SVG illustrations, enamel shader and moving props are original project artwork. The fruit and animal decals are shared by the controls and the meshes.
+The ten illustrated symbols, Miu the calico sailor, paw stamps, night-market backdrop, enamel shader and moving props are original project artwork. The fruit and animal decals are shared by the controls and the meshes.
+
+The animated face and reactions live in `game/ui/club_mascot.gd`. They read the table phase and score, take no input and never draw random values. Keep the expression anchors in sync with the 160 × 140 viewBox of `miu.svg`.
 
 Rebuild `pieces.glb` with Blender 4.3 from the repository root.
 
