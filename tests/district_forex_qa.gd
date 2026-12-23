@@ -114,7 +114,7 @@ func _test_room_101() -> void:
 	var bed_used := _use_furniture("FurnBed")
 	await _frames(4)
 	hud.open_phone_app("invest")
-	var phone_available: bool = _press(hud.phone_screens["invest"], "EUR/USD · Báo giá và nhật ký") and hud.phone_screens["forex"].visible
+	var phone_available: bool = _press(hud.phone_screens["invest"], "EUR/USD") and hud.phone_screens["forex"].visible
 	var journal: Node = hud.phone_screens["forex"]
 	var chart_match := _has_label(journal, "1,0802") and _has_label(journal, "$19,79")
 	hud.open_phone_app("news")

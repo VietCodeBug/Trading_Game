@@ -109,11 +109,8 @@ var _fridge_expiry_labels: Array[Label] = []
 var _fridge_use_buttons: Array[Button] = []
 var _jobs_button: Button
 var _jobs_progress: Label
-var _stock_limit_box: PanelContainer
-var _stock_limit_title: Label
 var _stock_stop: LineEdit
 var _stock_target: LineEdit
-var _stock_limit_index := -1
 var _forex_terminal_overlay: ColorRect
 var _forex_news: VBoxContainer
 var _phone_art_atlases: Dictionary = {}
@@ -122,12 +119,12 @@ var _phone_art_atlases: Dictionary = {}
 var _stocks: Array[Dictionary] = []
 var _selected_stock_idx: int = 0
 var _stock_tick_acc: float = 0.0
-var tradex_chart_ctrl: TradeXChartControl
-var lbl_tradex_portfolio: Label
+const TradeMobile := preload("res://game/ui/tradex_mobile.gd")
+var tradex: TradeMobile
 var lbl_tradex_cash: Label
-var lbl_tradex_chart_title: Label
-var lbl_tradex_chart_price: Label
-var _stock_ui_rows: Array[Dictionary] = []
+var _trade_dim: ColorRect
+var _wallpaper: TextureRect
+var _nav_buttons: Array[Button] = []
 
 # Android App 2: VibeMusic (Lo-Fi Player)
 var music_art_ctrl: AlbumArtControl
@@ -237,7 +234,7 @@ const HARBOR_WALLPAPER := "res://game/assets/ui/margin_bay_wallpaper.webp"
 const RoomFridge := preload("res://game/city/district_fridge.gd")
 
 const PHONE_APPS: Array[Dictionary] = [
-	{"id": "invest", "label": "TradeX", "file": "harbor_trade.svg", "color": Color("#c7d6ac"), "glyph": "↗"},
+	{"id": "invest", "label": "TradeX", "file": "tradex.svg", "color": Color("#f6c64d"), "glyph": "↗"},
 	{"id": "music", "label": "VibeMusic", "file": "harbor_vibe.svg", "color": Color("#dcbd9e"), "glyph": "♫"},
 	{"id": "food", "label": "GrabBite", "file": "harbor_bite.svg", "color": Color("#e6bb7d"), "glyph": "🍜"},
 	{"id": "shop", "label": "ShopZone", "file": "harbor_shop.svg", "color": Color("#afc9c9"), "glyph": "▣"},
@@ -524,8 +521,9 @@ func _process(delta: float) -> void:
 			_refresh_survival_bars()
 			_refresh_settings_ui()
 		_update_toast_anchor(is_menu)
+	_trade_dim.visible = show_phone and _active_phone_screen in ["invest", "forex"]
 	if gameplay_layer != null:
-		gameplay_layer.visible = not is_menu and not is_dlg
+		gameplay_layer.visible = not is_menu and not is_dlg and not _trade_dim.visible
 	if dev_drawer != null and dev_drawer.visible != is_dev:
 		dev_drawer.visible = is_dev
 	if phone_panel != null and phone_panel.visible != show_phone:
@@ -1006,6 +1004,8 @@ func _on_player_state_changed() -> void:
 
 
 func _on_player_stats_changed() -> void:
+	if tradex and tradex.is_visible_in_tree():
+		tradex.update_cash(_p_int("cash", 420))
 	_refresh_survival_bars()
 	_update_header_live()
 
@@ -1052,6 +1052,9 @@ func _update_prompt_position() -> void:
 func _update_toast_anchor(menu_vis: bool) -> void:
 	if toast_panel == null:
 		return
+	var portrait := phone_panel and phone_panel.visible and (_active_phone_screen == "forex" or (_active_phone_screen == "invest" and not tradex.wide))
+	toast_panel.offset_left = -445 if portrait else -235
+	toast_panel.offset_right = 25 if portrait else 235
 	if menu_vis:
 		toast_panel.anchor_top = 1.0
 		toast_panel.anchor_bottom = 1.0
@@ -1676,6 +1679,11 @@ func _trigger_dialogue_choice(idx: int) -> void:
 # ------------------------------------------------------------------------------
 func _build_android_smartphone_overlay() -> void:
 	# Outer Dark Titanium Smartphone Chassis (330 x 610px)
+	_trade_dim = ColorRect.new()
+	_trade_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_trade_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trade_dim.hide()
+	hud_root.add_child(_trade_dim)
 	phone_panel = PanelContainer.new()
 	phone_panel.name = "PhoneAndroidOverlay"
 	phone_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
@@ -1716,6 +1724,7 @@ func _build_android_smartphone_overlay() -> void:
 	oled_frame.add_child(screen_stack)
 
 	var wallpaper := TextureRect.new()
+	_wallpaper = wallpaper
 	wallpaper.name = "AndroidWallpaper"
 	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wallpaper.texture = _load_ui_texture(HARBOR_WALLPAPER)
@@ -1841,6 +1850,7 @@ func _build_android_smartphone_overlay() -> void:
 		_set_phone_open_safe(false)
 	)
 	nav_hb.add_child(btn_close)
+	_nav_buttons = [btn_back, btn_home, btn_close]
 
 	# Sleek Android bottom gesture pill
 	var pill_c := CenterContainer.new()
@@ -2341,127 +2351,34 @@ func _tick_tradex_market() -> void:
 
 
 func _build_android_app_invest() -> Control:
-	var shell: Array = _make_app_shell("📈 TradeX · Đầu Tư", Color("#10b981"), Color("#0a241d"))
-	var root: Control = shell[0] as Control
-	var hdr_hb: HBoxContainer = shell[1] as HBoxContainer
-	var body_margin: MarginContainer = shell[2] as MarginContainer
+	tradex = TradeMobile.new()
+	tradex.setup(self)
+	_stock_stop = tradex.stop
+	_stock_target = tradex.target
+	lbl_tradex_cash = tradex.cash
+	return tradex
 
-	lbl_tradex_portfolio = _make_label("CP: $0", 11, Color("#6ee7b7"), font_bold)
-	hdr_hb.add_child(lbl_tradex_portfolio)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body_margin.add_child(scroll)
-
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 8)
-	scroll.add_child(vb)
-	lbl_tradex_cash = _make_label("", 15, Color("#b9f4d8"), font_bold)
-	vb.add_child(lbl_tradex_cash)
-	if _forex:
-		var forex_button := _make_button("EUR/USD · Báo giá và nhật ký", 12, 36)
-		_style_button(forex_button, true, Color("#43cfa4"))
-		forex_button.pressed.connect(func() -> void: _open_phone_screen("forex"))
-		vb.add_child(forex_button)
-
-	# Featured Candlestick / Sparkline Chart Card
-	var chart_card := PanelContainer.new()
-	chart_card.add_theme_stylebox_override("panel", _flat_style(Color("#070d15"), 10, Color(0.14, 0.34, 0.28, 0.80), 1, 8, 7))
-	vb.add_child(chart_card)
-
-	var cvb := VBoxContainer.new()
-	cvb.add_theme_constant_override("separation", 4)
-	chart_card.add_child(cvb)
-
-	var chdr := HBoxContainer.new()
-	cvb.add_child(chdr)
-	lbl_tradex_chart_title = _make_label("BTC-M · Biểu đồ nến trực tiếp", 11, Color("#6ee7b7"), font_bold)
-	lbl_tradex_chart_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chdr.add_child(lbl_tradex_chart_title)
-	lbl_tradex_chart_price = _make_label("$115.0", 12, Color("#ffffff"), font_black)
-	chdr.add_child(lbl_tradex_chart_price)
-
-	tradex_chart_ctrl = TradeXChartControl.new()
-	tradex_chart_ctrl.custom_minimum_size = Vector2(0, 96)
-	tradex_chart_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cvb.add_child(tradex_chart_ctrl)
-	_build_stock_limits(vb)
-
-	# 3 Live-Ticking Stock Rows
-	_stock_ui_rows.clear()
-	for i: int in range(_stocks.size()):
-		var st: Dictionary = _stocks[i]
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.105, 0.155, 0.94), 9, Color(0.20, 0.32, 0.45, 0.60), 1, 9, 7))
-		vb.add_child(card)
-
-		var svb := VBoxContainer.new()
-		svb.add_theme_constant_override("separation", 5)
-		card.add_child(svb)
-
-		var top_hb := HBoxContainer.new()
-		top_hb.add_theme_constant_override("separation", 6)
-		svb.add_child(top_hb)
-
-		var sym_btn := _make_button(str(st["sym"]), 11, 24)
-		sym_btn.custom_minimum_size = Vector2(72, 24)
-		var sidx: int = i
-		sym_btn.pressed.connect(func() -> void:
-			_play_ui_sfx("ui_click")
-			_selected_stock_idx = sidx
-			_refresh_tradex_ui()
-		)
-		top_hb.add_child(sym_btn)
-
-		var mini_spark := MiniSparklineControl.new()
-		mini_spark.custom_minimum_size = Vector2(68, 22)
-		mini_spark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top_hb.add_child(mini_spark)
-
-		var lbl_price := _make_label("$115", 12, Color("#ffffff"), font_black)
-		top_hb.add_child(lbl_price)
-
-		var lbl_pct := _make_label("+0.0%", 10, Color("#4ade80"), font_bold)
-		lbl_pct.custom_minimum_size = Vector2(46, 0)
-		lbl_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		top_hb.add_child(lbl_pct)
-
-		var mid_lbl := _make_label("Đang giữ: 0 CP", 10, Color("#94a3b8"), font_semibold)
-		svb.add_child(mid_lbl)
-
-		var act_hb := HBoxContainer.new()
-		act_hb.add_theme_constant_override("separation", 6)
-		svb.add_child(act_hb)
-
-		var btn_buy := _make_button("Mua 1", 11, 27)
-		btn_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_button(btn_buy, true, Color("#10b981"))
-		btn_buy.pressed.connect(func() -> void:
-			_trade_stock(sidx, true)
-		)
-		act_hb.add_child(btn_buy)
-
-		var btn_sell := _make_button("Bán 1", 11, 27)
-		btn_sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_button(btn_sell, false, Color("#f43f5e"))
-		btn_sell.pressed.connect(func() -> void:
-			_trade_stock(sidx, false)
-		)
-		act_hb.add_child(btn_sell)
-
-		_stock_ui_rows.append({
-			"card": card,
-			"sym_btn": sym_btn,
-			"spark": mini_spark,
-			"price": lbl_price,
-			"pct": lbl_pct,
-			"owned": mid_lbl,
-		})
-
-	return root
+func _fit_phone() -> void:
+	var trading := _active_phone_screen in ["invest", "forex"]
+	var landscape := _active_phone_screen == "invest" and tradex.wide
+	var frame := Vector2(436,756) if trading else Vector2(330,610)
+	var right := 36 if trading else 24
+	if landscape:
+		frame = Vector2(1080,680)
+	phone_panel.set_anchors_preset(Control.PRESET_CENTER if landscape else Control.PRESET_CENTER_RIGHT)
+	phone_panel.offset_right = frame.x/2. if landscape else -right
+	phone_panel.offset_left = phone_panel.offset_right - frame.x
+	phone_panel.offset_top = -frame.y/2.
+	phone_panel.offset_bottom = frame.y/2.
+	_trade_dim.color = Color(.02,.03,.06,.67 if landscape else .36)
+	_wallpaper.visible = not trading
+	_update_toast_anchor(_is_menu_open())
+	var keys := ["TX_BACK","TX_HOME","TX_CLOSE"]
+	var standard := ["◀ Quay lại","● Home","✕ Cất máy"]
+	for i in _nav_buttons.size():
+		_nav_buttons[i].text = keys[i] if trading else standard[i]
+		_nav_buttons[i].add_theme_font_size_override("font_size", 12 if trading else 10)
 
 
 func _trade_stock(stock_idx: int, is_buy: bool) -> void:
@@ -2475,56 +2392,22 @@ func _trade_stock(stock_idx: int, is_buy: bool) -> void:
 
 	if is_buy:
 		if cash_val < price_int:
-			_show_toast("Không đủ tiền mua 1 %s (cần $%d)!" % [sym, price_int], Color("#f87171"))
+			_show_toast(tr("TX_FUNDS"), Color("#f87171"))
 			return
 		var prev_total_cost: float = float(st["avg_cost"]) * float(shares)
 		shares += 1
 		st["shares"] = shares
 		st["avg_cost"] = (prev_total_cost + float(price_int)) / float(shares)
-		_apply_cash_and_mood(-price_int, 2.0, "📈 Đã mua 1 %s giá $%d!" % [sym, price_int], Color("#4ade80"))
+		_apply_cash_and_mood(-price_int, 2.0, tr("TX_BOUGHT").format({"sym":sym, "price":price_int}), Color("#4ade80"))
 	else:
 		if shares <= 0:
-			_show_toast("Bạn chưa sở hữu cổ phiếu %s nào để bán!" % sym, Color("#f59e0b"))
+			_show_toast(tr("TX_EMPTY").format({"sym":sym}), Color("#f59e0b"))
 			return
-		_sell_stock(st, 1, price_int, "Bán tay")
+		_sell_stock(st, 1, price_int, tr("TX_MANUAL"))
 
 	_selected_stock_idx = stock_idx
 	_refresh_tradex_ui()
 	_refresh_phone_ui()
-
-
-func _build_stock_limits(parent: VBoxContainer) -> void:
-	_stock_limit_box = PanelContainer.new()
-	_stock_limit_box.add_theme_stylebox_override("panel", _flat_style(Color("#19302d"), 5, Color("#628c79"), 1, 8, 7))
-	parent.add_child(_stock_limit_box)
-	var column := VBoxContainer.new()
-	_stock_limit_box.add_child(column)
-	_stock_limit_title = _make_label("", 11, Color("#e7ddba"), font_bold)
-	column.add_child(_stock_limit_title)
-	var fields := HBoxContainer.new()
-	column.add_child(fields)
-	_stock_stop = _stock_price_field(fields, "Cắt lỗ · SL", Color("#f0af9e"))
-	_stock_target = _stock_price_field(fields, "Chốt lời · TP", Color("#a7d9bd"))
-	var save := _make_button("Lưu", 11, 27)
-	_style_button(save, true, Color("#a7d9bd"))
-	save.pressed.connect(_save_stock_limits)
-	fields.add_child(save)
-	column.add_child(_make_label("Theo giá khớp USD. Ô trống sẽ bỏ mức.", 10, Color("#aac1af")))
-	_stock_limit_box.hide()
-
-
-func _stock_price_field(parent: HBoxContainer, caption: String, color: Color) -> LineEdit:
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(column)
-	column.add_child(_make_label(caption, 10, color))
-	var field := LineEdit.new()
-	field.placeholder_text = "$"
-	field.max_length = 6
-	field.custom_minimum_size.y = 27
-	field.add_theme_font_size_override("font_size", 11)
-	column.add_child(field)
-	return field
 
 
 func _save_stock_limits() -> void:
@@ -2533,15 +2416,15 @@ func _save_stock_limits() -> void:
 	var target := _whole_stock_price(_stock_target.text)
 	var price := roundi(float(st.price))
 	if stop < 0 or target < 0 or (stop > 0 and stop >= price) or (target > 0 and target <= price):
-		_show_toast("TradeX · Nhập số USD nguyên. SL dưới $%d, TP trên $%d." % [price, price], Color("#f0af9e"))
+		_show_toast(tr("TX_INVALID").format({"price":price}), Color("#f0af9e"))
 		return
 	if int(st.shares) <= 0:
 		return
 	st["stop"] = stop
 	st["target"] = target
-	_stock_limit_index = -1
+	tradex.discard_limits(st.sym)
 	_refresh_tradex_ui()
-	_show_toast("TradeX · Đã lưu mức thoát %s." % st.sym, Color("#a7d9bd"))
+	_show_toast(tr("TX_SAVED").format({"sym":st.sym}), Color("#a7d9bd"))
 
 
 func _whole_stock_price(value: String) -> int:
@@ -2560,9 +2443,9 @@ func _check_stock_limits(stock: Dictionary) -> void:
 	var stop := int(stock.get("stop", 0))
 	var target := int(stock.get("target", 0))
 	if stop > 0 and price <= stop:
-		_sell_stock(stock, int(stock.shares), price, "Cắt lỗ")
+		_sell_stock(stock, int(stock.shares), price, tr("TX_SL"))
 	elif target > 0 and price >= target:
-		_sell_stock(stock, int(stock.shares), price, "Chốt lời")
+		_sell_stock(stock, int(stock.shares), price, tr("TX_TP"))
 
 
 func _sell_stock(stock: Dictionary, count: int, price: int, reason: String) -> void:
@@ -2572,7 +2455,7 @@ func _sell_stock(stock: Dictionary, count: int, price: int, reason: String) -> v
 		stock["avg_cost"] = 0.0
 		stock.erase("stop")
 		stock.erase("target")
-		_stock_limit_index = -1
+		tradex.discard_limits(stock.sym)
 	var tint := Color("#a7d9bd") if profit >= 0.0 else Color("#f0af9e")
 	_apply_cash_and_mood(price * count, 5.0 if profit >= 0.0 else -3.0,
 		"TradeX · %s %d %s @ $%d · P/L %+.0f" % [reason, count, stock.sym, price, profit], tint)
@@ -2588,66 +2471,8 @@ func _apply_cash_and_mood(delta_cash: int, delta_mood: float, toast_msg: String,
 
 
 func _refresh_tradex_ui() -> void:
-	var total_val: float = 0.0
-	for i: int in range(_stocks.size()):
-		var st: Dictionary = _stocks[i]
-		var price: float = float(st["price"])
-		var base_p: float = float(st["base"])
-		var pct: float = ((price - base_p) / maxf(1.0, base_p)) * 100.0
-		var shares: int = int(st["shares"])
-		var avg_c: float = float(st["avg_cost"])
-		total_val += price * float(shares)
-
-		if i < _stock_ui_rows.size():
-			var row: Dictionary = _stock_ui_rows[i]
-			var is_sel: bool = (i == _selected_stock_idx)
-			var up: bool = (pct >= 0.0)
-			var col: Color = Color("#4ade80") if up else Color("#fb7185")
-			var card: PanelContainer = row["card"] as PanelContainer
-			card.add_theme_stylebox_override("panel", _flat_style(Color(0.075, 0.115, 0.165, 0.96) if is_sel else Color(0.065, 0.095, 0.14, 0.92), 9, Color("#10b981") if is_sel else Color(0.18, 0.28, 0.40, 0.55), 2 if is_sel else 1, 9, 7))
-			_style_button(row["sym_btn"] as Button, is_sel, Color("#10b981"))
-			(row["price"] as Label).text = "$%.1f" % price
-			var lbl_pct: Label = row["pct"] as Label
-			lbl_pct.text = ("%+.1f%%" % pct)
-			lbl_pct.add_theme_color_override("font_color", col)
-			var owned_lbl: Label = row["owned"] as Label
-			if shares > 0:
-				var pnl: float = (price - avg_c) * float(shares)
-				owned_lbl.text = "Đang giữ: %d CP · Vốn $%.1f · Lãi/Lỗ %+.1f$" % [shares, avg_c, pnl]
-				owned_lbl.add_theme_color_override("font_color", Color("#86efac") if pnl >= 0.0 else Color("#fca5a5"))
-			else:
-				owned_lbl.text = "Đang giữ: 0 CP · Bấm mã để xem biểu đồ nến"
-				owned_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
-			var spark: MiniSparklineControl = row["spark"] as MiniSparklineControl
-			spark.candles = st["candles"] as Array
-			spark.accent_color = col
-			spark.queue_redraw()
-
-	if lbl_tradex_portfolio != null:
-		lbl_tradex_portfolio.text = tr("TRADEX_SHARES").format({"value":roundi(total_val)})
-
-	if _selected_stock_idx >= 0 and _selected_stock_idx < _stocks.size():
-		var sel: Dictionary = _stocks[_selected_stock_idx]
-		if _stock_limit_box != null:
-			_stock_limit_box.visible = int(sel.shares) > 0
-			_stock_limit_title.text = "%s  /  THOÁT TOÀN BỘ VỊ THẾ" % sel.sym
-			if _stock_limit_index != _selected_stock_idx:
-				_stock_limit_index = _selected_stock_idx
-				var sl := int(sel.get("stop", 0))
-				var tp := int(sel.get("target", 0))
-				_stock_stop.text = str(sl) if sl > 0 else ""
-				_stock_target.text = str(tp) if tp > 0 else ""
-		var sp: float = float(sel["price"])
-		var sb: float = float(sel["base"])
-		var spct: float = ((sp - sb) / maxf(1.0, sb)) * 100.0
-		if lbl_tradex_chart_title != null:
-			lbl_tradex_chart_title.text = "%s (%s)" % [str(sel["sym"]), str(sel["name"])]
-		if lbl_tradex_chart_price != null:
-			lbl_tradex_chart_price.text = "$%.1f (%+.1f%%)" % [sp, spct]
-			lbl_tradex_chart_price.add_theme_color_override("font_color", Color("#4ade80") if spct >= 0.0 else Color("#fb7185"))
-		if tradex_chart_ctrl != null:
-			tradex_chart_ctrl.candles = sel["candles"] as Array
-			tradex_chart_ctrl.queue_redraw()
+	if tradex:
+		tradex.refresh()
 
 
 # ------------------------------------------------------------------------------
@@ -3279,11 +3104,22 @@ func _news_card(section: String, headline: String, body: String, photo: Texture2
 
 
 func _build_android_app_forex() -> Control:
-	var shell := _make_app_shell("TradeX · EUR/USD", Color("#8ef1cb"), Color("#15283a"))
+	var page := PanelContainer.new()
+	page.add_theme_stylebox_override("panel", _flat_style(TradeMobile.BG, 0, Color.TRANSPARENT, 0, 0, 0))
+	var layout := VBoxContainer.new()
+	page.add_child(layout)
+	var header := TradeMobile.Header.new()
+	header.setup(self, true)
+	layout.add_child(header)
+	var padding := MarginContainer.new()
+	padding.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side in ["top","bottom","left","right"]:
+		padding.add_theme_constant_override("margin_" + side, 16)
+	layout.add_child(padding)
 	var fx_panel := ForexPanel.new()
 	fx_panel.setup(_forex)
-	shell[2].add_child(fx_panel)
-	return shell[0]
+	padding.add_child(fx_panel)
+	return page
 
 
 func _build_forex_terminal() -> void:
@@ -3371,6 +3207,7 @@ func _open_phone_screen(screen_id: String) -> void:
 	if not phone_screens.has(screen_id):
 		screen_id = "home"
 	_active_phone_screen = screen_id
+	_fit_phone()
 	for k: Variant in phone_screens.keys():
 		var ks: String = str(k)
 		(phone_screens[k] as Control).visible = (ks == screen_id)
@@ -3403,8 +3240,8 @@ func _refresh_phone_ui() -> void:
 		lbl_phone_clock.text = clock_s
 	if lbl_phone_cash != null:
 		lbl_phone_cash.text = "$%d" % cash_val
-	if lbl_tradex_cash != null and _active_phone_screen == "invest":
-		lbl_tradex_cash.text = tr("TRADEX_CASH").format({"cash":cash_val})
+	if tradex and _active_phone_screen == "invest":
+		tradex.update_cash(cash_val)
 	if lbl_phone_hero_clock != null:
 		lbl_phone_hero_clock.text = clock_s
 	if lbl_phone_hero_weather != null:
@@ -4690,7 +4527,7 @@ func draw_vector_blip(canvas: Control, center: Vector2, radius: float, col: Colo
 
 
 # ==============================================================================
-# Inner Classes: Crosshair, Android Wallpaper, Punch-Hole Camera, TradeX Charts,
+# Inner Classes: Crosshair, Android Wallpaper, Punch-Hole Camera,
 #                VibeMusic Album Art, Compact Radar, Full Map
 # ==============================================================================
 class CarryIcon:
@@ -4776,90 +4613,6 @@ class PunchHoleCameraControl:
 		draw_arc(c, 6.2, 0.0, TAU, 20, Color(0.22, 0.30, 0.42, 0.80), 1.1, true)
 		draw_circle(c, 3.2, Color("#0f1c30"))
 		draw_circle(c + Vector2(-1.4, -1.4), 1.2, Color(0.55, 0.82, 1.0, 0.75))
-
-
-class TradeXChartControl:
-	extends Control
-
-	var candles: Array = []
-
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#060b12"))
-		if candles.is_empty():
-			return
-
-		var min_p: float = 1e9
-		var max_p: float = -1e9
-		for c_v: Variant in candles:
-			var c: Dictionary = c_v as Dictionary
-			min_p = minf(min_p, float(c.get("l", 1.0)))
-			max_p = maxf(max_p, float(c.get("h", 1.0)))
-		var span: float = maxf(0.5, max_p - min_p)
-		min_p -= span * 0.08
-		max_p += span * 0.08
-		span = max_p - min_p
-
-		# Subtle horizontal grid lines
-		for g: int in range(1, 4):
-			var gy: float = size.y * (float(g) / 4.0)
-			draw_line(Vector2(0.0, gy), Vector2(size.x, gy), Color(0.18, 0.26, 0.36, 0.30), 1.0)
-
-		var n: int = candles.size()
-		var pad_x: float = 8.0
-		var step_x: float = (size.x - pad_x * 2.0) / float(maxi(1, n))
-		var body_w: float = maxf(3.0, step_x * 0.56)
-		var spark_pts := PackedVector2Array()
-
-		for i: int in range(n):
-			var c: Dictionary = candles[i] as Dictionary
-			var o: float = float(c.get("o", 1.0))
-			var h: float = float(c.get("h", 1.0))
-			var l: float = float(c.get("l", 1.0))
-			var cl: float = float(c.get("c", 1.0))
-			var cx: float = pad_x + (float(i) + 0.5) * step_x
-			var y_o: float = size.y - ((o - min_p) / span) * (size.y - 10.0) - 5.0
-			var y_h: float = size.y - ((h - min_p) / span) * (size.y - 10.0) - 5.0
-			var y_l: float = size.y - ((l - min_p) / span) * (size.y - 10.0) - 5.0
-			var y_c: float = size.y - ((cl - min_p) / span) * (size.y - 10.0) - 5.0
-			var bull: bool = cl >= o
-			var col: Color = Color("#22c55e") if bull else Color("#f43f5e")
-			draw_line(Vector2(cx, y_h), Vector2(cx, y_l), col, 1.2, true)
-			var top_y: float = minf(y_o, y_c)
-			var bh: float = maxf(2.0, absf(y_c - y_o))
-			draw_rect(Rect2(cx - body_w * 0.5, top_y, body_w, bh), col)
-			spark_pts.append(Vector2(cx, y_c))
-
-		if spark_pts.size() >= 2:
-			draw_polyline(spark_pts, Color(0.45, 0.85, 1.0, 0.72), 1.5, true)
-			var last_pt: Vector2 = spark_pts[spark_pts.size() - 1]
-			draw_line(Vector2(0.0, last_pt.y), Vector2(size.x, last_pt.y), Color(0.56, 0.90, 0.72, 0.30), 1.0)
-			draw_circle(last_pt, 3.2, Color("#ffffff"))
-
-
-class MiniSparklineControl:
-	extends Control
-
-	var candles: Array = []
-	var accent_color: Color = Color("#4ade80")
-
-	func _draw() -> void:
-		if candles.size() < 2:
-			return
-		var min_p: float = 1e9
-		var max_p: float = -1e9
-		for c_v: Variant in candles:
-			var cl: float = float((c_v as Dictionary).get("c", 1.0))
-			min_p = minf(min_p, cl)
-			max_p = maxf(max_p, cl)
-		var span: float = maxf(0.2, max_p - min_p)
-		var pts := PackedVector2Array()
-		var n: int = candles.size()
-		for i: int in range(n):
-			var cl: float = float((candles[i] as Dictionary).get("c", 1.0))
-			var px: float = (float(i) / float(n - 1)) * (size.x - 4.0) + 2.0
-			var py: float = size.y - ((cl - min_p) / span) * (size.y - 6.0) - 3.0
-			pts.append(Vector2(px, py))
-		draw_polyline(pts, accent_color, 1.8, true)
 
 
 class AlbumArtControl:

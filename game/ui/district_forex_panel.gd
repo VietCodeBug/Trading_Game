@@ -7,6 +7,8 @@ var trade: Callable
 var terminal := false
 var side := 0
 var summary: Label
+var bid: Label
+var ask: Label
 var chart: QuoteChart
 var result_card: PanelContainer
 var last_result: Label
@@ -34,18 +36,22 @@ func setup(source: ForexSession, submit: Callable = Callable()) -> void:
 	trade = submit
 	terminal = submit.is_valid()
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 7)
-	summary = _text(15 if terminal else 12, Color("#b7dfba"))
-	add_child(summary)
+	add_theme_constant_override("separation", 7 if terminal else 14)
+	if terminal:
+		summary = _text(15, Color("#b7dfba"))
+		add_child(summary)
+	else:
+		_build_phone_quotes()
 	chart = QuoteChart.new()
-	chart.custom_minimum_size.y = 116 if terminal else 85
+	chart.mobile = not terminal
+	chart.custom_minimum_size.y = 116 if terminal else 168
 	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(chart)
 	if terminal:
 		_build_trade_controls()
 	else:
-		var note := _text(11, Color("#acc2d5"))
-		note.text = "Xem báo giá và biên lai. Gửi lệnh tại bàn PC Phòng 101."
+		var note := _text(13, Color("#a8b3c3"))
+		note.text = "TX_PC"
 		add_child(note)
 	position_card = PanelContainer.new()
 	position_card.add_theme_stylebox_override("panel", _stamped_card(Color("#284238"), Color("#96b690")))
@@ -69,8 +75,41 @@ func setup(source: ForexSession, submit: Callable = Callable()) -> void:
 	history.add_child(report)
 	receipt = _text(13 if terminal else 12, Color("#f0eadb"))
 	history.add_child(receipt)
+	if not terminal:
+		position_card.add_theme_stylebox_override("panel", _stamped_card(Color("#1b232f"), Color("#12c994")))
+		result_card.add_theme_stylebox_override("panel", _stamped_card(Color("#1b232f"), Color("#f6c64d")))
+		for label in [position_summary, last_result, receipt]:
+			label.add_theme_font_size_override("font_size", 14)
+			label.add_theme_color_override("font_color", Color("#f2f5fa"))
+		report.add_theme_font_size_override("font_size", 15)
+		report.add_theme_color_override("font_color", Color("#f6c64d"))
 	session.changed.connect(_refresh)
 	_refresh()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and not terminal and session and receipt:
+		_refresh()
+
+
+func _build_phone_quotes() -> void:
+	var row := HBoxContainer.new()
+	add_child(row)
+	var title := _text(22, Color("#f2f5fa"))
+	title.text = "EUR / USD"
+	row.add_child(title)
+	var badge := _text(15, Color("#f6c64d"))
+	badge.text = "TX_DEMO"
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(badge)
+	var quotes := HBoxContainer.new()
+	add_child(quotes)
+	bid = _text(19, Color("#12c994"))
+	ask = _text(19, Color("#f95971"))
+	summary = _text(19, Color("#f2f5fa"))
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for label in [bid, ask, summary]:
+		quotes.add_child(label)
 
 
 func _build_trade_controls() -> void:
@@ -208,29 +247,38 @@ func _refresh() -> void:
 	chart.queue_redraw()
 	result_card.hide()
 	position_card.visible = has_position
-	if not started:
-		summary.text = "EUR/USD  ·  DEMO $20,00"
-		report.text = "Phiên tập tại bàn PC Phòng 101. Tin đầu sau 5 phút game, văn bản sau 35 phút."
-		receipt.text = ""
-		return
 	var prices := session.quote()
-	summary.text = "Bid %s  ·  Ask %s   |   Demo %s" % [
-		ForexSession.format_quote(prices.x), ForexSession.format_quote(prices.y), ForexSession.format_money(session.balance),
-	]
-	var note := "Phiên Rumb  /  %s" % ForexSession.format_clock(session.start_minute)
+	if not terminal:
+		bid.text = "Bid " + (ForexSession.format_quote(prices.x) if started else "—")
+		ask.text = "Ask " + (ForexSession.format_quote(prices.y) if started else "—")
+		summary.text = ForexSession.format_money(session.balance)
+	if not started:
+		if terminal:
+			summary.text = "EUR/USD  ·  DEMO $20,00"
+			report.text = "Phiên tập tại bàn PC Phòng 101. Tin đầu sau 5 phút game, văn bản sau 35 phút."
+			receipt.text = ""
+		else:
+			report.text = "TX_START"
+			receipt.text = "TX_NOTE"
+		return
+	if terminal:
+		summary.text = "Bid %s  ·  Ask %s   |   Demo %s" % [
+			ForexSession.format_quote(prices.x), ForexSession.format_quote(prices.y), ForexSession.format_money(session.balance),
+		]
+	var note := tr("TX_SESSION") + "  /  " + ForexSession.format_clock(session.start_minute)
 	if has_position:
 		var direction := int(session.position.side)
 		var exit_quote := prices.x if direction == 1 else prices.y
 		var floating := direction * (exit_quote - int(session.position.entry))
-		position_summary.text = "%s 100 EUR @ %s  ·  Ký quỹ %s\nSL %s  ·  TP %s  ·  P/L %s" % [
+		position_summary.text = "%s 100 EUR @ %s  ·  %s %s\nSL %s  ·  TP %s  ·  P/L %s" % [
 			"Long" if direction == 1 else "Short", ForexSession.format_quote(int(session.position.entry)),
-			ForexSession.format_money(int(session.position.margin)),
+			tr("TX_MARGIN"), ForexSession.format_money(int(session.position.margin)),
 			_limit_text(int(session.position.stop), "—"),
 			_limit_text(int(session.position.target), "—"),
 			ForexSession.format_money(floating),
 		]
 	else:
-		note += "\nKhông có vị thế · %d lần khớp · phí %s" % [session.fills.size(), ForexSession.format_money(ForexSession.FEE * session.fills.size())]
+		note += "\n" + tr("TX_FLAT") % [session.fills.size(), ForexSession.format_money(ForexSession.FEE * session.fills.size())]
 		if not session.fills.is_empty() and session.fills.back().kind == "exit":
 			last_result.text = _format_fill(session.fills.back())
 			result_card.show()
@@ -255,14 +303,16 @@ func _build_journal() -> String:
 	var records: Array[Dictionary] = []
 	for i in session.quote_index:
 		var news: Dictionary = ForexSession.BULLETINS[i]
-		records.append({"minute": session.start_minute + int(news.offset), "order": i, "text": "%s\n%s" % [news.title, news.source]})
+		var key := "TX_" + str(news.id).to_upper()
+		var headline := tr(key) + "\n" + tr(key + "_SOURCE")
+		records.append({"minute": session.start_minute + int(news.offset), "order": i, "text": headline})
 	for i in session.fills.size():
 		var fill := session.fills[i]
 		records.append({"minute": int(fill.minute), "order": i + ForexSession.BULLETINS.size(), "text": _format_fill(fill)})
 	records.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.order < b.order if a.minute == b.minute else a.minute < b.minute
 	)
-	var lines: PackedStringArray = ["NHẬT KÝ PHIÊN"]
+	var lines: PackedStringArray = [tr("TX_LEDGER")]
 	for record in records:
 		lines.append("%s  ·  %s" % [ForexSession.format_clock(record.minute), record.text])
 	return "\n\n".join(lines)
@@ -272,11 +322,11 @@ func _format_fill(fill: Dictionary) -> String:
 	var direction := "Long" if int(fill.side) == 1 else "Short"
 	var price := ForexSession.format_quote(int(fill.price))
 	if fill.kind == "entry":
-		return "Mở %s 100 EUR @ %s · phí vào %s" % [direction, price, ForexSession.format_money(int(fill.fee))]
-	var reason := "Stop %s" % ForexSession.format_quote(int(fill.stop)) if fill.reason == "stop" else "Đóng tay"
+		return tr("TX_ENTRY") % [direction, price, ForexSession.format_money(int(fill.fee))]
+	var reason := "Stop %s" % ForexSession.format_quote(int(fill.stop)) if fill.reason == "stop" else tr("TX_CLOSED")
 	if fill.reason == "target":
-		reason = "Chốt lời %s" % ForexSession.format_quote(int(fill.target))
-	return "%s %s · vào %s → thoát %s\nP/L giá %s · phí vào + ra %s · ròng %s\nSố dư %s" % [
+		reason = tr("TX_TP") + " " + ForexSession.format_quote(int(fill.target))
+	return (tr("TX_EXIT") + "\n" + tr("TX_RESULT") + "\n" + tr("TX_BALANCE") + " %s") % [
 		reason, direction, ForexSession.format_quote(int(fill.entry)), price,
 		ForexSession.format_money(int(fill.price_pnl)), ForexSession.format_money(int(fill.fee) * 2),
 		ForexSession.format_money(int(fill.net)), ForexSession.format_money(int(fill.balance)),
@@ -304,8 +354,12 @@ func _button(parent: Node, caption: String, action: Callable) -> Button:
 
 class QuoteChart extends Control:
 	var cursor := -1
+	var mobile := false
 
 	func _draw() -> void:
+		if mobile:
+			_draw_mobile()
+			return
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#101f1b"))
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#486454"), false)
 		for fraction in [0.28, 0.48, 0.68, 0.88]:
@@ -331,3 +385,41 @@ class QuoteChart extends Control:
 			draw_polyline(points, color, 2.2, true)
 		for point in points:
 			draw_circle(point, 3.0, color)
+
+	func _draw_mobile() -> void:
+		var ink := Color("#a8b3c3")
+		var gold := Color("#f6c64d")
+		var grid := Color("#293340")
+		var names := [tr("TX_OPEN"), tr("TX_NEWS"), tr("TX_UPDATE")]
+		var font := ThemeDB.fallback_font
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#161d28"))
+		if cursor < 0:
+			draw_line(Vector2(45,103), Vector2(size.x-45,103), grid, 2.)
+		for j in 3:
+			var x := 52. + (size.x - 104.) * j * .5
+			var tint := gold if cursor == j else ink
+			draw_string(font, Vector2(x-51, size.y-12), names[j], HORIZONTAL_ALIGNMENT_CENTER, 102, 13, tint)
+			if cursor < 0:
+				var offset := 0 if j == 0 else int(ForexSession.BULLETINS[j-1].offset)
+				draw_string(font, Vector2(x-48,75), "+%02d" % offset, HORIZONTAL_ALIGNMENT_CENTER, 96, 18, ink)
+				draw_circle(Vector2(x,103),5.,gold,true,-1.,true)
+			else:
+				draw_line(Vector2(x,14), Vector2(x,size.y-34), grid)
+		if cursor < 0:
+			draw_string(font, Vector2(0,30), tr("TX_WAIT"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, gold)
+			return
+		for j in 5:
+			var y := 16 + j*(size.y-55.)/4.
+			draw_line(Vector2(0,y), Vector2(size.x,y), grid)
+		for ask_side in [false, true]:
+			var color := Color("#f95971") if ask_side else Color("#12c994")
+			var points := PackedVector2Array()
+			for i in cursor+1:
+				var q: Vector2i = ForexSession.QUOTES[i]
+				var value := q.y if ask_side else q.x
+				var y := 16. + (10815. - value) / 18. * (size.y - 55.)
+				points.append(Vector2(52. + (size.x - 104.)*i*.5, y))
+			if points.size() > 1:
+				draw_polyline(points, color, 2.2, true)
+			for point in points:
+				draw_circle(point, 4.,color,true,-1.,true)

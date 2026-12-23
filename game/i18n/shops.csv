@@ -192,5 +192,63 @@ CLUB_TOTAL,Tổng cược {bet}  ·  Đã nhận {paid},Staked {bet}  ·  Return
 CLUB_MEALS,Lỗ {loss} đủ mua {count} tô phở ở Bếp Rita,Down {loss} · Pho at Rita’s × {count}
 CLUB_CONTINUE,Xem ván tiếp theo,Review next round
 CLUB_FRESH,Lượt mới,New set
-TRADEX_CASH,Tiền cá nhân khả dụng   ${cash},Available personal cash   ${cash}
-TRADEX_SHARES,Cổ phiếu ${value},Holdings ${value}
+TX_STOCKS,Cổ phiếu,Stocks
+TX_JOURNAL,Báo giá và nhật ký EUR/USD,EUR/USD quotes and journal
+TX_MARKET,Thị trường,Markets
+TX_POSITIONS,Vị thế,Positions
+TX_HIGH,Cao,High
+TX_LOW,Thấp,Low
+TX_SAVE,Lưu,Save
+TX_BUY,Mua 1,Buy 1
+TX_SELL,Bán 1,Sell 1
+TX_CASH,Khả dụng,Available
+TX_ASSETS,Cổ phiếu,Holdings
+TX_FILL,Giá khớp / CP,Fill per share
+TX_SHARES,CP,sh.
+TX_AVG,Giá vốn,Avg.
+TX_LAST,Giá,Price
+TX_STOP,Cắt lỗ (SL),Stop loss (SL)
+TX_TARGET,Chốt lời (TP),Take profit (TP)
+TX_EMPTY,Bạn chưa nắm giữ {sym}.,You do not hold {sym} yet.
+TX_TEN,10 nến gần nhất,Last 10 candles
+TX_TWENTY,20 nến gần nhất,Last 20 candles
+TX_MA,Trung bình 5 giá đóng cửa,5-period moving average
+TX_CANDLES,Biểu đồ nến,Candlesticks
+TX_LINE,Biểu đồ đường,Line chart
+TX_WIDE,Xoay ngang,Landscape
+TX_SMALL,Xoay dọc,Portrait
+TX_HOME,Trang chủ,Home
+TX_BACK,Quay lại,Back
+TX_CLOSE,Cất máy,Close
+TX_FUNDS,Không đủ tiền mua một cổ phiếu.,Insufficient cash for one share.
+TX_LIMIT_INFO,Khớp mức sẽ bán hết vị thế. Để trống để bỏ mức.,Exits the full position. Clear a field to remove its limit.
+TX_CAPACITY,Sức mua hiện tại · {n} CP,Buying power · {n} shares
+TX_DEMO,Số dư demo,Demo balance
+TX_PC,Xem trên điện thoại · Đặt lệnh ở PC Phòng 101,View on phone · Trade at the Room 101 PC
+TX_START,Mở phiên tập tại Phòng 101,Start a practice session in Room 101
+TX_OPEN,Mở phiên,Open
+TX_NEWS,Bản tin,Headline
+TX_UPDATE,Đính chính,Correction
+TX_WAIT,Chưa có báo giá,Waiting for quotes
+TX_NOTE,Bản tin đầu tiên xuất hiện sau 5 phút trong game. Đọc bản đính chính sau 35 phút và đối chiếu lại giá khớp với nhật ký.,The first headline arrives after 5 game minutes. Check the correction after 35 minutes and compare execution prices with the journal.
+TX_LEDGER,NHẬT KÝ PHIÊN,SESSION JOURNAL
+TX_LATEST,Mới nhất,Latest
+TX_DRAFT,Chưa lưu,Unsaved
+TX_BOUGHT,TradeX · Mua 1 {sym} giá ${price},TradeX · Bought 1 {sym} at ${price}
+TX_MANUAL,Bán tay,Manual sale
+TX_SL,Cắt lỗ,Stop loss
+TX_TP,Chốt lời,Take profit
+TX_INVALID,TradeX · Nhập USD nguyên. SL dưới ${price} và TP trên ${price}.,TradeX · Use whole dollars. SL below ${price} and TP above ${price}.
+TX_SAVED,TradeX · Đã lưu mức thoát {sym}.,TradeX · Saved exit prices for {sym}.
+TX_SESSION,Phiên Rumb,Rumb session
+TX_FLAT,Không có vị thế · %d lần khớp · phí %s,No open position · %d fills · fees %s
+TX_MARGIN,Ký quỹ,Margin
+TX_ENTRY,Mở %s 100 EUR @ %s · phí vào %s,Open %s 100 EUR @ %s · entry fee %s
+TX_CLOSED,Đóng tay,Manual close
+TX_EXIT,%s %s · vào %s → thoát %s,%s %s · entry %s → exit %s
+TX_RESULT,P/L giá %s · phí vào + ra %s · ròng %s,Gross P/L %s · total fees %s · net %s
+TX_BALANCE,Số dư,Balance
+TX_RUMB_HEADLINE,Rumb nói áp thuế lên toàn bộ hàng nhập…,Rumb announces tariffs on all imports…
+TX_RUMB_HEADLINE_SOURCE,Đài Margin Bay · họp báo trực tiếp,Margin Bay Radio · live press conference
+TX_RUMB_CANTEEN_SIGNED,Đính chính · Thuế chỉ áp cho máy bán nước tầng hai,Correction · Tariff affects only the vending machine on floor two
+TX_RUMB_CANTEEN_SIGNED_SOURCE,Ban quản lý căn tin · văn bản ký,Canteen management · signed notice
