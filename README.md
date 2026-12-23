@@ -2,9 +2,9 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-[**TradeX · Bảng giá và biểu đồ trên điện thoại**](Docs/Margin-Bay/TradeX/README.md) · [Video 15,5 giây](Docs/Margin-Bay/TradeX/tradex.mp4?raw=true) · [Màn hình dọc](Docs/Margin-Bay/TradeX/market.jpg)
+[**TradeX · Tin nóng Butin giữa ca quét phố và lệnh dầu OIL**](Docs/Margin-Bay/TradeX/README.md) · [Video 25 giây](Docs/Margin-Bay/TradeX/tradex.mp4?raw=true) · [Màn hình dọc](Docs/Margin-Bay/TradeX/market.jpg)
 
-[![TradeX · Chế độ ngang trong Godot](Docs/Margin-Bay/TradeX/wide.jpg)](Docs/Margin-Bay/TradeX/README.md)
+[![Butin lên sóng · Giá dầu phản ứng trong khi Big Al đếm vệt rác](Docs/Margin-Bay/TradeX/response.jpg)](Docs/Margin-Bay/TradeX/README.md)
 
 [**Second Chance · Một ví cho casino, TradeX và sinh hoạt**](Docs/Margin-Bay/Second-Chance/Games/Wallet/README.md) · [Video 20 giây](Docs/Margin-Bay/Second-Chance/Games/Wallet/play.mp4?raw=true) · [Chơi thử sáu bàn với Miu](Docs/Margin-Bay/Second-Chance/Games/README.md)
 

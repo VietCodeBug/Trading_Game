@@ -192,7 +192,7 @@ CLUB_TOTAL,Tổng cược {bet}  ·  Đã nhận {paid},Staked {bet}  ·  Return
 CLUB_MEALS,Lỗ {loss} đủ mua {count} tô phở ở Bếp Rita,Down {loss} · Pho at Rita’s × {count}
 CLUB_CONTINUE,Xem ván tiếp theo,Review next round
 CLUB_FRESH,Lượt mới,New set
-TX_STOCKS,Cổ phiếu,Stocks
+TX_STOCKS,Giao dịch,Trade
 TX_JOURNAL,Báo giá và nhật ký EUR/USD,EUR/USD quotes and journal
 TX_MARKET,Thị trường,Markets
 TX_POSITIONS,Vị thế,Positions
@@ -202,7 +202,7 @@ TX_SAVE,Lưu,Save
 TX_BUY,Mua 1,Buy 1
 TX_SELL,Bán 1,Sell 1
 TX_CASH,Khả dụng,Available
-TX_ASSETS,Cổ phiếu,Holdings
+TX_ASSETS,Tài sản,Holdings
 TX_FILL,Giá khớp / CP,Fill per share
 TX_SHARES,CP,sh.
 TX_AVG,Giá vốn,Avg.
@@ -220,9 +220,9 @@ TX_SMALL,Xoay dọc,Portrait
 TX_HOME,Trang chủ,Home
 TX_BACK,Quay lại,Back
 TX_CLOSE,Cất máy,Close
-TX_FUNDS,Không đủ tiền mua một cổ phiếu.,Insufficient cash for one share.
+TX_FUNDS,Không đủ tiền cho lệnh này.,Insufficient cash for this order.
 TX_LIMIT_INFO,Khớp mức sẽ bán hết vị thế. Để trống để bỏ mức.,Exits the full position. Clear a field to remove its limit.
-TX_CAPACITY,Sức mua hiện tại · {n} CP,Buying power · {n} shares
+TX_CAPACITY,Sức mua · {n} {unit},Buying power · {n} {unit}
 TX_DEMO,Số dư demo,Demo balance
 TX_PC,Xem trên điện thoại · Đặt lệnh ở PC Phòng 101,View on phone · Trade at the Room 101 PC
 TX_START,Mở phiên tập tại Phòng 101,Start a practice session in Room 101
@@ -252,3 +252,51 @@ TX_RUMB_HEADLINE,Rumb nói áp thuế lên toàn bộ hàng nhập…,Rumb annou
 TX_RUMB_HEADLINE_SOURCE,Đài Margin Bay · họp báo trực tiếp,Margin Bay Radio · live press conference
 TX_RUMB_CANTEEN_SIGNED,Đính chính · Thuế chỉ áp cho máy bán nước tầng hai,Correction · Tariff affects only the vending machine on floor two
 TX_RUMB_CANTEEN_SIGNED_SOURCE,Ban quản lý căn tin · văn bản ký,Canteen management · signed notice
+TX_OIL,Dầu thô Vịnh Lam · USD mỗi thùng,Lam Bay crude · USD per barrel
+TX_CHIP,Vi mạch Cồn Mây,Cloud Shoal Microchips
+TX_NOODLE,Mì Mina,Mina Noodles
+TX_DOCK,Bốc dỡ Chartwell,Chartwell Dock Services
+TX_BARREL,thùng,bbl
+TX_OIL_FILL,Giá khớp / thùng,Fill per barrel
+TX_WIRE,TIN THỊ TRƯỜNG,MARKET WIRE
+TX_RETURN,Mở TradeX,Open TradeX
+TX_DAY_PCT,% ngày,Day %
+TX_DAY_OPEN,Mở ngày,Open
+TX_OPEN_HINT,Thay đổi so với giá mở ngày game. Mỗi nến là một phút trong game.,Change since the in-game day opened. Each candle spans one game minute.
+TX_RESERVE_LOW,Kho dầu sắp cạn. Vang cả tiếng ho.,Oil stocks so low you can hear an echo.
+TX_RESERVE_HIGH,Dầu về đầy kho. Xe bồn xin gửi nhờ.,Oil tanks full. Drivers seek spare mugs.
+TX_ORDERS,Đơn chip tới tấp. Máy in xin nghỉ.,Chip orders flood in. Printer quits.
+TX_CANCEL,Đơn chip bay màu. Thùng đã gói xong.,Chip order gone. Boxes already taped.
+TX_FLOUR,Bột mì tăng giá. Tô mì sắp rộng hơn.,Flour up. More room in each bowl.
+TX_LUNCH,Mì Mina cháy hàng. Cơm xin nghỉ phép.,Mina sells out of noodles. Rice on leave.
+TX_DELAY,Tàu dầu sắp tới. Vẫn đang tìm chỗ đỗ.,Tanker almost here. Still parking.
+TX_EARLY,Tàu dầu đến sớm. Cả bến còn ngái ngủ.,Tanker early. Docks still in pajamas.
+TX_CLEAR,Tàu dầu kịp giờ. Có bác biết đường tắt.,Tanker on time. Someone knew a shortcut.
+TX_INSPECTION,Tàu dầu bị giữ. Giấy tờ đang bơi tới.,Tanker held. Paperwork swimming over.
+TX_UNLOAD,Dầu đã vào kho. Cà phê còn chưa pha.,Oil delivered before the first coffee.
+TX_RECALL,Tàu dầu quay đầu. Bến bảo chưa mời.,Tanker turned back. No invite yet.
+TX_BUTIN,Butin nhắc van dầu… KÉT! Ai khóa đấy?,Butin mentions the oil valve. SQUEAK!
+TX_CHAIR,Van vẫn mở. Cái ghế xin nhận lỗi.,Valve open. The chair takes the blame.
+TX_MAINTENANCE,Ghế kêu thật. Dầu cũng chảy ít thật.,Squeaky chair. Actual oil slowdown.
+TX_FLASH,TIN NÓNG,NEWS FLASH
+TX_SINCE,từ lúc ra tin,since news
+TX_AT_RELEASE,lúc ra tin,at release
+TX_DETAIL_BUTIN,Đài Vịnh · Ba báo cùng dẫn giây 00:07 để đồn đường ống Bắc đã khóa. Ở giây 00:08 Butin hỏi “Đổi ghế được không?”. Trạm chưa có số liệu mới.,Bay Radio · Three stories cite the same 00:07 squeak as evidence the northern pipeline shut. At 00:08 Butin asks for a new chair. No new flow data yet.
+TX_DETAIL_CHAIR,Trạm Bắc · Lưu lượng dầu vẫn bình thường. Đài đã tìm ra thủ phạm trong phòng họp và tra dầu cho nó.,North Station · Oil flow is normal. The culprit in the press room has been located and oiled.
+TX_DETAIL_MAINTENANCE,Trạm Bắc · Lưu lượng dầu giảm do bảo trì đường ống. Chiếc ghế đã được minh oan.,North Station · Pipeline maintenance has cut oil flow. The chair has been cleared of all charges.
+TX_DETAIL_RESERVE_LOW,Kho Vịnh Lam · Sổ kho cho thấy lượng dầu dự trữ giảm. Chưa có lịch tàu bổ sung.,Lam Bay depot · Reserves are down. No replacement cargo is booked yet.
+TX_DETAIL_RESERVE_HIGH,Kho Vịnh Lam · Lô dầu bổ sung vừa nhập kho. Bến đã xác nhận khối lượng nhận hàng.,Lam Bay depot · An extra shipment has arrived. The docks have confirmed receipt.
+TX_DETAIL_ORDERS,Cồn Mây · Xưởng nhận đơn vi mạch mới. Kho Chartwell đã nhận yêu cầu đặt chỗ.,Cloud Shoal · A new microchip order came in. Chartwell received a booking request.
+TX_DETAIL_CANCEL,Cồn Mây · Khách rút đơn vi mạch. Cảng vừa trả lại lịch bốc hàng cho xưởng.,Cloud Shoal · The customer cancelled a chip order. The dock released the loading slot.
+TX_DETAIL_FLOUR,Chợ đầu mối · Bột mì giao qua cảng vừa tăng giá. Mina vẫn giữ giá bán mì hôm nay.,Wholesale market · Imported flour costs more. Mina kept noodle prices unchanged today.
+TX_DETAIL_LUNCH,Bếp trưa · Căng tin đặt thêm một chuyến mì Mina sau khi hết suất trước giờ nghỉ.,Lunch desk · The canteen sold out before the break and ordered a second batch from Mina.
+TX_DETAIL_DELAY,Đài cảng · Tàu dầu đang chờ ngoài vịnh. Nếu lỡ lượt cập bến thì cả đội bốc dỡ phải chờ.,Port radio · A tanker is waiting offshore. Missing its berth would leave the dock crew idle.
+TX_DETAIL_EARLY,Đài cảng · Thuyền trưởng xin vào sớm hơn lịch. Trạm chưa xác nhận giờ bơm dầu.,Port radio · The captain requested an earlier berth. The pumping time is still unconfirmed.
+TX_DETAIL_CLEAR,Điều độ cảng · Tàu dầu vừa vào luồng phụ. Ca bốc dỡ diễn ra theo lịch cũ.,Harbour desk · The tanker took a side channel. The dock shift is back on schedule.
+TX_DETAIL_INSPECTION,Điều độ cảng · Tàu phải chờ kiểm định. Cả dầu lẫn linh kiện ở bến kế bên đều chậm giao.,Harbour desk · Inspections are holding up the tanker and chip cargo at the next berth.
+TX_DETAIL_UNLOAD,Kho Vịnh Lam · Bồn chứa đã nhận dầu trước giờ dự kiến. Đội bến vừa xong ca sớm.,Lam Bay depot · Oil arrived ahead of schedule. The dock crew finished early.
+TX_DETAIL_RECALL,Đài cảng · Cảng rút giấy phép cập sớm. Tàu quay lại chờ ngoài vịnh.,Port radio · Early clearance was revoked. The tanker is waiting offshore again.
+TX_DETAIL_RUMB_HEADLINE,Đài Vịnh · Micro tắt giữa câu. Chưa có văn bản ký xác nhận mặt hàng nào sẽ chịu thuế.,Bay Radio · The microphone cut out mid-sentence. A signed list of affected imports is still pending.
+TX_DETAIL_RUMB_CANTEEN_SIGNED,Ban quản lý · Văn bản chỉ nhắc máy bán nước tầng hai. Tầng một đã có đủ tiền lẻ.,Canteen office · Only the upstairs vending machine is affected. Downstairs has enough change.
+TX_FLASH_RUMB_HEADLINE,Rumb đòi đánh thuế… Mic xin tắt trước.,Rumb threatens taxes… Mic quits first.
+TX_FLASH_RUMB_CANTEEN_SIGNED,Thuế trúng đúng một máy bán nước!,Only one vending machine got taxed!

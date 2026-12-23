@@ -1,5 +1,6 @@
 extends Control
 ## Plot the selected stock's actual ticks. No synthetic volume or wall-clock intervals.
+const Market := preload("res://game/trading/spot_market.gd")
 const UP := Color("#12c994")
 const DOWN := Color("#f95971")
 const GOLD := Color("#f6c64d")
@@ -33,13 +34,23 @@ func set_prices(data: Array, window: int) -> void:
 	for i in range(ticks.size() - count, ticks.size()):
 		high = maxf(high, ticks[i].h)
 		low = minf(low, ticks[i].l)
+	_update_hint()
 	queue_redraw()
 
 
 func _inspect(value: int) -> void:
 	if value != index:
 		index = value
+		_update_hint()
 		queue_redraw()
+
+
+func _update_hint() -> void:
+	var lines := PackedStringArray()
+	if index >= 0 and index < count:
+		for story in ticks[ticks.size() - count + index].news:
+			lines.append(tr("TX_" + str(story)))
+	tooltip_text = "\n".join(lines)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -110,6 +121,11 @@ func _draw() -> void:
 		draw_circle(closes[-1], 3.5, GOLD, true, -1., true)
 	if ma_line.size() > 1:
 		draw_polyline(ma_line, Color("#ac91ff") if line_mode else GOLD, 1.65, true)
+	for j in count:
+		if not ticks[origin + j].news.is_empty():
+			var marker := Vector2(closes[j].x, top+h+6)
+			draw_circle(marker, 4., GOLD, true, -1., true)
+			draw_circle(marker, 2., Color("#10151e"), true, -1., true)
 	var last := closes[-1]
 	var color := tint
 	if wide:
@@ -132,7 +148,7 @@ func _draw() -> void:
 	if wide:
 		for j in 5:
 			var i := roundi(j*(count-1)/4.)
-			var label := str(i+1-count) if i < count-1 else tr("TX_LATEST")
+			var label := Market.time_label(ticks[origin+i].at) if i < count-1 else tr("TX_LATEST")
 			draw_string(font, Vector2(closes[i].x-16, size.y-7), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
 	# The OHLC readout has a reserved line, so it never covers a candle.
 	var active := index >= 0 and index < count

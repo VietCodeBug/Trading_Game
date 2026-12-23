@@ -1,48 +1,59 @@
-# TradeX trên điện thoại của IAN
+# Ai vừa khóa van dầu?
 
-[![Chọn mã, mua, xoay ngang và bán trong Godot](tradex.gif)](tradex.mp4?raw=true)
+Đang quét phố thì điện thoại báo **“Butin nhắc van dầu… KÉT! Ai khóa đấy?”**. IAN vẫn cầm chổi và Big Al vẫn đếm từng vệt rác. Ba giây sau, thẻ tin cập nhật giá dầu ngay ở góc trái.
 
-[Video 15,5 giây](tradex.mp4?raw=true) · [Biểu đồ toàn màn hình](wide.jpg) · [Giao diện tiếng Anh](english.jpg) · [Thử cửa sổ 854 × 480](small.jpg)
+[![Ca quét phố, họp báo Butin và một lệnh dầu trong Godot](tradex.gif)](tradex.mp4?raw=true)
 
-Nhấn **P**, mở **TradeX** rồi chọn một dòng trong bảng giá. Biểu đồ, giá khớp và hai nút mua bán cùng chuyển sang mã đó. Trong clip, IAN mua một cổ phiếu NVDA-X với $71 và bán với $65. Tiền khả dụng từ $420 xuống $349 rồi lên $414.
+[**Xem clip 25 giây có tiếng**](tradex.mp4?raw=true) · [Tin đầy đủ](wire.jpg) · [Biểu đồ ngang](wide.jpg) · [Tiếng Anh](english.jpg) · [Màn hình nhỏ](small.jpg)
 
-## Cùng góc máy, cùng giá
+## Một ca làm ở Margin Bay
 
-Hai ảnh chụp lúc 17:10 ở Khu A. Giá BTC-M là $112,10 và ví có $420. Mở từng ảnh để xem đủ kích thước.
-
-| Trước | Sau |
+| 16:44 · Tin đầu | 16:47 · Vẫn quét được 1/3 vệt |
 | --- | --- |
-| [![Bảng cũ có thanh cuộn](before.jpg)](before.jpg) | [![Cả ba mã và hai nút giao dịch trong một màn hình](market.jpg)](market.jpg) |
+| [![Tin về van dầu và giá lúc ra tin](before.jpg)](before.jpg) | [![Giá dầu biến động và tiến độ quét phố](response.jpg)](response.jpg) |
 
-## Đọc biểu đồ
+- **16:44** — Ba báo đồn van dầu bị khóa. Giá lúc ra tin là **$56,76** mỗi thùng.
+- **16:47** — Dầu lên **$59,27**, tăng **4,42%** từ lúc ra tin. Tỷ lệ trên bảng giá vẫn âm vì giá mở ngày là **$76,11**.
+- **16:50** — IAN mua một thùng với giá khớp **$59**. Ví từ **$420** còn **$361**.
+- **16:58** — “Van vẫn mở. Cái ghế xin nhận lỗi.” Lúc này dầu ở **$60,66**. [Xem phản ứng sau đính chính](correction.jpg).
+- **17:05** — Giá trên biểu đồ là **$56,57**. IAN bán với giá khớp **$57**, còn **$418**. Lệnh lỗ **$2**.
 
-Chọn **10** hoặc **20** để đổi số mốc giá gần nhất. Mỗi nến ứng với một lần thị trường mô phỏng cập nhật. Rê chuột lên nến để xem giá mở, cao nhất, thấp nhất và đóng. **MA 5** là trung bình năm giá đóng gần nhất. Phần trăm cạnh tên mã so với giá tham chiếu của mã trong game.
+Đây là lượt thử với seed 22. Ở lượt khác, tiếng két vẫn từ chiếc ghế nhưng trạm Bắc xác nhận lượng dầu giảm do bảo trì. Mỗi ngày còn có thể gặp tin tàu vào cảng sớm, tàu trễ, thay đổi tồn kho, đơn vi mạch hoặc chuyện tô mì ở căng tin.
 
-Bấm biểu tượng **bốn góc** bên phải thanh biểu đồ để xoay ngang. Bảng giá và vị thế nằm cạnh biểu đồ. Bấm lại để về màn hình dọc.
+## Xem tin khi rảnh
 
-![BTC-M và đường chốt lời $120 trong vùng giá đang xem](wide.jpg)
+[![Bảng OIL trên điện thoại](market.jpg)](market.jpg)
 
-Chọn biểu tượng đường gấp khúc để xem chuỗi giá đóng. Dấu chữ thập cho biết mốc đang xem.
+Mở **P → TradeX** và chọn mã. Bấm dòng tin vàng dưới biểu đồ để nhảy tới bài liên quan trong **MarginNews**. Mỗi bài có giờ đăng, các mã liên quan, giá của mã chính lúc phát tin và chi tiết từ nguồn tin. Mở **P → MarginNews** để đọc lại tối đa tám tin thị trường gần nhất. Khi ngủ qua một bản tin, người chơi xem lại ở đây.
 
-![Biểu đồ đường và vị trí con trỏ](line.jpg)
+| Giao dịch | Tin có thể ảnh hưởng |
+| --- | --- |
+| **OIL** · Dầu thô Vịnh Lam, USD mỗi thùng | Đường ống, tàu dầu, lượng dự trữ |
+| **CHIP** · Vi mạch Cồn Mây | Đơn hàng, thuế nhập hàng |
+| **NOODLE** · Mì Mina | Nguyên liệu, nhu cầu bữa trưa |
+| **DOCK** · Bốc dỡ Chartwell | Lịch tàu, hàng qua cảng |
 
-## Quản lý tiền cá nhân
+## Đọc giá và đặt lệnh
 
-- **Khả dụng** là tiền mặt dùng chung với sinh hoạt và [Second Chance](../Second-Chance/Games/Wallet/README.md). **Cổ phiếu** là giá trị thị trường của số cổ phiếu đang giữ.
-- Bảng giá hiển thị hai chữ số thập phân. Trước khi bấm **Mua 1** hoặc **Bán 1**, xem **Giá khớp / CP**. Game vẫn khớp theo USD nguyên.
-- Trong **Vị thế**, nhập mức cắt lỗ hoặc chốt lời rồi nhấn **Lưu**. Đổi mã giữ riêng phần nhập dở trong phiên. Mức chưa lưu không kích hoạt lệnh. Xóa giá và lưu để bỏ mức. Khi chạm ngưỡng, game bán toàn bộ vị thế theo báo giá khớp.
-- **EUR/USD DEMO** dùng tài khoản tập riêng. Điện thoại hiển thị Bid, Ask, các mốc tin và biên nhận. Vào PC ở Phòng 101 để đặt lệnh.
+Mỗi phút game tạo một nến từ giá đóng trước đó. Giá chạy theo biến động chung, lực mua bán kéo dài ngắn hạn, nhiễu từng mã và sự kiện trong game. Giá mở ngày chỉ dùng để tính **% ngày**. Ví tiền và vị thế của IAN không tác động đến đường giá.
 
-![Nhật ký sau hai bản tin ở Phòng 101](quotes.jpg)
+Tin xuất hiện vào phút ngẫu nhiên trong từng khung giờ. Sau ba phút game, ảnh hưởng của tin bắt đầu và giảm dần. Một tàu dầu chậm có thể khiến dầu khan hơn và bến mất doanh thu cùng lúc. Biến động nền vẫn chạy, nên giá có thể đi ngược dự đoán. Người chơi được tự do bỏ qua tin.
 
-## Kiểm tra
+- Dấu tròn vàng đánh dấu thời điểm tin phát. Rê chuột để đọc tiêu đề và giá mở, cao, thấp, đóng. Chọn 10 hoặc 20 nến, MA 5 hay [biểu đồ đường](line.jpg). Bấm biểu tượng bốn góc để xoay ngang.
+- Mua và bán từng đơn vị. Xem **Giá khớp** theo USD nguyên trước khi đặt lệnh. Tiền khả dụng dùng chung với sinh hoạt và [Second Chance](../Second-Chance/Games/Wallet/README.md).
+- Vào **Vị thế** để lưu mức cắt lỗ hoặc chốt lời. Khi giá khớp chạm mức đã lưu, game bán cả vị thế một lần. Xóa giá và nhấn lưu để bỏ mức. Giá giao ngay và vị thế hiện chỉ tồn tại trong lượt chơi.
+- [EUR/USD demo](quotes.jpg) dùng số dư tập và bản lưu riêng. Bắt đầu phiên Rumb trên PC Phòng 101. Tin phát trong phiên này cũng ảnh hưởng các mã giao ngay. EUR/USD giữ kịch bản giá riêng.
 
-Ảnh chụp trực tiếp trong Godot 4.7.2 trên Linux, Compatibility, llvmpipe. Video ghi thao tác tự động với dữ liệu trong game ở 1280 × 800, lấy 6 hình mỗi giây và không thu tiếng. Chưa đo FPS Windows. Giá không lấy từ sàn giao dịch bên ngoài.
+## Kiểm tra bản dựng
+
+Clip dùng 100 khung hình trực tiếp trong Godot 4.7.2, Linux, OpenGL Compatibility, Mesa llvmpipe, 1280 × 800. Lấy mẫu 4 hình/giây mô phỏng, xuất MP4 24 hình/giây và ghép tiếng phố, chổi, điện thoại từ thư mục âm thanh game. Clip không dùng để đo FPS. Chưa đo trên Windows.
+
+[Logic thị trường](../../../game/trading/spot_market.gd) · [Thẻ tin](../../../game/ui/market_flash.gd) · [Nội dung Việt và Anh](../../../game/i18n/shops.csv) · [Kiểm thử](../../../tests/spot_market_qa.gd)
+
+Chạy từ gốc dự án với Godot 4.7.2.
 
 ```sh
 godot --headless --import
+godot --headless --fixed-fps 60 --script tests/spot_market_qa.gd
 godot --headless --fixed-fps 60 --script tests/tradex_mobile_qa.gd
-godot --headless --fixed-fps 60 --script tests/district_a_qa.gd
-godot --headless --fixed-fps 60 --script tests/district_forex_qa.gd
-godot --headless --fixed-fps 60 --script tests/club_cash_qa.gd
 ```

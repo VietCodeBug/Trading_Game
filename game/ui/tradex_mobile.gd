@@ -1,6 +1,7 @@
 extends Control
 ## TradeX phone view. One order ticket follows the selected symbol in either orientation.
 const Header := preload("res://game/ui/tradex_header.gd")
+const Market := preload("res://game/trading/spot_market.gd")
 const Chart := preload("res://game/ui/tradex_chart.gd")
 const BG := Color("#10151e")
 const WASH := Color("#1b232f")
@@ -27,6 +28,7 @@ var chips: Array[Button] = []
 var header := Header.new()
 var market_tab: Button
 var position_tab: Button
+var wire: Button
 var deck := Control.new()
 var holding := Control.new()
 var save: Button
@@ -54,6 +56,11 @@ func setup(owner_hud: CanvasLayer) -> void:
 		toolbar.append(b)
 		if i >= 3:
 			b.draw.connect(_tool_icon.bind(b, i))
+	wire = _button(self, "", hud._open_market_story, 13)
+	wire.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	wire.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	wire.add_theme_color_override("font_color", GOLD)
+	wire.add_theme_stylebox_override("normal", hud._flat_style(Color("#202532"), 5, Color.TRANSPARENT, 0, 8, 0))
 	deck.draw.connect(_draw_deck)
 	add_child(deck)
 	market_tab = _button(deck, "TX_MARKET", _market)
@@ -203,12 +210,13 @@ func _layout() -> void:
 	for i in 6:
 		var x: float = [14., 54., 108., plot-148., plot-105., plot-55.][i]
 		_place(toolbar[i], x, y-35, 40 if i != 2 else 63, 31)
-	_place(chart, 17, y+5, plot-34, (size.y if wide else deck_y) - y-13)
+	_place(chart, 17, y+5, plot-34, (size.y if wide else deck_y) - y-45)
+	_place(wire, 14, (size.y if wide else deck_y)-35, plot-28, 30)
 	_place(deck, w-side, deck_y, side, size.y-deck_y)
 	_place(market_tab, 12, 2, 111, 35)
 	_place(position_tab, 126, 2, 110, 35)
 	position_tab.visible = not wide
-	var row_h := 56 if wide else 46
+	var row_h := 43 if wide else 35
 	for i in rows.size():
 		_place(rows[i], 7, 41 + i*row_h, side-14, row_h)
 		rows[i].visible = wide or not positions
@@ -217,7 +225,7 @@ func _layout() -> void:
 	var pw := holding.size.x
 	for i in chips.size():
 		chips[i].visible = not wide
-		_place(chips[i], i*pw/3., 0, pw/3.-3, 27)
+		_place(chips[i], i*pw/chips.size(), 0, pw/chips.size()-3, 27)
 	var inputs := 92 if wide else 91
 	var width := (pw-88.) / 2.
 	_place(stop, 0, inputs, width, 36)
@@ -265,12 +273,21 @@ func refresh() -> void:
 		var item := stocks[i]
 		total += float(item.price) * int(item.shares)
 		held += int(item.shares > 0)
-		rows[i].tooltip_text = str(item.name)
+		rows[i].tooltip_text = tr("TX_" + str(item.sym)) + "\n" + tr("TX_OPEN_HINT")
 		rows[i].queue_redraw()
 		chips[i].text = "%s  ·  %d" % [item.sym, item.shares]
 		_accent(chips[i], i == selected)
+	wire.text = tr("TX_WIRE")
+	for event in hud.market.headlines:
+		if Market.IMPACT[event.id].has(stock.sym):
+			var stamp := Market.time_label(event.at)
+			if int(event.at) / Market.MINUTES < hud.market.minute / Market.MINUTES:
+				stamp = "N%d · %s" % [int(event.at) / Market.MINUTES + 1, stamp]
+			wire.text = "%s    /    %s" % [stamp, tr("TX_" + str(event.id))]
+			break
+	wire.tooltip_text = wire.text + "\n" + tr("TX_WIRE") + "  ›  MarginNews"
 	chart.set_prices(stock.candles, window)
-	chart.tint = UP if float(stock.price) >= float(stock.base) else DOWN
+	chart.tint = UP if float(stock.price) >= float(stock.day_open) else DOWN
 	chart.stop = int(stock.get("stop", 0))
 	chart.target = int(stock.get("target", 0))
 	var shares := int(stock.shares)
@@ -324,7 +341,7 @@ func _draw() -> void:
 	var w := size.x
 	draw_rect(Rect2(Vector2.ZERO,size), BG)
 	var stock := stocks[selected]
-	var pct := (float(stock.price) / float(stock.base) - 1.) * 100.
+	var pct := Market.change_pct(stock)
 	var col := UP if pct >= 0. else DOWN
 	var right := deck.position.x if wide else w
 	if wide:
@@ -336,10 +353,12 @@ func _draw() -> void:
 	var end: float = 17. + hud.font_bold.get_string_size(price, LEFT, -1, px).x
 	_text(self, price, 17, 111 if not wide else 133, px, col, -1, LEFT, true)
 	_text(self, "%+.2f%%" % pct, end+11, 109 if not wide else 130, 15 if not wide else 18, col, -1, LEFT, true)
-	for i in 2:
-		var y := (79 if not wide else 93) + i*(26 if not wide else 29)
-		_text(self, tr("TX_HIGH" if i == 0 else "TX_LOW"), right-152, y, 13, SOFT)
-		_text(self, "%.2f" % (chart.high if i == 0 else chart.low), right-95, y, 14, INK, 76, RIGHT, true)
+	var labels := ["TX_DAY_OPEN", "TX_HIGH", "TX_LOW"]
+	var values := [stock.day_open, chart.high, chart.low]
+	for i in 3:
+		var y := (69 if not wide else 78) + i*(21 if not wide else 28)
+		_text(self, tr(labels[i]), right-160, y, 13, SOFT)
+		_text(self, "%.2f" % values[i], right-95, y, 14, INK, 76, RIGHT, true)
 	var ty := chart.position.y - 25
 	_bar(self, 102, ty-8, 1, LINE, 16)
 	_bar(self, right-61, ty-8, 1, LINE, 16)
@@ -369,14 +388,21 @@ func _tool_icon(b: Button, i: int) -> void:
 
 
 func _coin(node: Control, i: int, center: Vector2, r: float) -> void:
-	var color: Color = [Color("#f69d26"), Color("#8ace50"), Color("#f9754e")][i]
+	var color: Color = [Color("#f6c64d"), Color("#8ace50"), Color("#f9754e"), Color("#66c9ed")][i]
 	node.draw_circle(center, r, color, true, -1., true)
 	var x := center.x
 	var y := center.y
 	if i == 0:
-		_text(node, "B", x-10, y+6, 17, Color.WHITE, 20, CENTER, true)
-		for k in [-1,1]:
-			_bar(node, x+k*2, y-8, 1, Color.WHITE, 16)
+		var drop := PackedVector2Array([center + Vector2(0,-10)])
+		for step in 21:
+			drop.append(center + Vector2.from_angle(-.68 + step * (PI+1.36)/20.) * 6.5 + Vector2(0,2))
+		node.draw_colored_polygon(drop, BG)
+		node.draw_arc(center+Vector2(0,2), 4., 1.6, 2.8, 8, GOLD, 1.5, true)
+	elif i == 3:
+		_bar(node, x-1, y-8, 2, BG, 14)
+		_bar(node, x-5, y-3, 10, BG, 2)
+		node.draw_arc(center, 7., 0., PI, 18, BG, 2., true)
+		node.draw_circle(Vector2(x,y-7), 2., BG, false, 1.5, true)
 	elif i == 1:
 		node.draw_rect(Rect2(x-6,y-6,12,12), BG)
 		node.draw_rect(Rect2(x-3,y-3,6,6), color)
@@ -393,7 +419,7 @@ func _coin(node: Control, i: int, center: Vector2, r: float) -> void:
 
 func _draw_stock(row: Button, i: int) -> void:
 	var item := stocks[i]
-	var pct := (float(item.price) / float(item.base) - 1.) * 100.
+	var pct := Market.change_pct(item)
 	var tint := UP if pct >= 0. else DOWN
 	var w := row.size.x
 	var y := row.size.y * .5
@@ -429,12 +455,12 @@ func _draw_deck() -> void:
 	_bar(deck, 26 if wide or not positions else 146, 37, 83 if wide or not positions else 70, GOLD, 3)
 	if wide or not positions:
 		_text(deck, tr("TX_LAST"), w-174, 25, 12, SOFT, 70, RIGHT)
-		_text(deck, "%", w-92, 25, 12, SOFT, 76, CENTER)
+		_text(deck, tr("TX_DAY_PCT"), w-92, 25, 12, SOFT, 76, CENTER)
 	_bar(deck, 0, bottom-126, w, Color("#161d28"), 126)
 	_bar(deck, 0, bottom-126, w, LINE)
 	_text(deck, tr("TX_CASH"), 17, bottom-98, 13, SOFT)
 	_text(deck, tr("TX_ASSETS"), w*.36, bottom-98, 13, SOFT)
-	_text(deck, tr("TX_FILL"), w-158, bottom-98, 13, SOFT, 141, RIGHT)
+	_text(deck, tr("TX_OIL_FILL" if stocks[selected].sym == "OIL" else "TX_FILL"), w-158, bottom-98, 13, SOFT, 141, RIGHT)
 	var item := stocks[selected]
 	var execution := "%s   $%d" % [item.sym,roundi(float(item.price))]
 	_text(deck, execution, w-158, bottom-78, 15, GOLD, 141, RIGHT, true)
@@ -443,15 +469,16 @@ func _draw_deck() -> void:
 func _draw_position() -> void:
 	var item := stocks[selected]
 	var qty := int(item.shares)
+	var unit := tr("TX_BARREL" if item.sym == "OIL" else "TX_SHARES")
 	var w := holding.size.x
 	if wide:
 		_bar(holding, 0, 0, w, LINE)
 		_text(holding, tr("TX_POSITIONS") + "   /   " + item.sym, 0, 22, 14, GOLD, -1, LEFT, true)
 	var gain := (roundi(float(item.price))-float(item.avg_cost)) * qty
-	_text(holding, "%d %s" % [qty,tr("TX_SHARES")], 1, 51, 15, INK, -1, LEFT, true)
+	_text(holding, "%d %s" % [qty,unit], 1, 51, 15, INK, -1, LEFT, true)
 	if qty == 0:
 		_text(holding, tr("TX_EMPTY").format({"sym":item.sym}), 0, 88, 14, SOFT, w, CENTER)
-		_text(holding, tr("TX_CAPACITY").format({"n":int(hud.player.cash) / maxi(1,roundi(item.price))}), 0, 114, 13, GOLD, w, CENTER)
+		_text(holding, tr("TX_CAPACITY").format({"n":int(hud.player.cash) / maxi(1,roundi(item.price)), "unit":unit}), 0, 114, 13, GOLD, w, CENTER)
 		return
 	_text(holding, "%s  $%.2f" % [tr("TX_AVG"),item.avg_cost], 84, 51, 14, INK)
 	_text(holding, "P/L   %+.2f" % gain, w-133, 51, 14, UP if gain >= 0. else DOWN, 133, RIGHT, true)

@@ -369,10 +369,8 @@ func capture_forex_order(action: String, side := 0, stop := 0, target := 0) -> S
 	return ""
 
 func _on_forex_bulletin(index: int) -> void:
-	var player := _tracked_player as RigTestPlayer
-	var story: Dictionary = ForexSession.BULLETINS[index]
+	# The HUD shows this story on the same wire as other market news.
 	_play_sfx("sms_notify", -9.0, 0.92 + index * 0.13)
-	player.toast_requested.emit("MARGINNEWS · %s" % story.title, Color("#7dd3fc"))
 	if seat_anchor:
 		var light := _add_omni_light(self, "ForexBulletinFlash", seat_anchor.global_position + Vector3.UP * 0.96, Color("#64c4ff"), 1.35, 2.8)
 		var fade := light.create_tween()

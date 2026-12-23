@@ -39,7 +39,7 @@ func _run() -> void:
 	await _tap(app.rows[1])
 	var stock: Dictionary = hud._stocks[1]
 	_check("TX03", app.selected == 1 and hud._selected_stock_idx == 1 and app.chart.ticks == stock.candles
-			and player.cash == original, "Selecting NVDA-X changes the chart without trading")
+			and player.cash == original, "Selecting CHIP changes the chart without trading")
 	await _tap(app.toolbar[0])
 	await _tap(app.toolbar[2])
 	await _tap(app.toolbar[4])
@@ -63,6 +63,7 @@ func _run() -> void:
 	await _tap(app.rows[2])
 	_check("TX07", app.selected == 2 and not app.stop.visible and app.sell.disabled, "Draft cannot leak into another symbol")
 	await _tap(app.rows[1])
+	player.advance_time(1)
 	hud._tick_tradex_market()
 	_check("TX08", app.stop.text == "1" and app.target.text == "999" and not stock.has("stop"),
 			"Draft survives selection and ticks without arming a sell")

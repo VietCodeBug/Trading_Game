@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 128 128" fill="#c8804d" stroke="#321e31" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Butin, the refinery's rather stressed press bear -->
+  <path d="M16 118Q18 90 46 87H81Q109 93 108 118Q70 127 16 118" fill="#2c4668"/>
+  <path d="M34 93L48 118L49 91L68 120L84 93L76 118L94 99" fill="#779cc5" stroke-width="3"/>
+  <path d="M43 91L62 121L80 91" fill="#fff4df"/>
+  <path d="M53 99L59 106L56 113L62 122L69 113L65 106L71 99Z" fill="#f05a4e" stroke-width="2.5"/>
+  <circle cx="24" cy="40" r="17"/><circle cx="94" cy="33" r="17"/>
+  <circle cx="24" cy="40" r="8" fill="#874252" stroke="none"/><circle cx="94" cy="33" r="8" fill="#874252" stroke="none"/>
+  <path d="M16 58C13 38 33 22 54 22C86 19 104 34 105 55C117 80 96 101 63 101C25 103 6 86 16 58Z"/>
+  <path d="M20 73Q22 95 59 96Q100 95 104 66Q91 76 76 67L39 74Z" stroke="none" fill="#ab5d41"/>
+  <path d="M24 54Q30 33 53 34" stroke="#f8b974" fill="none" stroke-width="5"/>
+  <path d="M47 18L54 7L59 15L70 9L75 21" fill="#df9352"/>
+  <path d="M43 58Q53 55 52 68Q47 72 43 68ZM77 54Q87 52 86 65Q80 70 76 65Z" stroke="none" fill="#321e31"/>
+  <path d="M35 45L53 52M72 48Q78 40 89 41" fill="none" stroke-width="6"/>
+  <path d="M33 78C31 67 49 61 62 62C86 56 99 79 81 89Q63 99 43 90Q33 88 33 78Z" fill="#ffda98" stroke="none"/>
+  <path d="M51 68C53 62 73 60 74 66C75 73 62 77 62 77Q53 76 51 68" fill="#321e31" stroke-width="2"/>
+  <path d="M56 67L62 66" stroke="#fff7cf" stroke-width="2"/>
+  <path d="M62 76V82M52 86Q61 80 72 84" fill="none" stroke-width="3"/>
+  <path d="M19 51Q2 74 20 73Q31 72 19 51" fill="#78e6fc" stroke-width="3"/>
+  <path d="M18 62L16 66" stroke="white" stroke-width="2"/>
+  <path d="M29 76L31 74M35 76L37 74M90 72L92 70M96 72L98 70" stroke="#ff916e" stroke-width="3"/>
+  <g transform="rotate(-32 95 96)">
+    <path d="M90 97H100L99 126H91Z" fill="#b9dbdf"/>
+    <rect x="82" y="77" width="26" height="33" rx="12" fill="#465575"/>
+    <path d="M84 88H92M84 95H92M98 88H106M98 95H106" stroke="#abb7c9" stroke-width="3"/>
+    <path d="M83 101H106" stroke="#fc795e"/>
+  </g>
+  <path d="M101 16Q104 4 115 6C127 8 127 21 117 24L113 29" fill="none" stroke-width="10"/>
+  <path d="M101 16Q104 4 115 6C127 8 127 21 117 24L113 29" fill="none" stroke="#fffdf5" stroke-width="5"/>
+  <circle cx="110" cy="39" r="4.5" stroke-width="3" fill="white"/>
+</svg>

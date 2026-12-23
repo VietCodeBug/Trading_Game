@@ -118,7 +118,12 @@ var _phone_art_atlases: Dictionary = {}
 # Android App 1: TradeX (Live-ticking stocks)
 var _stocks: Array[Dictionary] = []
 var _selected_stock_idx: int = 0
-var _stock_tick_acc: float = 0.0
+const SpotMarket := preload("res://game/trading/spot_market.gd")
+var market: SpotMarket
+const MarketFlash := preload("res://game/ui/market_flash.gd")
+var market_flash: MarketFlash
+var _market_news: VBoxContainer
+var _news_scroll: ScrollContainer
 const TradeMobile := preload("res://game/ui/tradex_mobile.gd")
 var tradex: TradeMobile
 var lbl_tradex_cash: Label
@@ -239,7 +244,7 @@ const PHONE_APPS: Array[Dictionary] = [
 	{"id": "food", "label": "GrabBite", "file": "harbor_bite.svg", "color": Color("#e6bb7d"), "glyph": "🍜"},
 	{"id": "shop", "label": "ShopZone", "file": "harbor_shop.svg", "color": Color("#afc9c9"), "glyph": "▣"},
 	{"id": "chat", "label": "Tin nhắn", "file": "harbor_chat.svg", "color": Color("#c6c6a0"), "glyph": "…"},
-	{"id": "news", "label": "Báo Khu A", "file": "harbor_news.svg", "color": Color("#e3d2ac"), "glyph": "▤"},
+	{"id": "news", "label": "MarginNews", "file": "harbor_news.svg", "color": Color("#e3d2ac"), "glyph": "▤"},
 	{"id": "jobs", "label": "Việc làm", "file": "harbor_jobs.svg", "color": Color("#d9a366"), "glyph": "✓"},
 ]
 
@@ -294,6 +299,8 @@ func setup(target_player: RigTestPlayer, target_world: Node) -> void:
 	if _forex:
 		_build_forex_terminal()
 		_forex.changed.connect(_refresh_forex_news)
+		_forex.changed.connect(_schedule_market_story)
+		_schedule_market_story()
 
 	if player != null:
 		if player.has_signal("state_changed") and not player.is_connected("state_changed", _on_player_state_changed):
@@ -493,10 +500,7 @@ func _process(delta: float) -> void:
 
 	var is_menu: bool = _is_menu_open()
 	if not is_menu:
-		_stock_tick_acc += delta
-		if _stock_tick_acc >= 1.35:
-			_stock_tick_acc -= 1.35
-			_tick_tradex_market()
+		_tick_tradex_market()
 
 	# Sync menu / dev drawer / phone / dialogue / placement visibility smoothly
 	var is_dev: bool = _is_dev_open()
@@ -1234,6 +1238,9 @@ func _build_ui() -> void:
 	gameplay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(gameplay_layer)
 
+	market_flash = MarketFlash.new()
+	gameplay_layer.add_child(market_flash)
+	market_flash.setup(self)
 	_build_crosshair()
 	_build_bottom_left_radar_and_stats()
 	_build_top_right_status_header()
@@ -2307,46 +2314,43 @@ func _refresh_phone_jobs() -> void:
 # ------------------------------------------------------------------------------
 # ANDROID APP 1: 📈 Đầu tư (TradeX)
 # ------------------------------------------------------------------------------
-func _init_tradex_stocks() -> void:
-	_stocks = [
-		{"sym": "BTC-M", "name": "Bitcoin Margin", "price": 115.0, "base": 115.0, "vol": 0.048, "shares": 0, "avg_cost": 0.0, "candles": []},
-		{"sym": "NVDA-X", "name": "Nvidia-X AI", "price": 68.0, "base": 68.0, "vol": 0.036, "shares": 0, "avg_cost": 0.0, "candles": []},
-		{"sym": "NOODLE", "name": "Mina Noodles", "price": 24.0, "base": 24.0, "vol": 0.025, "shares": 0, "avg_cost": 0.0, "candles": []},
-	]
-	for st: Dictionary in _stocks:
-		var p: float = float(st["base"])
-		var vol: float = float(st["vol"])
-		var candles: Array[Dictionary] = []
-		for _i: int in range(20):
-			var o: float = p
-			var chg: float = randf_range(-vol, vol)
-			var c: float = clampf(o * (1.0 + chg), float(st["base"]) * 0.60, float(st["base"]) * 1.75)
-			var h: float = maxf(o, c) * (1.0 + randf_range(0.004, vol * 0.45))
-			var l: float = minf(o, c) * (1.0 - randf_range(0.004, vol * 0.45))
-			candles.append({"o": o, "h": h, "l": l, "c": c})
-			p = c
-		st["price"] = p
-		st["candles"] = candles
+func _market_minute() -> int:
+	return (player.day_number - 1) * SpotMarket.MINUTES + floori(player.game_minutes)
+
+
+func _init_tradex_stocks(run_seed := -1) -> void:
+	if market_flash:
+		market_flash.hide()
+	market = SpotMarket.new(_market_minute(), run_seed)
+	_stocks = market.instruments
+
+
+func _schedule_market_story() -> void:
+	if not _forex.has_session():
+		return
+	# Use the exact in-world publication times, including when sleeping through both.
+	for bulletin in ForexSession.BULLETINS:
+		market.schedule(_forex.start_minute + int(bulletin.offset), str(bulletin.id).to_upper())
 
 
 func _tick_tradex_market() -> void:
-	for st: Dictionary in _stocks:
-		var base_p: float = float(st["base"])
-		var cur_p: float = float(st["price"])
-		var vol: float = float(st["vol"])
-		# Gentle mean reversion so market stays lively & tradeable
-		var revert: float = ((base_p - cur_p) / base_p) * 0.08
-		var shock: float = randf_range(-vol, vol) + revert
-		var next_p: float = clampf(cur_p * (1.0 + shock), base_p * 0.55, base_p * 1.90)
-		var hi: float = maxf(cur_p, next_p) * (1.0 + randf_range(0.003, vol * 0.40))
-		var lo: float = minf(cur_p, next_p) * (1.0 - randf_range(0.003, vol * 0.40))
-		var candles: Array = st["candles"] as Array
-		candles.append({"o": cur_p, "h": hi, "l": lo, "c": next_p})
-		if candles.size() > 22:
-			candles.pop_front()
-		st["price"] = next_p
-		_check_stock_limits(st)
-	if phone_panel != null and phone_panel.visible and _active_phone_screen == "invest":
+	if not market or _is_menu_open():
+		return
+	var now := _market_minute()
+	if now <= market.minute:
+		return
+	var previous := market.minute
+	market.advance_to(now, _check_stock_limits)
+	if not market.headlines.is_empty() and market.headlines.front().at > previous:
+		_refresh_market_news()
+		var latest: Dictionary = market.headlines.front()
+		# Sleep and work skips go straight into the archive. Do not replay old alerts.
+		if now == previous + 1 and not _dialogue_open and not _is_dev_open() and not _is_phone_open():
+			market_flash.announce(latest)
+			if not str(latest.id).begins_with("RUMB_"):
+				_play_ui_sfx("sms_notify", -8.0)
+	market_flash.refresh(market)
+	if tradex and tradex.is_visible_in_tree():
 		_refresh_tradex_ui()
 
 
@@ -2934,7 +2938,7 @@ func _init_default_sms() -> void:
 		{
 			"sender": "HypeKid",
 			"time": "15:55",
-			"body": "Bro ơi BTC-M hôm nay chạy đẹp lắm, mở app Đầu tư (TradeX) chốt lời kiếm tiền mua Sofa đi!",
+			"body": "Đang xem dầu à? Đọc tin ở cảng Chartwell rồi mở OIL trên TradeX. Tin ban đầu có khi sai đấy!",
 			"unread": false,
 		},
 	]
@@ -3044,24 +3048,22 @@ func _build_android_app_news() -> Control:
 	vb.add_theme_constant_override("separation", 10)
 	scroll.add_child(vb)
 
+	_news_scroll = scroll
 	var w_card := PanelContainer.new()
 	w_card.add_theme_stylebox_override("panel", _flat_style(Color("#314131"), 3, Color("#708066"), 1, 9, 4))
 	vb.add_child(w_card)
 	lbl_phone_weather_status = _make_label("☀️ Nắng đẹp · 16:30", 11, Color("#eeecbb"), font_bold)
 	w_card.add_child(lbl_phone_weather_status)
+	_market_news = VBoxContainer.new()
+	_market_news.add_theme_constant_override("separation", 6)
+	vb.add_child(_market_news)
+	_refresh_market_news()
 	if _forex:
 		_forex_news = VBoxContainer.new()
 		_forex_news.add_theme_constant_override("separation", 6)
 		vb.add_child(_forex_news)
 		_refresh_forex_news()
 
-	vb.add_child(_news_card(
-		"ĐÓNG CỬA PHIÊN",
-		"Đu đỉnh BTC-M, trader trả tiền phòng bằng một ca quét phố",
-		"Bảng giá cuối phiên xanh hơn ví của anh.",
-		_phone_tile("margin_bay_editorial", 5, 2, 3, "icon_invest.png"),
-		true
-	))
 	vb.add_child(_news_card(
 		"ĐI PHỐ",
 		"Quán Phở, Mina Mart, Margin Brew và Tech 24/7 đón khách",
@@ -3166,6 +3168,63 @@ func _build_forex_terminal() -> void:
 	layout.add_child(panel)
 
 
+func _open_market_story() -> void:
+	_open_phone_screen("news")
+	_news_scroll.scroll_vertical = 0
+	# A different symbol may have a newer story. Reveal the one in the ticker.
+	var symbol: String = _stocks[_selected_stock_idx].sym
+	# Opening the page queues a layout. Resolve the live node after it settles,
+	# since a simultaneous release may have replaced all cards in the meantime.
+	await get_tree().process_frame
+	if not _news_scroll.is_visible_in_tree():
+		return
+	for card in _market_news.get_children():
+		if card.has_meta("story") and SpotMarket.IMPACT[card.get_meta("story")].has(symbol):
+			_news_scroll.ensure_control_visible(card)
+			break
+
+
+func _refresh_market_news() -> void:
+	if not _market_news:
+		return
+	for child in _market_news.get_children():
+		_market_news.remove_child(child)
+		child.queue_free()
+	_market_news.add_child(_make_label("TX_WIRE", 13, Color("#f6c64d"), font_black))
+	var open := _make_button(tr("TX_RETURN"), 12, 31)
+	open.pressed.connect(_open_phone_screen.bind("invest"))
+	_market_news.add_child(open)
+	for event in market.headlines:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _flat_style(Color("#ede6cc"), 4, Color("#93875f"), 1, 10, 7))
+		card.set_meta("story", event.id)
+		_market_news.add_child(card)
+		var column := VBoxContainer.new()
+		card.add_child(column)
+		var row := HBoxContainer.new()
+		column.add_child(row)
+		var icon := TextureRect.new()
+		icon.texture = MarketFlash.sticker(event.id)
+		icon.custom_minimum_size = Vector2(44, 44)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+		var heading := VBoxContainer.new()
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(heading)
+		var symbols := ", ".join(SpotMarket.IMPACT[event.id].keys())
+		var stamp := "%s   /   %s" % [ForexSession.format_clock(event.at), symbols]
+		heading.add_child(_make_label(stamp, 11, Color("#396353"), font_bold))
+		var title := _make_label("TX_" + str(event.id), 14, Color("#1b2632"), font_bold)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		heading.add_child(title)
+		var detail := _make_label("TX_DETAIL_" + str(event.id), 12, Color("#384b43"), font_regular)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(detail)
+		var quote := "%s   $%.2f   ·   %s" % [event.sym, event.price, tr("TX_AT_RELEASE")]
+		column.add_child(_make_label(quote, 11, Color("#396353"), font_bold))
+
+
 func _refresh_forex_news() -> void:
 	if _forex_news == null:
 		return
@@ -3219,7 +3278,11 @@ func _open_phone_screen(screen_id: String) -> void:
 		_update_sms_badge()
 		_refresh_sms_list_ui()
 	elif screen_id == "invest":
+		_tick_tradex_market()
 		_refresh_tradex_ui()
+	elif screen_id == "news":
+		_tick_tradex_market()
+		_refresh_market_news()
 	elif screen_id == "music":
 		_refresh_music_ui()
 	elif screen_id == "jobs":

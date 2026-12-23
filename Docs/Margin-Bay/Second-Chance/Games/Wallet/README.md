@@ -24,7 +24,7 @@ Sau sáu bàn, tổng cược $60, nhận lại $40, lỗ $20. Ví còn $400.
 
 ![Tổng lãi lỗ sau sáu bàn](done5.jpg)
 
-Cùng số tiền đó hiện trong TradeX. Mua một cổ phiếu BTC-M giá $108, tiền khả dụng còn $292 và cổ phiếu trị giá $108. Tiền cược chỉ lấy từ tiền mặt. Casino không bán cổ phiếu và không đụng tới số dư tập lệnh EUR/USD.
+Cùng số tiền đó hiện trong [TradeX](../../../TradeX/README.md). Trong clip của bản cũ, mua một cổ phiếu giá $108, tiền khả dụng còn $292 và cổ phiếu trị giá $108. Tiền cược chỉ lấy từ tiền mặt. Casino không bán cổ phiếu và không đụng tới số dư tập lệnh EUR/USD.
 
 | Trước khi mua | Sau khi mua |
 | --- | --- |
