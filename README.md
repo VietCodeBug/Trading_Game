@@ -2,9 +2,9 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-[**Second Chance · Sáu trò 3D cùng mèo Miu**](Docs/Margin-Bay/Second-Chance/Games/README.md) · [Xem video](Docs/Margin-Bay/Second-Chance/Games/play.mp4?raw=true)
+[**Second Chance · Một ví cho casino, TradeX và sinh hoạt**](Docs/Margin-Bay/Second-Chance/Games/Wallet/README.md) · [Video 20 giây](Docs/Margin-Bay/Second-Chance/Games/Wallet/play.mp4?raw=true) · [Chơi thử sáu bàn với Miu](Docs/Margin-Bay/Second-Chance/Games/README.md)
 
-[![Bầu cua tại Second Chance](Docs/Margin-Bay/Second-Chance/Games/lucky.jpg)](Docs/Margin-Bay/Second-Chance/Games/README.md)
+[![Từ bàn chơi sang TradeX](Docs/Margin-Bay/Second-Chance/Games/Wallet/play.gif)](Docs/Margin-Bay/Second-Chance/Games/Wallet/README.md)
 
 [**Second Chance · Từ chợ đêm vào sảnh**](Docs/Margin-Bay/Second-Chance/README.md) · [Video vào và ra · 10 giây](Docs/Margin-Bay/Second-Chance/compare.mp4?raw=true)
 

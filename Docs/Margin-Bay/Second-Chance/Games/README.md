@@ -1,4 +1,8 @@
-# Second Chance · Đêm hội cùng Miu
+# Second Chance · Chơi thử bằng điểm cùng Miu
+
+[**Chơi bằng tiền cá nhân và xem lãi lỗ trên sáu bàn**](Wallet/README.md)
+
+Nhấn **B** khi chọn cửa để chuyển sang chơi thử. Ảnh và clip bên dưới ghi lại luật tính điểm trước khi thêm chế độ dùng tiền cá nhân.
 
 [![Chơi thử trong Godot](play.gif)](play.mp4?raw=true)
 

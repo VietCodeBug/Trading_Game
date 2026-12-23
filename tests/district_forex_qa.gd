@@ -32,6 +32,7 @@ func _run() -> void:
 	await _test_street_shift()
 	await _test_resume()
 	print("FOREX / DISTRICT A QA: %d failures" % failures)
+	await preload("res://tests/city_qa_cleanup.gd").release(city)
 	quit(0 if failures == 0 else 1)
 
 

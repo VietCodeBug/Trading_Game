@@ -62,6 +62,7 @@ func _run() -> void:
 	for i in 6:
 		var shown := _interact_at("bay:" + str(i)) and player.dialogue_open
 		await _frames(2)
+		_key(KEY_B)
 		var miu: Miu = hud.club_panel.miu
 		_check("B07M", miu.mood == Miu.Mood.WATCH and miu.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 				"Mascot starts idle and ignores mouse input at table %d" % i)
@@ -89,7 +90,7 @@ func _run() -> void:
 				"3D pieces agree with scored values at table %d" % i)
 		_key(KEY_ESCAPE)
 		_check("B07E", not player.dialogue_open and hud.club_panel == null, "Leave table %d" % i)
-	_check("B08", cash == player.cash and balance == session.balance, "Wallet and forex unchanged")
+	_check("B08", cash == player.cash and balance == session.balance, "Practice leaves wallet and forex unchanged")
 	var host := bay.host
 	var mina: NpcResident = world._shop_interiors.mina_mart.npc
 	_check("B09M", host.model_inst.scene_file_path == NpcResident.HYPEKID_MODEL_PATH
@@ -132,21 +133,19 @@ func _run() -> void:
 	world.enter_shop_interior("second_chance", player, true)
 	_interact_at("bay:2")
 	_key(KEY_2)
+	await _frames(24)
+	_key(KEY_ENTER)
+	var pending := bay.games.phase == Rules.Phase.MOVING and player.cash == cash - 5
+	var won := Rules.color_index(bay.games.values[0]) == 1
 	player.game_minutes = 180
 	await _frames(36)
 	_check("B11", world.active_interior_id == "" and not player.dialogue_open and hud.club_panel == null and not bay.neon.visible, "03:00 closing")
+	_check("B11C", pending and bay.games.history.size() == 1 and player.cash == cash + (5 if won else -5),
+			"03:00 closing settles an active roulette bet exactly once")
 	_check("B11F", bay.get_node("SecondChance/Exterior") == facade and door.is_visible_in_tree()
 			and not bay.facade.get_shader_parameter("lights_on"), "Closing switches off lights without replacing the facade")
 	print("DISTRICT B QA: %d passed, %d failed" % [passed, failed])
-	world._get_sound_manager().set_city_ambient(false)
-	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
-		sound.stop()
-	city.queue_free()
-	# Give the audio thread wall time to retire stopped streams under --fixed-fps.
-	var deadline := Time.get_ticks_msec() + 350
-	while Time.get_ticks_msec() < deadline:
-		OS.delay_msec(10)
-		await process_frame
+	await preload("res://tests/city_qa_cleanup.gd").release(city)
 	quit(0 if failed == 0 else 1)
 
 # Verify transforms independently of the animation timing and the outcome label.

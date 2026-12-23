@@ -97,6 +97,7 @@ func _run() -> void:
 	for locale in ["vi", "en"]:
 		TranslationServer.set_locale(locale)
 		world.district_b.interact("0", player)
+		_key(KEY_B)
 		await _frames(5)
 		_check("B", not panel.visible and hud.club_panel.buttons.size() == 6
 				and hud.club_panel.buttons[5].text.contains("Nai" if locale == "vi" else "Deer"),
@@ -107,15 +108,7 @@ func _run() -> void:
 		await _frames(2)
 		_check("B", not player.dialogue_open and hud.club_panel == null, "Escape during a roll")
 	print("STREET DIALOGUE QA: %d passed, %d failed" % [passed, failed])
-	world._get_sound_manager().set_city_ambient(false)
-	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
-		sound.stop()
-	city.queue_free()
-	var deadline := Time.get_ticks_msec() + 350
-	while Time.get_ticks_msec() < deadline:
-		OS.delay_msec(10)
-		await process_frame
-	await _frames(3)
+	await preload("res://tests/city_qa_cleanup.gd").release(city)
 	quit(0 if failed == 0 else 1)
 
 

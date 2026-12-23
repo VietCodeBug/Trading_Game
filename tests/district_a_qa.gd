@@ -46,6 +46,8 @@ func _run() -> void:
 	await _test_layout_reload()
 
 	print("DISTRICT A QA: %d passed, %d failed" % [passed, failed])
+	watchdog.stop()
+	await preload("res://tests/city_qa_cleanup.gd").release(city)
 	quit(0 if failed == 0 else 1)
 
 

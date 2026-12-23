@@ -1,6 +1,6 @@
 # Second Chance · Từ chợ đêm vào sảnh
 
-[**Sáu trò chơi 3D · Video và hướng dẫn**](Games/README.md)
+[**Sáu bàn dùng chung tiền cá nhân với TradeX**](Games/Wallet/README.md) · [Chơi thử bằng điểm](Games/README.md)
 
 [![Từ chợ vào sảnh rồi trở ra phố](tour.gif)](compare.mp4?raw=true)
 
@@ -37,7 +37,7 @@ Lúc 15:00 bảng cửa ghi giờ hoạt động. Lúc 19:40 đèn mái hiên b�
 
 Ảnh 1280 × 800 và video 800 × 500 được ghi trong Godot 4.7.2 trên Linux, Compatibility, llvmpipe. Ẩn HUD, trời quang. Chưa đo FPS Windows.
 
-Khu A đạt 24/24, Khu B đạt 76/76. Kiểm tra gồm dùng chung lưới cửa, không có mặt tiền phụ trong bộ chợ, giữ nguyên mặt tiền sau khi ra phố và lúc đóng cửa 03:00.
+Khu A đạt 24/24, Khu B đạt 77/77. Kiểm tra gồm dùng chung lưới cửa, không có mặt tiền phụ trong bộ chợ, giữ nguyên mặt tiền sau khi ra phố và lúc đóng cửa 03:00, cùng quyết toán ván đang chơi khi sảnh đóng cửa.
 
 Chạy từ thư mục gốc với Blender 4.3 và Godot.
 

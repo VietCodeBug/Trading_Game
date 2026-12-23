@@ -124,6 +124,7 @@ var _selected_stock_idx: int = 0
 var _stock_tick_acc: float = 0.0
 var tradex_chart_ctrl: TradeXChartControl
 var lbl_tradex_portfolio: Label
+var lbl_tradex_cash: Label
 var lbl_tradex_chart_title: Label
 var lbl_tradex_chart_price: Label
 var _stock_ui_rows: Array[Dictionary] = []
@@ -382,6 +383,7 @@ func close_dialogue() -> void:
 		return
 	_dialogue_open = false
 	if club_panel:
+		club_panel.finish_wager()
 		club_panel.hide()
 		club_panel.set_process(false)
 		club_panel.queue_free()
@@ -636,7 +638,11 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if club_panel:
-			if kc >= KEY_1 and kc <= KEY_6:
+			if kc == KEY_B:
+				club_panel.toggle_mode()
+			elif kc in [KEY_ENTER, KEY_KP_ENTER] and club_panel.confirm_button.visible:
+				club_panel.confirm()
+			elif kc >= KEY_1 and kc <= KEY_6:
 				club_panel.choose(kc - KEY_1)
 			elif kc >= KEY_KP_1 and kc <= KEY_KP_6:
 				club_panel.choose(kc - KEY_KP_1)
@@ -2353,6 +2359,8 @@ func _build_android_app_invest() -> Control:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 8)
 	scroll.add_child(vb)
+	lbl_tradex_cash = _make_label("", 15, Color("#b9f4d8"), font_bold)
+	vb.add_child(lbl_tradex_cash)
 	if _forex:
 		var forex_button := _make_button("EUR/USD · Báo giá và nhật ký", 12, 36)
 		_style_button(forex_button, true, Color("#43cfa4"))
@@ -2616,7 +2624,7 @@ func _refresh_tradex_ui() -> void:
 			spark.queue_redraw()
 
 	if lbl_tradex_portfolio != null:
-		lbl_tradex_portfolio.text = "Danh mục: $%d" % int(roundf(total_val))
+		lbl_tradex_portfolio.text = tr("TRADEX_SHARES").format({"value":roundi(total_val)})
 
 	if _selected_stock_idx >= 0 and _selected_stock_idx < _stocks.size():
 		var sel: Dictionary = _stocks[_selected_stock_idx]
@@ -3395,6 +3403,8 @@ func _refresh_phone_ui() -> void:
 		lbl_phone_clock.text = clock_s
 	if lbl_phone_cash != null:
 		lbl_phone_cash.text = "$%d" % cash_val
+	if lbl_tradex_cash != null and _active_phone_screen == "invest":
+		lbl_tradex_cash.text = tr("TRADEX_CASH").format({"cash":cash_val})
 	if lbl_phone_hero_clock != null:
 		lbl_phone_hero_clock.text = clock_s
 	if lbl_phone_hero_weather != null:

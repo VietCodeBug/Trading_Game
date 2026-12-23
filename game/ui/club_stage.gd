@@ -165,7 +165,7 @@ func refresh() -> void:
 	for part in pieces:
 		initial.append(part.basis.orthonormalized())
 	if game.table == Game.Table.BINGO:
-		_mark(2 if game.phase == Game.Phase.CHOOSE else 6)
+		_mark(game.values.size())
 	if game.table in [Game.Table.ROULETTE, Game.Table.PRIZE]:
 		angle = pieces[0].rotation.z
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -176,7 +176,7 @@ func _mark(count: int) -> void:
 		var index := game.values.find(i+1)
 		var tile := pieces[i] as MeshInstance3D
 		tile.material_override = active if index >= 0 and index < count else paint
-		tile.scale = Vector3.ONE * (1.075 if index == count-1 else 1.)
+		tile.scale = Vector3.ONE * (1.075 if count > 0 and index == count-1 else 1.)
 
 
 func animate(t: float) -> void:
@@ -202,4 +202,5 @@ func animate(t: float) -> void:
 				var u := minf(1., t / (.64 + .18*i))
 				pieces[i].rotation.x = start + (fposmod(end-start, TAU) + TAU*(2+i)) * (1.-pow(1.-u, 2.))
 		Game.Table.BINGO:
-			_mark(mini(6, 2+floori(t*4.5)))
+			var first := 0 if game.cash_play else 2
+			_mark(mini(6, first + floori(t * (6.5 - first))))

@@ -18,10 +18,12 @@ func _ready() -> void:
 
 func react(game: Game) -> void:
 	match game.phase:
-		Game.Phase.CHOOSE: mood = Mood.WATCH
+		Game.Phase.CHOOSE, Game.Phase.REVIEW: mood = Mood.WATCH
 		Game.Phase.MOVING: mood = Mood.WAIT
 		Game.Phase.HOLD: mood = Mood.WINK
-		Game.Phase.RESULT: mood = Mood.CHEER if game.history.back() else Mood.TILT
+		Game.Phase.RESULT:
+			var net: int = game.history.back()
+			mood = Mood.CHEER if net > 0 else Mood.WATCH if game.cash_play and net == 0 else Mood.TILT
 	elapsed = 0.
 	blinking = false
 	queue_redraw()

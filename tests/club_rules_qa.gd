@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_wheels()
 	_slots()
 	_sessions()
+	_pay_tables()
 	print("CLUB RULES: %d checks, %d failed" % [checks, failed])
 	quit(int(failed > 0))
 
@@ -119,3 +120,58 @@ func _sessions() -> void:
 			if turn == Game.ROUNDS-1:
 				_check(g.score == 0 and g.history.is_empty() and g.records[table] == total and not g.retry_used,
 						"Replay resets points but keeps the table record")
+
+
+# Count all equally likely outcomes independently of the displayed probabilities.
+func _pay_tables() -> void:
+	var dice := []
+	var reels := []
+	var pockets := []
+	var sectors := []
+	var bingo := []
+	for a in range(1, 7):
+		for b in range(1, 7):
+			for c in range(1, 7):
+				dice.append([a, b, c])
+				if a <= 4 and b <= 4 and c <= 4:
+					reels.append([a - 1, b - 1, c - 1])
+	for n in 37:
+		pockets.append([n])
+	for n in 8:
+		sectors.append([n])
+	for mask in 512:
+		var calls := []
+		for n in 9:
+			if mask & (1 << n):
+				calls.append(n + 1)
+		if calls.size() == 6:
+			bingo.append(calls)
+	var outcomes := [dice, dice, pockets, reels, bingo, sectors]
+	for table in outcomes.size():
+		for pick in Game.OPTIONS[table]:
+			var observed := {}
+			for roll in outcomes[table]:
+				var points := Game.points(table, pick, roll)
+				observed[points] = observed.get(points, 0) + 1
+			var rates := Game.Odds.schedule(table, pick)
+			var label := "Table %d, choice %d" % [table, pick]
+			_check(observed.size() == rates.size(), label + " has all payout tiers")
+			for points in rates:
+				_check(rates[points].x == observed.get(points, 0), label + " outcome count")
+			var risk := Game.Odds.risk(table, pick)
+			for stake in Game.Odds.STAKES:
+				var net := 0
+				var wins := 0
+				var ties := 0
+				var count: int = outcomes[table].size()
+				for points in observed:
+					var paid := Game.Odds.gross(table, pick, points, stake)
+					net += (paid - stake) * observed[points]
+					if paid > stake:
+						wins += observed[points]
+					elif paid == stake:
+						ties += observed[points]
+				_check(net < 0 and is_equal_approx(-float(net) / (stake * count), risk.edge), label + " expected loss")
+				_check(is_equal_approx(risk.win, 100. * wins / count)
+						and is_equal_approx(risk.push, 100. * ties / count)
+						and is_equal_approx(risk.loss, 100. * (count - wins - ties) / count), label + " odds")

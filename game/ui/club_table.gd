@@ -1,5 +1,5 @@
 extends Control
-## A five-round free-play session. Animation reveals a single draw from the rules.
+## Each cash round requires a separate review and confirmation. Practice uses points.
 const Game := preload("res://game/city/second_chance.gd")
 const Stage := preload("res://game/ui/club_stage.gd")
 const FELT := preload("res://game/assets/club/harbor_felt.svg")
@@ -21,6 +21,13 @@ var miu := preload("res://game/ui/club_mascot.gd").new()
 var buttons: Array[Button] = []
 var hud: CanvasLayer
 var rule: Label
+var mode: Label
+var mode_button: Button
+var confirm_button: Button
+var score_title: Label
+var best_title: Label
+var amount: int = Game.Odds.STAKES[0]
+var review_delay := 0.
 var score: Label
 var best: Label
 var rounds: Label
@@ -35,7 +42,7 @@ var last_tick := 0
 func setup(owner_hud: CanvasLayer, model: Game, index: int) -> void:
 	hud = owner_hud
 	game = model
-	game.start(index)
+	game.start(index, true)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var dim := ColorRect.new()
 	dim.color = Color(.01, .023, .045, .82)
@@ -52,7 +59,12 @@ func setup(owner_hud: CanvasLayer, model: Game, index: int) -> void:
 	board.add_child(miu)
 	var logo := _text("SECOND CHANCE", 91, 24, 310, 39, 27, GOLD, true)
 	logo.add_theme_font_override("font", _serif())
-	_text(tr("CLUB_FREE"), 530, 33, 194, 26, 15, MINT, true, HORIZONTAL_ALIGNMENT_CENTER)
+	mode = _text("", 530, 33, 194, 26, 15, MINT, true, HORIZONTAL_ALIGNMENT_CENTER)
+	mode_button = _button("", Rect2(357, 23, 162, 43), -3)
+	mode_button.pressed.connect(toggle_mode)
+	confirm_button = _button("", Rect2(785, 354, 360, 60), -2, null, true)
+	confirm_button.pressed.connect(confirm)
+	confirm_button.add_theme_color_override("font_disabled_color", MUTED)
 	board.add_child(progress)
 	progress.position = Vector2(795, 334)
 	progress.size = Vector2(340, 9)
@@ -71,8 +83,8 @@ func setup(owner_hud: CanvasLayer, model: Game, index: int) -> void:
 	rule = _text("", 785, 166, 355, 95, 18, MUTED)
 	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rule.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_text(tr("CLUB_SCORE"), 785, 574, 145, 26, 15, MUTED, true)
-	_text(tr("CLUB_BEST"), 963, 574, 181, 26, 15, MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	score_title = _text("", 785, 574, 170, 26, 15, MUTED, true)
+	best_title = _text("", 963, 574, 181, 26, 15, MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	score = _text("", 783, 596, 170, 57, 37, JADE, true)
 	best = _text("", 976, 596, 170, 57, 37, BERRY, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	pick = _text("", 785, 266, 360, 42, 19, BERRY, true, HORIZONTAL_ALIGNMENT_CENTER)
@@ -127,9 +139,11 @@ func _paint() -> void:
 			board.draw_circle(pos, 20, Color("#d65c75"), false, 2., true)
 			tint = BERRY
 		elif i < game.history.size():
-			tint = JADE if game.history[i] else Color("#cc6672")
-			board.draw_string(hud.font_semibold, pos+Vector2(-28,34), str(game.history[i]),
-					HORIZONTAL_ALIGNMENT_CENTER, 56, 14, INK)
+			var net := game.history[i]
+			tint = JADE if net > 0 else MUTED if game.cash_play and net == 0 else Color("#cc6672")
+			var caption := money(net, true) if game.cash_play else str(net)
+			board.draw_string(hud.font_semibold, pos + Vector2(-34,34), caption,
+					HORIZONTAL_ALIGNMENT_CENTER, 68, 14, INK)
 		board.draw_texture_rect(PAW, Rect2(pos - Vector2.ONE*14, Vector2.ONE*28), false, tint)
 	if game.table == Game.Table.SLOTS:
 		for i in 3:
@@ -144,7 +158,7 @@ func _diamond(pos: Vector2, r: float, color: Color) -> void:
 		pos+Vector2.DOWN*r*1.2,pos+Vector2.LEFT*r]), color)
 
 
-func _button(value: String, rect: Rect2, index: int, icon: Texture2D = null, lit := false) -> void:
+func _button(value: String, rect: Rect2, index: int, icon: Texture2D = null, lit := false) -> Button:
 	var b := Button.new()
 	board.add_child(b)
 	b.focus_mode = FOCUS_NONE
@@ -192,9 +206,10 @@ func _button(value: String, rect: Rect2, index: int, icon: Texture2D = null, lit
 		b.add_theme_color_override("font_" + ("" if normal else state+"_") + "color", text)
 	if index == -1:
 		b.pressed.connect(hud.close_dialogue)
-	else:
+	elif index >= 0:
 		b.pressed.connect(choose.bind(index))
 		buttons.append(b)
+	return b
 
 
 func _option(i: int) -> String:
@@ -213,8 +228,17 @@ func _options() -> void:
 		button.hide()
 		button.queue_free()
 	buttons.clear()
-	if game.phase == Game.Phase.RESULT:
-		_button(tr("CLUB_REPLAY" if game.history.size() == Game.ROUNDS else "CLUB_NEXT"), Rect2(785,322,360,68), 0, null, true)
+	if game.phase == Game.Phase.REVIEW:
+		for i in Game.Odds.STAKES.size():
+			var price: int = Game.Odds.STAKES[i]
+			_button(money(price), Rect2(785+i*123, 297, 114, 47), i, null, price == amount)
+		_button(tr("CLUB_CANCEL"), Rect2(785, 424, 360, 48), 3)
+	elif game.phase == Game.Phase.RESULT:
+		var done := game.history.size() == Game.ROUNDS
+		var key := "CLUB_REPLAY" if done else "CLUB_NEXT"
+		if game.cash_play:
+			key = "CLUB_FRESH" if done else "CLUB_CONTINUE"
+		_button(tr(key), Rect2(785,322,360,68), 0, null, true)
 		if game.can_retry():
 			_button(tr("CLUB_RETRY"), Rect2(785,400,360,60), 1)
 	elif game.phase == Game.Phase.HOLD:
@@ -245,7 +269,7 @@ func _outcome() -> String:
 			var total := v[0]+v[1]+v[2]
 			return tr("CLUB_SUM").format({"n":total}) + "   ·   " + _option(2 if v.count(v[0]) == 3 else int(total>=11))
 		Game.Table.ROULETTE: return "%02d   ·   %s" % [v[0], _option(Game.color_index(v[0]))]
-		Game.Table.SLOTS: return tr({0:"CLUB_MISS",40:"CLUB_PAIR",250:"CLUB_TRIPLE"}[game.history.back()])
+		Game.Table.SLOTS: return tr({0:"CLUB_MISS",40:"CLUB_PAIR",250:"CLUB_TRIPLE"}[Game.points(game.table, game.pick, v)])
 		Game.Table.BINGO: return "   ".join(v)
 		Game.Table.PRIZE: return tr("CLUB_AWARD_%d" % (v[0]%4))
 	return ""
@@ -253,6 +277,13 @@ func _outcome() -> String:
 
 func _refresh() -> void:
 	miu.react(game)
+	mode.text = tr("CLUB_CASH" if game.cash_play else "CLUB_FREE")
+	mode_button.text = "B   " + tr("CLUB_TO_FREE" if game.cash_play else "CLUB_TO_CASH")
+	mode_button.visible = game.phase in [Game.Phase.CHOOSE, Game.Phase.REVIEW] and (game.cash_play or game.history.is_empty())
+	confirm_button.visible = game.phase == Game.Phase.REVIEW
+	score_title.text = tr("CLUB_WALLET" if game.cash_play else "CLUB_SCORE")
+	best_title.text = tr("CLUB_NET" if game.cash_play else "CLUB_BEST")
+	pick.position.y = 250 if game.phase == Game.Phase.REVIEW else 266
 	progress.visible = game.phase == Game.Phase.MOVING
 	progress.value = 0.
 	rounds.text = tr("CLUB_ROUND").format({"n":game.history.size() + int(game.phase != Game.Phase.RESULT)})
@@ -261,6 +292,7 @@ func _refresh() -> void:
 	rule.text = tr("CLUB_HOLD") if game.phase == Game.Phase.HOLD else tr("CLUB_RULE_%d" % game.table)
 	pick.text = tr("CLUB_PICK").format({"pick":_option(game.pick)}) if game.pick >= 0 and game.table != Game.Table.SLOTS else ""
 	status.modulate = Color.WHITE
+	status.add_theme_font_size_override("font_size", 21 if game.cash_play and game.phase == Game.Phase.CHOOSE else 23)
 	ticker.text = tr("CLUB_SELECT")
 	match game.phase:
 		Game.Phase.CHOOSE: status.text = tr("CLUB_PLAY")
@@ -277,14 +309,27 @@ func _refresh() -> void:
 				ticker.text = tr("CLUB_RETRY_INFO")
 			elif game.history.size() == Game.ROUNDS:
 				ticker.text = tr("CLUB_DONE")
+	if game.cash_play:
+		_cash_view()
 	_options()
 	board.queue_redraw()
 
 
 func choose(index: int) -> void:
+	if game.phase == Game.Phase.REVIEW:
+		if index == 3:
+			game.cancel_review()
+		elif index >= 0 and index < Game.Odds.STAKES.size():
+			amount = Game.Odds.STAKES[index]
+		else:
+			return
+		_refresh()
+		return
 	if index < 0 or index >= game.option_count():
 		return
 	game.choose(index)
+	if game.phase == Game.Phase.REVIEW:
+		review_delay = .32
 	hud._play_ui_sfx("ui_click")
 	elapsed = 0.
 	last_tick = 0
@@ -296,13 +341,20 @@ func choose(index: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if game.phase == Game.Phase.REVIEW:
+		review_delay = maxf(0., review_delay - delta)
+		confirm_button.disabled = review_delay > 0. or hud.player.cash < amount
+	if game.cash_play and score.text != money(hud.player.cash):
+		_cash_view()
 	if game.phase != Game.Phase.MOVING:
 		return
 	elapsed += delta
 	var t := minf(1., elapsed / Game.DURATION[game.table])
 	progress.value = t
 	stage.animate(t)
-	var tick := floori(t*4.5) if game.table == Game.Table.BINGO else floori(15*(1.-pow(1.-t,2.)))
+	var tick := floori(15*(1.-pow(1.-t,2.)))
+	if game.table == Game.Table.BINGO:
+		tick = floori(t * (6.5 if game.cash_play else 4.5))
 	if tick > last_tick and t < 1.:
 		hud._play_ui_sfx("ui_click", -12., 1.5-.65*t)
 		last_tick = tick
@@ -310,5 +362,83 @@ func _process(delta: float) -> void:
 		game.settle()
 		stage.refresh()
 		_refresh()
-		if game.phase == Game.Phase.RESULT and game.history.back() > 0:
+		if game.phase == Game.Phase.RESULT and game.history.back() > 0 and not game.cash_play:
 			hud._play_ui_sfx("sms_notify", -8., 1.25)
+
+
+static func money(value: int, signed_value := false) -> String:
+	var prefix := "-" if value < 0 else "+" if signed_value and value > 0 else ""
+	return prefix + "$" + str(absi(value))
+
+
+func toggle_mode() -> void:
+	if not mode_button.visible:
+		return
+	game.start(game.table, not game.cash_play)
+	stage.refresh()
+	_refresh()
+
+
+func confirm() -> void:
+	if review_delay > 0. or not game.confirm(hud.player, amount):
+		return
+	elapsed = 0.
+	last_tick = 0
+	_refresh()
+
+
+func finish_wager() -> void:
+	# Esc, the exit button and 03:00 closing all go through HUD.close_dialogue.
+	if game.cash_play and game.phase == Game.Phase.MOVING:
+		game.settle()
+
+
+func _cash_view() -> void:
+	var cash: int = hud.player.cash
+	var net := game.returned - game.wagered
+	score.text = money(cash)
+	best.text = money(net, true)
+	best.add_theme_color_override("font_color", JADE if net > 0 else BERRY if net < 0 else INK)
+	rule.text = tr("CLUB_BET_%d" % game.table)
+	match game.phase:
+		Game.Phase.CHOOSE:
+			status.text = tr("CLUB_PERSONAL")
+			ticker.text = tr("CLUB_PREVIEW")
+		Game.Phase.REVIEW:
+			_review(cash)
+		Game.Phase.MOVING:
+			ticker.text = tr("CLUB_LOCKED").format({"bet":money(game.stake)})
+		Game.Phase.RESULT:
+			var profit := game.payout - game.stake
+			status.text = _outcome()
+			status.modulate = MINT if profit > 0 else Color("#ffb7ae") if profit < 0 else PAPER
+			ticker.text = tr("CLUB_RECEIPT").format({"bet":money(game.stake),
+					"paid":money(game.payout), "net":money(profit, true)})
+			rule.text = tr("CLUB_TOTAL").format({"bet":money(game.wagered), "paid":money(game.returned)})
+			var meal: int = DistrictAWorld.SHOP_OFFERS.npc2.cost
+			if net <= -meal:
+				rule.text += "\n" + tr("CLUB_MEALS").format({"loss":money(-net), "count":absi(net) / meal})
+			else:
+				rule.text += "\n" + tr("CLUB_PERSONAL")
+
+
+func _review(cash: int) -> void:
+	var risk := Game.Odds.risk(game.table, game.pick)
+	rule.text = tr("CLUB_ODDS").format({"win":"%.2f" % risk.win, "loss":"%.2f" % risk.loss})
+	if risk.push > 0:
+		rule.text += "\n" + tr("CLUB_PUSH").format({"push":"%.2f" % risk.push})
+	var prizes := PackedStringArray()
+	for points in Game.Odds.schedule(game.table, game.pick):
+		var payment := Game.Odds.gross(game.table, game.pick, points, amount)
+		if payment > amount:
+			prizes.append(money(payment))
+	var key := "CLUB_MATCHES" if prizes.size() > 1 else "CLUB_GROSS"
+	rule.text += "\n" + tr(key).format({"sum":" / ".join(prizes)})
+	confirm_button.text = tr("CLUB_CONFIRM").format({"sum":money(amount)})
+	confirm_button.disabled = cash < amount or review_delay > 0.
+	if cash < amount:
+		status.text = tr("CLUB_SHORT")
+		ticker.text = tr("CLUB_NOCREDIT")
+	else:
+		status.text = tr("CLUB_RISK").format({"cash":money(cash - amount)})
+		ticker.text = tr("CLUB_MEAN").format({"loss":"$%.2f" % (risk.edge * amount), "bet":money(amount)})

@@ -1,11 +1,20 @@
 extends RefCounted
-## Points are local to this city instance. No wallet, forex or inventory writes.
-enum Table { LUCKY, HIGH_LOW, ROULETTE, SLOTS, BINGO, PRIZE }
-enum Phase { CHOOSE, MOVING, HOLD, RESULT }
+## TradeX and shops use the same personal cash. Practice never touches that balance.
+const Odds := preload("res://game/city/club_odds.gd")
+const Table := Odds.Table
+enum Phase { CHOOSE, MOVING, HOLD, RESULT, REVIEW }
 const ROUNDS := 5
 const TRACK := [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26]
 const OPTIONS := [6, 3, 3, 1, 3, 4]
 const DURATION := [1.35, 1.35, 2.8, 1.8, 2.0, 2.45]
+
+# Session totals survive changing tables and switching to practice.
+var wagered := 0
+var returned := 0
+var cash_play := false
+var stake := 0
+var payout := 0
+var _payer: RigTestPlayer
 
 var rng := RandomNumberGenerator.new()
 var records := [0, 0, 0, 0, 0, 0]
@@ -24,22 +33,26 @@ func _init() -> void:
 	rng.randomize()
 
 
-func start(index: int) -> void:
+func start(index: int, use_cash := false) -> void:
+	if _payer != null:
+		settle()
 	table = index
+	cash_play = use_cash
 	retry_used = false
 	history.clear()
 	score = 0
-	values.clear()
-	next_round()
+	_next_round()
 
 
-func next_round() -> void:
+func _next_round() -> void:
+	stake = 0
+	payout = 0
 	phase = Phase.CHOOSE
 	held.fill(false)
 	rerolled = false
 	pick = -1
-	if table == Table.BINGO:
-		values.clear()
+	values.clear()
+	if table == Table.BINGO and not cash_play:
 		_draw_unique(2)
 
 
@@ -52,7 +65,7 @@ func _draw_unique(count: int) -> void:
 
 
 func can_retry() -> bool:
-	return phase == Phase.RESULT and table != Table.SLOTS and not retry_used and history.back() == 0
+	return not cash_play and phase == Phase.RESULT and table != Table.SLOTS and not retry_used and history.back() == 0
 
 
 func option_count() -> int:
@@ -63,15 +76,35 @@ func option_count() -> int:
 	return 0
 
 
+func cancel_review() -> void:
+	if phase == Phase.REVIEW:
+		pick = -1
+		phase = Phase.CHOOSE
+
+
+func confirm(player: RigTestPlayer, amount: int) -> bool:
+	if phase != Phase.REVIEW or not cash_play or amount not in Odds.STAKES:
+		return false
+	if not is_instance_valid(player) or player.cash < amount:
+		return false
+	# Lock the draw before modify_stats emits any signals. Esc settles the same draw.
+	_payer = player
+	stake = amount
+	wagered += amount
+	_draw()
+	player.modify_stats(0, 0, 0, 0, -stake)
+	return true
+
+
 func choose(index: int) -> void:
 	if index < 0 or index >= option_count():
 		return
 	if phase == Phase.RESULT:
 		if index == 0:
 			if history.size() == ROUNDS:
-				start(table)
+				start(table, cash_play)
 			else:
-				next_round()
+				_next_round()
 			return
 		# Only a miss (zero points) can be replaced. Keep the pick and Bingo preview.
 		retry_used = true
@@ -89,6 +122,13 @@ func choose(index: int) -> void:
 		rerolled = true
 	else:
 		pick = index
+		if cash_play:
+			phase = Phase.REVIEW
+			return
+	_draw()
+
+
+func _draw() -> void:
 	phase = Phase.MOVING
 	match table:
 		Table.LUCKY, Table.HIGH_LOW:
@@ -103,7 +143,7 @@ func choose(index: int) -> void:
 				if not held[i]:
 					values[i] = rng.randi_range(0, 3)
 		Table.BINGO:
-			_draw_unique(4)
+			_draw_unique(6 if cash_play else 4)
 		Table.PRIZE:
 			values.assign([rng.randi_range(0, 7)])
 
@@ -111,7 +151,7 @@ func choose(index: int) -> void:
 func settle() -> void:
 	if phase != Phase.MOVING:
 		return
-	if table == Table.SLOTS and not rerolled and values.count(values[0]) != 3:
+	if not cash_play and table == Table.SLOTS and not rerolled and values.count(values[0]) != 3:
 		phase = Phase.HOLD
 	else:
 		_score()
@@ -120,6 +160,15 @@ func settle() -> void:
 func _score() -> void:
 	phase = Phase.RESULT
 	var earned := points(table, pick, values)
+	if cash_play:
+		payout = Odds.gross(table, pick, earned, stake)
+		returned += payout
+		history.append(payout - stake)
+		var player := _payer
+		_payer = null
+		if payout > 0:
+			player.modify_stats(0, 0, 0, 0, payout)
+		return
 	history.append(earned)
 	score += earned
 	records[table] = maxi(records[table], score)

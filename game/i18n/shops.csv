@@ -95,7 +95,7 @@ SHOP_BAY_QUAY_SOLD,Tít báo chỉ kể một nửa câu chuyện. Nửa còn l�
 SHOP_BAY_QUAY,"Trước khi vào lệnh, hãy ghi ra điều gì sẽ khiến bạn đổi ý.",Write down what would change your mind before you open a trade.
 SHOP_BAY_BACK,Quay lại phố,Back to the street
 SHOP_CLUB_ENTER,[E] Second Chance · 18:00 – 03:00,[E] Second Chance · 18:00 – 03:00
-SHOP_CLUB_OPEN,MỞ CỬA  /  CHƠI THỬ,OPEN  /  FREE PLAY
+SHOP_CLUB_OPEN,MỞ CỬA  /  CHỢ ĐÊM,OPEN  /  NIGHT MARKET
 SHOP_CLUB_CLOSED,ĐÓNG CỬA  /  18:00 – 03:00,CLOSED  /  18:00 – 03:00
 SHOP_CLUB_EXIT,LỐI RA · CHỢ ĐÊM,EXIT · NIGHT MARKET
 SHOP_CLUB_LEAVE,[E] Trở về chợ đêm,[E] Return to Night Market
@@ -163,3 +163,34 @@ CLUB_SLOT_LINE,Hàng giữa,Center line
 CLUB_SELECT,Nhấn số hoặc bấm để chọn,Press a number or click to choose
 CLUB_RETRY,Cơ hội thứ hai,Second chance
 CLUB_RETRY_INFO,Thử lại lựa chọn vừa trượt một lần trong 5 ván.,Retry a miss with the same pick once per five rounds.
+CLUB_CASH,TIỀN CÁ NHÂN,PERSONAL CASH
+CLUB_TO_CASH,Dùng tiền game,Use game cash
+CLUB_TO_FREE,Chơi thử,Practice
+CLUB_WALLET,VÍ CÁ NHÂN,WALLET
+CLUB_NET,LÃI LỖ CASINO,CASINO NET
+CLUB_BET_0,Chọn một hình. Càng nhiều viên trùng thì khoản nhận càng cao.,Pick a symbol. More matches pay more.
+CLUB_BET_1,Đoán tổng ba viên. Ba viên giống nhau chỉ tính cho cửa bộ ba.,Predict the sum. Triples only win on the triples pick.
+CLUB_BET_2,Chọn màu trên bánh xe 37 ô. Số 0 xanh làm cả cửa đỏ và đen thua.,Pick a color on the 37-pocket wheel. Red and black both lose on green zero.
+CLUB_BET_3,Quay một lần. Một đôi hoàn vốn. Ba hình giống nhau mới có lãi.,One spin. A pair returns the stake. Only a triple makes a profit.
+CLUB_BET_4,Chọn hàng trước khi rút 6 số khác nhau từ 1 đến 9. Đủ hàng thì trúng.,Choose a row before six distinct numbers are drawn from 1 to 9. Complete the row to win.
+CLUB_BET_5,Chọn một hình. Mỗi hình xuất hiện trên 2 trong 8 ô.,Pick an emblem. Each appears on two of the eight sectors.
+CLUB_PERSONAL,Dùng chung tiền với TradeX và sinh hoạt,Shared with TradeX and living expenses
+CLUB_PREVIEW,Chọn để xem xác suất trước khi cược,Pick to review the odds before betting
+CLUB_ODDS,Trúng {win}%  ·  Thua {loss}%,Win {win}%  ·  Lose {loss}%
+CLUB_PUSH,Hoàn vốn {push}%,Break even {push}%
+CLUB_GROSS,Trúng nhận {sum} gồm cả vốn,Win pays {sum} including stake
+CLUB_MATCHES,"1 / 2 / 3 hình, nhận {sum} cả vốn","1 / 2 / 3 matches pay {sum} incl. stake"
+CLUB_CONFIRM,Enter    Cược {sum},Enter    Bet {sum}
+CLUB_CANCEL,Đổi lựa chọn,Change pick
+CLUB_RISK,Nếu thua còn {cash},If you lose you have {cash} left
+CLUB_MEAN,Lỗ trung bình {loss} mỗi ván cược {bet},Average loss of {loss} per {bet} bet
+CLUB_SHORT,Thiếu tiền trong ví,Insufficient funds
+CLUB_NOCREDIT,Đổi mức cược hoặc chọn B để chơi thử,Change stake or press B for practice
+CLUB_LOCKED,Đã trừ {bet}  ·  Rời bàn vẫn tính ván,Debited {bet}  ·  Leaving still counts
+CLUB_RECEIPT,Cược {bet}  ·  Nhận {paid}  ·  Ròng {net},Bet {bet}  ·  Paid {paid}  ·  Net {net}
+CLUB_TOTAL,Tổng cược {bet}  ·  Đã nhận {paid},Staked {bet}  ·  Returned {paid}
+CLUB_MEALS,Lỗ {loss} đủ mua {count} tô phở ở Bếp Rita,Down {loss} · Pho at Rita’s × {count}
+CLUB_CONTINUE,Xem ván tiếp theo,Review next round
+CLUB_FRESH,Lượt mới,New set
+TRADEX_CASH,Tiền cá nhân khả dụng   ${cash},Available personal cash   ${cash}
+TRADEX_SHARES,Cổ phiếu ${value},Holdings ${value}
