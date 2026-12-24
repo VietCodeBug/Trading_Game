@@ -1308,7 +1308,7 @@ func _build_bottom_left_radar_and_stats() -> void:
 	minimap_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	minimap_dock.offset_bottom = -14
 	minimap_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	minimap_dock.add_theme_stylebox_override("panel", _harbor_panel(10, 9))
+	minimap_dock.add_theme_stylebox_override("panel", _flat_style(Color.TRANSPARENT, 0, Color.TRANSPARENT, 0, 10, 9))
 	gameplay_layer.add_child(minimap_dock)
 
 	var dock_vb := VBoxContainer.new()
@@ -1318,6 +1318,8 @@ func _build_bottom_left_radar_and_stats() -> void:
 
 	# Single crisp micro-title above 132px circular radar
 	lbl_radar_district = _make_label("KHU A · 15m", 10, Color("#7dd3fc"), font_bold, true)
+	lbl_radar_district.add_theme_constant_override("outline_size", 4)
+	lbl_radar_district.add_theme_color_override("font_outline_color", Badge.INK)
 	lbl_radar_district.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_radar_district.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	dock_vb.add_child(lbl_radar_district)
@@ -1394,6 +1396,9 @@ func _build_micro_stat_cell(title: String, icon_index: int, accent: Color) -> Di
 	top.add_child(lbl_t)
 
 	var lbl_v := _make_label("80%", 12, Color("#e2e8f0"), font_black)
+	for caption in [lbl_t, lbl_v]:
+		caption.add_theme_constant_override("outline_size", 4)
+		caption.add_theme_color_override("font_outline_color", Badge.INK)
 	lbl_v.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(lbl_v)
