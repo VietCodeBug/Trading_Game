@@ -4614,39 +4614,29 @@ class CarryIcon:
 	extends Control
 
 	const CELLS := {"fist":0, "phone":1, "broom":2, "parcel":3, "box":3, "bucket":4, "food_bag":5}
+	const EXTRA := preload("res://game/assets/ui/tools.png")
+	const TOOLS := {
+		"trash": 0, "trash_bag": 0, "mug": 1, "scanner": 2, "pen": 3,
+		"can": 4, "brick": 5, "screwdriver": 6, "plate": 7, "bowl": 8,
+	}
 	var kind := "empty"
 
 	func _init() -> void:
 		texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func _draw() -> void:
-		if CELLS.has(kind):
-			var cell: int = CELLS[kind]
-			var side := minf(size.y - 4, size.x - 16)
-			var origin := ((size - Vector2.ONE * side) * .5 + Vector2(5, 0)).round()
-			draw_texture_rect_region(ActionPrompt.ITEMS, Rect2(origin, Vector2.ONE * side),
-					Rect2(cell % 3 * 512, floori(cell / 3.) * 512, 512, 512))
+		var cell: int = CELLS.get(kind, TOOLS.get(kind, -1))
+		if cell < 0:
+			var center := size * .5 + Vector2(4, 0)
+			for axis in [Vector2.RIGHT, Vector2.DOWN]:
+				draw_line(center - axis * 8, center + axis * 8, Color("#8395ab"), 2, true)
 			return
-		draw_set_transform(size * 0.5 - Vector2(12, 15), 0, Vector2.ONE * 1.2)
-		var ink := Color("#111b19")
-		var paper := Color("#e7daa9")
-		var olive := Badge.MINT
-		match kind:
-			"trash":
-				draw_colored_polygon(PackedVector2Array([Vector2(13, 8), Vector2(6, 13), Vector2(4, 23), Vector2(8, 27), Vector2(22, 25), Vector2(25, 20), Vector2(21, 12), Vector2(16, 8), Vector2(20, 3), Vector2(9, 3)]), olive)
-				draw_line(Vector2(11, 8), Vector2(18, 8), ink, 2.5, true)
-				draw_line(Vector2(14, 13), Vector2(10, 22), Color("#839a5e"), 2, true)
-			"mug":
-				draw_arc(Vector2(19, 14), 7, -PI * 0.5, PI * 0.5, 16, paper, 3, true)
-				draw_rect(Rect2(5, 8, 14, 16), paper)
-				draw_line(Vector2(6, 9), Vector2(18, 9), Color("#875f45"), 2)
-			"scanner":
-				draw_rect(Rect2(5, 4, 18, 12), olive)
-				draw_rect(Rect2(9, 16, 8, 10), paper)
-				draw_rect(Rect2(17, 6, 4, 7), Color("#ee8472"))
-			_:
-				draw_rect(Rect2(5, 5, 18, 18), Color("#526553"), false, 1.4)
-				draw_line(Vector2(10, 14), Vector2(18, 14), Color("#849276"), 1.4)
+		var sheet: Texture2D = EXTRA if TOOLS.has(kind) else ActionPrompt.ITEMS
+		var edge := sheet.get_width() / 3.0
+		var source := Rect2(cell % 3 * edge, floori(cell / 3.) * edge, edge, edge)
+		var side := minf(size.y - 4, size.x - 16)
+		var origin := ((size - Vector2.ONE * side) * .5 + Vector2(5, 0)).round()
+		draw_texture_rect_region(sheet, Rect2(origin, Vector2.ONE * side), source)
 
 
 class CrosshairControl:

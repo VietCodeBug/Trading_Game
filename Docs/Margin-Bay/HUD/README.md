@@ -1,5 +1,9 @@
 # Margin Bay · Giao diện khi đi phố
 
+![Chín lần đổi vật phẩm trong Godot](tools.png)
+
+[Bộ chín icon bổ sung tạo bằng AI](../../../game/assets/ui/tools.png) dùng chung cho hai loại túi rác và tám vật phẩm khác. Ảnh chụp khi trang bị tự động trong màn chơi chính.
+
 ![Ô số 3 tự đổi theo vật phẩm nhặt được trong màn chơi chính](equipped.png)
 
 ![Thanh tương tác và túi đồ trong Godot](hotbar.png)

@@ -31,6 +31,13 @@ func _run() -> void:
 	await physics_frame
 	_check("DA-01", player.cash == 420 and player.day_number == 1 and world.npcs.size() == 3,
 		"Fresh District A spawn with $420 and three outdoor NPCs")
+	var missing := []
+	var icon = hud.hotbar_item_icon
+	for item in RigTestPlayer.DEFAULT_ITEM_LABELS:
+		var key: String = "fist" if item == "" else item
+		if not icon.CELLS.has(key) and not icon.TOOLS.has(key):
+			missing.append(key)
+	_check("HUD-01", missing.is_empty(), "All default items have illustrated icons. Missing %s" % [missing])
 	await _test_controls()
 	await _test_shops()
 	_test_mina()
