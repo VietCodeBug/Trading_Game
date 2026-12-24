@@ -51,6 +51,7 @@ func _run() -> void:
 	await _test_litter()
 	_test_post_desk()
 	await _test_pause()
+	await _test_toast_fit()
 	await _test_layout_reload()
 
 	print("DISTRICT A QA: %d passed, %d failed" % [passed, failed])
@@ -403,6 +404,25 @@ func _test_pause() -> void:
 	_check("DA-16", player.menu_open and clock_froze and candles_froze,
 		"Map/Pause menu: clock frozen=%s, TradeX chart frozen=%s" % [clock_froze, candles_froze])
 	_key(KEY_M)
+
+
+func _test_toast_fit() -> void:
+	hud.open_phone_app("invest")
+	hud._show_toast("Margin Bay ".repeat(30))
+	await _frames(8)
+	var long_height: float = hud.toast_panel.size.y
+	hud.close_phone()
+	_key(KEY_M)
+	await _frames(6)
+	var rect: Rect2 = hud.toast_panel.get_global_rect()
+	_check("HUD-03", long_height <= 128 and rect.end.y <= root.get_visible_rect().end.y,
+			"Wrapped notification stays on screen after opening the map")
+	_key(KEY_M)
+	hud._show_toast("Đã cầm: Chổi quét   |   [G] Ném")
+	await _frames(16)
+	rect = hud.toast_panel.get_global_rect()
+	_check("HUD-04", hud.toast_panel.is_visible_in_tree() and rect.size.y < long_height
+			and rect.size.y <= 64 and rect.position.y < 25, "Pickup returns to a compact strip %s" % rect)
 
 
 func _test_layout_reload() -> void:

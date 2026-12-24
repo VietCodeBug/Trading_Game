@@ -64,6 +64,7 @@ var _cash_flash_timer: float = 0.0
 
 # 3. Toast Notification Banner (Top-Center)
 var toast_panel: PanelContainer
+var _toast_stack: VBoxContainer
 const Badge := preload("res://game/ui/harbor_badge.gd")
 var toast_badge: Badge
 var _cash_count: Tween
@@ -591,8 +592,7 @@ func _process(delta: float) -> void:
 				elif _toast_duration - _toast_timer < 0.18:
 					alpha = clampf((_toast_duration - _toast_timer) / 0.18, 0.0, 1.0)
 				toast_panel.modulate.a = alpha
-				var top := -78. if is_menu else 16.
-				toast_panel.position.y = toast_panel.get_parent_area_size().y * toast_panel.anchor_top + top - 9. * (1. - alpha)
+				_position_toast(is_menu, alpha)
 
 	# Cash delta flash fade
 	if _cash_flash_timer > 0.0:
@@ -1066,18 +1066,16 @@ func _update_toast_anchor(menu_vis: bool) -> void:
 	if toast_panel == null:
 		return
 	var portrait := phone_panel and phone_panel.visible and (_active_phone_screen == "forex" or (_active_phone_screen == "invest" and not tradex.wide))
-	toast_panel.offset_left = -445 if portrait else -235
-	toast_panel.offset_right = 25 if portrait else 235
-	if menu_vis:
-		toast_panel.anchor_top = 1.0
-		toast_panel.anchor_bottom = 1.0
-		toast_panel.offset_top = -78
-		toast_panel.offset_bottom = -28
-	else:
-		toast_panel.anchor_top = 0.0
-		toast_panel.anchor_bottom = 0.0
-		toast_panel.offset_top = 16
-		toast_panel.offset_bottom = 54
+	_toast_stack.offset_left = -445 if portrait else -235
+	_toast_stack.offset_right = 25 if portrait else 235
+	_position_toast(menu_vis, toast_panel.modulate.a)
+
+
+func _position_toast(menu_vis: bool, alpha: float) -> void:
+	# Move the wrapper only. The banner always fits the current message,
+	# including when a long, wrapped notice is replaced by a short pickup.
+	var top := hud_root.size.y - toast_panel.size.y - 28.0 if menu_vis else 16.0
+	_toast_stack.position.y = top - 9.0 * (1.0 - alpha)
 
 
 func _show_toast(msg: String, color: Color = Color("#38bdf8")) -> void:
@@ -1099,9 +1097,8 @@ func _show_toast(msg: String, color: Color = Color("#38bdf8")) -> void:
 	if lbl_toast_stamp != null:
 		lbl_toast_stamp.text = "MARGIN BAY   /   %s" % _get_formatted_clock()
 		lbl_toast_stamp.add_theme_color_override("font_color", color.lightened(0.30))
-	toast_panel.position.y -= 9
+	toast_panel.modulate.a = 0.0
 	toast_panel.visible = true
-	toast_panel.modulate.a = 1.0
 	_toast_duration = 3.2
 	_toast_timer = _toast_duration
 
@@ -1530,17 +1527,19 @@ func _harbor_panel(x: int, y: int) -> StyleBoxFlat:
 
 
 func _build_toast_banner() -> void:
+	_toast_stack = VBoxContainer.new()
+	_toast_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(_toast_stack)
+	_toast_stack.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_toast_stack.offset_left = -235
+	_toast_stack.offset_right = 235
 	toast_panel = PanelContainer.new()
 	toast_panel.name = "ToastBanner"
-	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	toast_panel.offset_left = -235
-	toast_panel.offset_right = 235
-	toast_panel.offset_top = 16
-	toast_panel.offset_bottom = 54
+	toast_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	toast_panel.visible = false
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.add_theme_stylebox_override("panel", _harbor_panel(13, 8))
-	hud_root.add_child(toast_panel)
+	_toast_stack.add_child(toast_panel)
 
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
@@ -1559,7 +1558,9 @@ func _build_toast_banner() -> void:
 	slip.add_child(lbl_toast_stamp)
 	lbl_toast = _make_label("", 14, Color("#fff7e5"), font_bold)
 	lbl_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl_toast.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lbl_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_toast.max_lines_visible = 4
+	lbl_toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	slip.add_child(lbl_toast)
 
 
