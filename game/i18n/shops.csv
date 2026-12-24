@@ -315,3 +315,9 @@ HUD_PARCEL_HINT,Trong phòng [E] Kê đồ · [G] Mở nhanh\nNgoài phòng [G] 
 HUD_TRASH_HINT,[E] Bỏ ở thùng rác · [G] Ném,[E] Bin trash · [G] Throw
 HUD_BAG_HINT,[3] Cầm túi · Chuột trái ăn\n[G] Ném túi,[3] Equip · Left click to eat\n[G] Throw bag
 HUD_ITEM_HINT,[3] Cầm đồ · Chuột trái dùng\n[G] Ném,[3] Equip · Left click to use\n[G] Throw
+HUD_DAY,Ngày %d,Day %d
+HUD_SUN,Nắng đẹp,Sunny
+HUD_CLOUD,Nhiều mây,Cloudy
+HUD_RAIN,Mưa rào,Showers
+HUD_NIGHT,Đêm quang,Clear night
+HUD_SUNSET,Hoàng hôn,Sunset

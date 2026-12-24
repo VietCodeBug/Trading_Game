@@ -52,7 +52,11 @@ var lbl_cash: Label
 var lbl_cash_delta: Label
 var lbl_day_clock: Label
 var lbl_weather_badge: Label
-var lbl_cam_fps: Label
+const StatusIcon := preload("res://game/ui/status_icon.gd")
+enum HudSky { SUNNY, CLOUDY, RAIN, NIGHT, SUNSET }
+const SKY_LABELS := ["HUD_SUN", "HUD_CLOUD", "HUD_RAIN", "HUD_NIGHT", "HUD_SUNSET"]
+const SKY_GLYPHS := ["☀️", "⛅", "🌧️", "🌙", "🌅"]
+var weather_icon: StatusIcon
 var bike_status_pill: PanelContainer
 var lbl_bike_status: Label
 var _last_known_cash: int = -999999
@@ -793,14 +797,20 @@ func _get_formatted_clock() -> String:
 
 
 func _get_weather_info() -> Dictionary:
-	var w_icon: String = "☀️"
-	var w_name: String = "Nắng đẹp"
-	if world != null:
-		if world.has_method("get_weather_icon"):
-			w_icon = str(world.call("get_weather_icon"))
-		if world.has_method("get_weather_name"):
-			w_name = str(world.call("get_weather_name"))
-	return {"icon": w_icon, "name": w_name}
+	var mode: String = world.weather_mode if world is DistrictAWorld else "clear"
+	var minute := floori(_p_float("game_minutes", 990.0)) % 1440
+	var sky := HudSky.SUNNY
+	# Show precipitation even at night. Keep the clear-sky dusk interval
+	# through the 18:15 sunset preset, until the sun has faded below the bay.
+	if mode == "rain":
+		sky = HudSky.RAIN
+	elif mode == "cloudy":
+		sky = HudSky.CLOUDY
+	elif minute < 6 * 60 or minute >= 18 * 60 + 30:
+		sky = HudSky.NIGHT
+	elif minute >= 17 * 60:
+		sky = HudSky.SUNSET
+	return {"sky": sky, "icon": SKY_GLYPHS[sky], "name": tr(SKY_LABELS[sky])}
 
 
 func _apply_weather_preset(weather_mode: String, time_preset: String = "") -> void:
@@ -1293,8 +1303,9 @@ func _build_bottom_left_radar_and_stats() -> void:
 	minimap_dock.name = "CompactMinimapDock"
 	minimap_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	minimap_dock.offset_left = 14
-	minimap_dock.offset_right = 222
-	minimap_dock.offset_top = -258
+	minimap_dock.offset_right = 240
+	minimap_dock.offset_top = -270
+	minimap_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	minimap_dock.offset_bottom = -14
 	minimap_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap_dock.add_theme_stylebox_override("panel", _harbor_panel(10, 9))
@@ -1320,7 +1331,7 @@ func _build_bottom_left_radar_and_stats() -> void:
 	radar_frame.custom_minimum_size = Vector2(132, 132)
 	radar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	radar_frame.add_theme_stylebox_override("panel", _flat_style(Color("#080c12"), 999, Color(0.28, 0.62, 0.88, 0.85), 2, 0, 0))
+	radar_frame.add_theme_stylebox_override("panel", _flat_style(Color("#080c12"), 999, Color("#121b2b"), 2, 0, 0))
 	radar_center_box.add_child(radar_frame)
 
 	radar_ctrl = MinimapRadarControl.new()
@@ -1337,35 +1348,35 @@ func _build_bottom_left_radar_and_stats() -> void:
 	var stats_grid := GridContainer.new()
 	stats_grid.columns = 2
 	stats_grid.add_theme_constant_override("h_separation", 12)
-	stats_grid.add_theme_constant_override("v_separation", 7)
+	stats_grid.add_theme_constant_override("v_separation", 5)
 	stats_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock_vb.add_child(stats_grid)
 
-	var c_hunger: Dictionary = _build_micro_stat_cell("HUD_FOOD", "food", Color("#f59e0b"))
+	var c_hunger: Dictionary = _build_micro_stat_cell("HUD_FOOD", 5, Badge.GOLD)
 	stats_grid.add_child(c_hunger["root"] as Control)
 	stat_bar_hunger = c_hunger["bar"] as ProgressBar
 	stat_val_hunger = c_hunger["val"] as Label
 
-	var c_thirst: Dictionary = _build_micro_stat_cell("HUD_WATER", "water", Color("#38bdf8"))
+	var c_thirst: Dictionary = _build_micro_stat_cell("HUD_WATER", 6, Color("#63caff"))
 	stats_grid.add_child(c_thirst["root"] as Control)
 	stat_bar_thirst = c_thirst["bar"] as ProgressBar
 	stat_val_thirst = c_thirst["val"] as Label
 
-	var c_bladder: Dictionary = _build_micro_stat_cell("HUD_WC", "wc", Color("#eab308"))
+	var c_bladder: Dictionary = _build_micro_stat_cell("HUD_WC", 7, Color("#c3a5ff"))
 	stats_grid.add_child(c_bladder["root"] as Control)
 	stat_bar_bladder = c_bladder["bar"] as ProgressBar
 	stat_val_bladder = c_bladder["val"] as Label
 	stat_lbl_bladder = c_bladder["lbl"] as Label
 	stat_fill_bladder = c_bladder["fill"] as StyleBoxFlat
 
-	var c_mood: Dictionary = _build_micro_stat_cell("HUD_MOOD", "mood", Color("#22c55e"))
+	var c_mood: Dictionary = _build_micro_stat_cell("HUD_MOOD", 8, Badge.MINT)
 	stats_grid.add_child(c_mood["root"] as Control)
 	stat_bar_mood = c_mood["bar"] as ProgressBar
 	stat_val_mood = c_mood["val"] as Label
 	stat_fill_mood = c_mood["fill"] as StyleBoxFlat
 
 
-func _build_micro_stat_cell(title: String, icon: String, accent: Color) -> Dictionary:
+func _build_micro_stat_cell(title: String, icon_index: int, accent: Color) -> Dictionary:
 	var cell := VBoxContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.add_theme_constant_override("separation", 1)
@@ -1376,20 +1387,24 @@ func _build_micro_stat_cell(title: String, icon: String, accent: Color) -> Dicti
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cell.add_child(top)
 
-	top.add_child(Badge.new(icon, 18, accent))
-	var lbl_t := _make_label(title, 11, accent.lightened(0.22), font_bold)
+	top.add_child(StatusIcon.new(icon_index, 26))
+	var lbl_t := _make_label(title, 12, accent.lightened(0.12), font_bold)
 	lbl_t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl_t)
 
-	var lbl_v := _make_label("80%", 12, Color("#e2e8f0"), font_bold)
+	var lbl_v := _make_label("80%", 12, Color("#e2e8f0"), font_black)
 	lbl_v.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(lbl_v)
 
-	var pb_pair: Array = _make_stat_progress(accent, 7)
+	var pb_pair: Array = _make_stat_progress(accent, 8)
 	var pb: ProgressBar = pb_pair[0] as ProgressBar
 	var fill_sb: StyleBoxFlat = pb_pair[1] as StyleBoxFlat
+	pb.add_theme_stylebox_override("background", _flat_style(Color("#344358"), 4, Color.TRANSPARENT, 0, 0, 0))
+	fill_sb.set_corner_radius_all(4)
+	fill_sb.border_width_bottom = 2
+	fill_sb.border_color = Color("#0a132538")
 	cell.add_child(pb)
 
 	return {
@@ -1447,27 +1462,26 @@ func _build_top_right_status_header() -> void:
 	clock_card.add_theme_stylebox_override("panel", _harbor_panel(11, 4))
 	r1.add_child(clock_card)
 
+	var time_weather := HBoxContainer.new()
+	time_weather.add_theme_constant_override("separation", 8)
+	time_weather.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_card.add_child(time_weather)
+	weather_icon = StatusIcon.new(HudSky.SUNNY, 42)
+	weather_icon.name = "SkyCondition"
+	weather_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	time_weather.add_child(weather_icon)
+
 	var clock_vb := VBoxContainer.new()
-	clock_vb.add_theme_constant_override("separation", 1)
+	clock_vb.add_theme_constant_override("separation", -3)
 	clock_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_card.add_child(clock_vb)
+	clock_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	time_weather.add_child(clock_vb)
 
-	var time_weather_hb := HBoxContainer.new()
-	time_weather_hb.alignment = BoxContainer.ALIGNMENT_END
-	time_weather_hb.add_theme_constant_override("separation", 8)
-	time_weather_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_vb.add_child(time_weather_hb)
-
-	lbl_weather_badge = _make_label("☀️ Nắng đẹp", 11, Color("#fde68a"), font_bold, true)
-	time_weather_hb.add_child(lbl_weather_badge)
-
-	lbl_day_clock = _make_label("NGÀY 1 · 16:30", 12, Color("#f8fafc"), font_bold, true)
-	lbl_day_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	time_weather_hb.add_child(lbl_day_clock)
-
-	lbl_cam_fps = _make_label("Góc nhìn 1 (FPS) · 60 FPS", 10, Color("#93c5fd"), font_semibold)
-	lbl_cam_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	clock_vb.add_child(lbl_cam_fps)
+	lbl_day_clock = _make_label("", 21, Color("#fff6df"), font_black)
+	clock_vb.add_child(lbl_day_clock)
+	lbl_weather_badge = _make_label("", 11, Badge.GOLD, font_bold)
+	lbl_weather_badge.custom_minimum_size.x = 110
+	clock_vb.add_child(lbl_weather_badge)
 
 	# Row 2: Motorbike Rental Indicator (visible only when riding)
 	var bike_row := HBoxContainer.new()
@@ -4156,15 +4170,13 @@ func _update_header_live() -> void:
 
 	var day_num: int = _p_int("day_number", 1)
 	var hhmm: String = _get_formatted_clock()
-	var clock_str: String = "NGÀY %d · %s" % [day_num, hhmm]
-
+	var day_label := tr("HUD_DAY") % day_num
+	var clock_str := "%s · %s" % [day_label, hhmm]
+	var winfo := _get_weather_info()
 	if lbl_day_clock != null:
-		lbl_day_clock.text = clock_str
-
-	var winfo: Dictionary = _get_weather_info()
-	var w_str: String = "%s %s" % [str(winfo["icon"]), str(winfo["name"])]
-	if lbl_weather_badge != null:
-		lbl_weather_badge.text = w_str
+		lbl_day_clock.text = hhmm
+		lbl_weather_badge.text = "%s  ·  %s" % [day_label, winfo.name]
+		weather_icon.select(winfo.sky)
 
 	if bike_status_pill != null and lbl_bike_status != null:
 		var riding: bool = _p_bool("is_riding_bike", false)
@@ -4174,7 +4186,7 @@ func _update_header_live() -> void:
 			lbl_bike_status.text = "🏍️ Xe thuê: -$1/18m | Tốc độ: %d km/h" % spd_kmh
 
 	if lbl_detail_weather != null:
-		lbl_detail_weather.text = "Thời tiết: %s" % w_str
+		lbl_detail_weather.text = "Thời tiết: %s %s" % [winfo.icon, winfo.name]
 
 	_refresh_phone_ui()
 
@@ -4193,12 +4205,6 @@ func _update_header_live() -> void:
 	var dist_name: String = _p_str("district_name", "KHU VỰC A — MARGIN BAY")
 	if lbl_menu_clock_cash != null:
 		lbl_menu_clock_cash.text = "%s    VÍ $%d" % [clock_str, cash_val]
-
-	if lbl_cam_fps != null:
-		var fps: int = Engine.get_frames_per_second()
-		var cam_mode: int = _p_int("camera_mode", 1)
-		var cam_str: String = "Góc nhìn 1 (FPS)" if cam_mode == 1 else ("Góc nhìn 3 (TPS)" if cam_mode == 0 else "Soi cận cảnh")
-		lbl_cam_fps.text = "%s  ·  %d FPS" % [cam_str, fps]
 
 	if lbl_detail_cash != null:
 		lbl_detail_cash.text = "Tiền mặt: $%d" % cash_val
@@ -4220,7 +4226,7 @@ func _refresh_survival_bars() -> void:
 	if stat_bar_hunger != null:
 		stat_bar_hunger.value = hunger
 		var fill := stat_bar_hunger.get_theme_stylebox("fill") as StyleBoxFlat
-		fill.bg_color = Color("#ff667b") if hunger < 25 else Color("#f59e0b")
+		fill.bg_color = Color("#ff667b") if hunger < 25 else Badge.GOLD
 	if stat_val_hunger != null:
 		stat_val_hunger.text = "%d%%" % int(roundf(hunger))
 		stat_val_hunger.add_theme_color_override("font_color", Color("#fca5a5") if hunger < 25.0 else Color("#e2e8f0"))
@@ -4229,14 +4235,14 @@ func _refresh_survival_bars() -> void:
 	if stat_bar_thirst != null:
 		stat_bar_thirst.value = thirst
 		var fill := stat_bar_thirst.get_theme_stylebox("fill") as StyleBoxFlat
-		fill.bg_color = Color("#ff667b") if thirst < 25 else Color("#38bdf8")
+		fill.bg_color = Color("#ff667b") if thirst < 25 else Color("#63caff")
 	if stat_val_thirst != null:
 		stat_val_thirst.text = "%d%%" % int(roundf(thirst))
 		stat_val_thirst.add_theme_color_override("font_color", Color("#fca5a5") if thirst < 25.0 else Color("#e2e8f0"))
 
 	# 3. WC (Bladder) — pulses red > 75%
 	var bladder_urgent: bool = bladder > 75.0
-	var bladder_col: Color = Color("#eab308")
+	var bladder_col: Color = Color("#c3a5ff")
 	if bladder_urgent:
 		var p_wave: float = 0.5 + 0.5 * sin(_pulse_time * 7.5)
 		bladder_col = Color("#ef4444").lerp(Color("#fb923c"), p_wave * 0.45)
@@ -4248,8 +4254,8 @@ func _refresh_survival_bars() -> void:
 	if stat_fill_bladder != null:
 		stat_fill_bladder.bg_color = bladder_col
 	if stat_lbl_bladder != null:
-		stat_lbl_bladder.text = "WC!" if bladder_urgent else "WC"
-		stat_lbl_bladder.add_theme_color_override("font_color", Color("#ff6b6b") if bladder_urgent else Color("#fde047"))
+		stat_lbl_bladder.text = tr("HUD_WC") + ("!" if bladder_urgent else "")
+		stat_lbl_bladder.add_theme_color_override("font_color", Color("#ff8793") if bladder_urgent else bladder_col.lightened(.12))
 	if stat_val_bladder != null:
 		stat_val_bladder.text = "%d%%" % int(roundf(bladder))
 		stat_val_bladder.add_theme_color_override("font_color", Color("#fca5a5") if bladder_urgent else Color("#e2e8f0"))
@@ -4273,9 +4279,10 @@ func _refresh_survival_bars() -> void:
 	if stat_bar_mood != null:
 		stat_bar_mood.value = mood
 	if stat_fill_mood != null:
-		stat_fill_mood.bg_color = mood_col
+		stat_fill_mood.bg_color = Badge.MINT if mood >= 60 else mood_col
 	if stat_val_mood != null:
 		stat_val_mood.text = "%d%%" % int(roundf(mood))
+		stat_val_mood.add_theme_color_override("font_color", Color("#fca5a5") if mood < 35 else Color("#e2e8f0"))
 
 	# Detailed Tab 2 Bars (Pause Menu)
 	if detail_hunger_bar != null:
@@ -4758,30 +4765,47 @@ class MinimapRadarControl:
 		var cos_y: float = cos(pyaw)
 		var sin_y: float = sin(pyaw)
 
-		# 1. Tactical Dark Circular Background
-		draw_circle(center, radius, Color("#10161f"))
+		# The compass rotates with the player. Keep the map geometry in world XZ
+		# so the two plazas, crosswalks and harbor align with the pause atlas.
+		draw_circle(center, radius, Color("#285447"))
+		_draw_world_rect(0, 0, 72, 60, Color("#517964"), ppos, cos_y, sin_y, center)
+		if ppos.z > 0:
+			_draw_world_rect(0, 70, 160, 80, Color("#217986"), ppos, cos_y, sin_y, center)
+			_draw_world_rect(0, 32, 160, 4, Color("#389b9c"), ppos, cos_y, sin_y, center)
+			_draw_world_rect(26, 37, 16, 14, Color("#cfa477"), ppos, cos_y, sin_y, center, Color("#ffdfaa"))
+			for z in range(40, 44):
+				_draw_world_rect(26, z, 16, .22, Color("#926b53"), ppos, cos_y, sin_y, center)
 
-		# 2. 4 Quadrant Sidewalk Blocks
-		var quad_centers: Array[Vector2] = [
-			Vector2(-20.0, -20.0),
-			Vector2(20.0, -20.0),
-			Vector2(20.0, 20.0),
-			Vector2(-20.0, 20.0),
-		]
-		for qc: Vector2 in quad_centers:
-			_draw_world_rect(qc.x, qc.y, 31.6, 31.6, Color("#1b2433"), ppos, cos_y, sin_y, center, Color("#2a384d"))
+		for square in [DistrictAWorld.HOUSING_COURT, DistrictAWorld.CLOCK_PLAZA]:
+			var pos := _world_to_radar(square.x, square.z, ppos, cos_y, sin_y, center)
+			var ring := PIXELS_PER_METER * (5.12 if square == DistrictAWorld.CLOCK_PLAZA else 3.8)
+			draw_circle(pos, ring, Color("#ffe5b7"), true, -1, true)
+			draw_circle(pos, ring - 2.5, Color("#a26748"), false, 1.3, true)
 
-		# 3. Asphalt Main N-S & E-W Avenues
-		_draw_world_rect(26, 37, 16, 14, Color("#254947"), ppos, cos_y, sin_y, center)
-		_draw_world_rect(0.0, 0.0, 8.2, 92.0, Color("#0a0e14"), ppos, cos_y, sin_y, center)
-		_draw_world_rect(0.0, 0.0, 92.0, 8.2, Color("#0a0e14"), ppos, cos_y, sin_y, center)
+		# Tree walk to the market gate.
+		var trail := PackedVector2Array()
+		for pt in [Vector2(-24,-20), Vector2(-32,-12), Vector2(-32,15), Vector2(-30,22), Vector2(-24,23), Vector2(21,22), Vector2(25,22), Vector2(25,30)]:
+			trail.append(_world_to_radar(pt.x, pt.y, ppos, cos_y, sin_y, center))
+		draw_polyline(trail, Color("#e8c699"), 3.2, true)
+		for x in [-28, -22, -16, -8, 8, 17]:
+			var tree := _world_to_radar(x, 24.6, ppos, cos_y, sin_y, center)
+			draw_circle(tree, 3, Color("#214938"), true, -1, true)
+			draw_circle(tree - Vector2.ONE, 2.1, Color("#a4cc78"), true, -1, true)
 
-		# Dashed yellow lane dividers
-		var lane_col := Color(0.84, 0.66, 0.22, 0.50)
-		for seg_d: float in [8.0, 15.0, 22.0, 29.0]:
-			for sgn: float in [-1.0, 1.0]:
-				draw_line(_world_to_radar(0.0, (seg_d - 1.5) * sgn, ppos, cos_y, sin_y, center), _world_to_radar(0.0, (seg_d + 1.5) * sgn, ppos, cos_y, sin_y, center), lane_col, 1.0, true)
-				draw_line(_world_to_radar((seg_d - 1.5) * sgn, 0.0, ppos, cos_y, sin_y, center), _world_to_radar((seg_d + 1.5) * sgn, 0.0, ppos, cos_y, sin_y, center), lane_col, 1.0, true)
+		for width in [10.0, 8.2]:
+			var road := Color("#25394a") if width < 9 else Color("#ebd1a0")
+			_draw_world_rect(0, 0, width, 56, road, ppos, cos_y, sin_y, center)
+			_draw_world_rect(0, 0, 72, width, road, ppos, cos_y, sin_y, center)
+		var intersection := _world_to_radar(0, 0, ppos, cos_y, sin_y, center)
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			var limit := 36. if axis == Vector2.RIGHT else 28.
+			for sign_x in [-1., 1.]:
+				var start: Vector2 = intersection + (axis * sign_x * PIXELS_PER_METER).rotated(pyaw) * 6.
+				var end: Vector2 = intersection + (axis * sign_x * PIXELS_PER_METER).rotated(pyaw) * limit
+				draw_dashed_line(start, end, Color("#eabc70"), 1., 5.)
+				var crossing: Vector2 = intersection + (axis * sign_x * PIXELS_PER_METER).rotated(pyaw) * 5.25
+				var edge := axis.orthogonal().rotated(pyaw) * 6.
+				draw_dashed_line(crossing - edge, crossing + edge, Color("#fff0d1"), 3., 1.5)
 
 		# 4. Building Footprints
 		var buildings: Array[Dictionary] = hud._get_world_buildings()
@@ -4792,7 +4816,10 @@ class MinimapRadarControl:
 			var bsize: Vector2 = v_bsize if v_bsize is Vector2 else Vector2(8.0, 6.0)
 			var blbl: String = str(b.get("label", ""))
 			var is_apt: bool = blbl.to_upper().contains("TRỌ") or blbl.to_upper().contains("APT")
-			_draw_world_rect(bpos.x, bpos.y, bsize.x, bsize.y, Color("#3e3522") if is_apt else Color("#253346"), ppos, cos_y, sin_y, center, Color("#fbbf24") if is_apt else Color("#465d78"))
+			var roof: Color = b.get("color", Color("#708493"))
+			var trim := Color("#ffd271") if is_apt else Color("#fbe8c4")
+			_draw_world_rect(bpos.x, bpos.y, bsize.x, bsize.y, roof.darkened(.27), ppos, cos_y, sin_y, center, Color("#193945"))
+			_draw_world_rect(bpos.x, bpos.y - .38, bsize.x - 1., bsize.y - 1.5, roof.lerp(trim, .24), ppos, cos_y, sin_y, center, trim)
 
 		# 5. Animated Street-Aware GPS Route Line
 		var wp_pos: Vector3 = hud._get_active_waypoint()
@@ -4800,8 +4827,10 @@ class MinimapRadarControl:
 		var route_px := PackedVector2Array()
 		for rpt: Vector2 in route_w:
 			route_px.append(_world_to_radar(rpt.x, rpt.y, ppos, cos_y, sin_y, center))
-		hud.draw_dashed_polyline(self, route_px, Color(0.22, 0.74, 0.97, 0.35), 3.6, 5.5, 3.5, pulse_time * 20.0)
-		hud.draw_dashed_polyline(self, route_px, Color("#7dd3fc"), 1.7, 5.5, 3.5, pulse_time * 20.0)
+		if route_px.size() > 1:
+			draw_polyline(route_px, Color("#122c37"), 5., true)
+			draw_polyline(route_px, Color("#27ac96"), 3., true)
+			hud.draw_dashed_polyline(self, route_px, Color("#a2ffe0"), 2., 5., 4., pulse_time * 14.)
 
 		# 6. Live NPC Dots
 		var npcs: Array[Dictionary] = hud._get_world_npcs()
@@ -4818,6 +4847,9 @@ class MinimapRadarControl:
 		# 7. Landmark Blips
 		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
 		var wp_clamped_drawn: bool = false
+		var target := _world_to_radar(wp_pos.x, wp_pos.z, ppos, cos_y, sin_y, center)
+		var near_north := center.direction_to(target).dot(Vector2(sin_y, -cos_y)) > .96
+		var pin_radius := radius - (24. if near_north else 10.)
 		for lm: Dictionary in landmarks:
 			var v_lpos: Variant = lm.get("pos", Vector3.ZERO)
 			var lpos: Vector3 = v_lpos if v_lpos is Vector3 else Vector3.ZERO
@@ -4828,51 +4860,34 @@ class MinimapRadarControl:
 			var lp_px: Vector2 = _world_to_radar(lpos.x, lpos.z, ppos, cos_y, sin_y, center)
 			var is_wp: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
 			if is_wp:
-				lp_px = _clamp_to_circle(lp_px, center, radius - 10.0)
+				lp_px = _clamp_to_circle(lp_px, center, pin_radius)
 				wp_clamped_drawn = true
 			if lp_px.distance_to(center) <= radius + 3.0:
-				hud.draw_vector_blip(self, lp_px, 5.1 if is_wp else 4.3, lcol, ltype, lid, pulse_time, is_wp)
+				hud.draw_vector_blip(self, lp_px, 6.1 if is_wp else 5.2, lcol, ltype, lid, pulse_time, is_wp)
 
 		if not wp_clamped_drawn:
-			var wp_px: Vector2 = _clamp_to_circle(_world_to_radar(wp_pos.x, wp_pos.z, ppos, cos_y, sin_y, center), center, radius - 10.0)
-			hud.draw_vector_blip(self, wp_px, 4.9, Color("#38bdf8"), "custom", "custom", pulse_time, true)
+			var wp_px: Vector2 = _clamp_to_circle(target, center, pin_radius)
+			hud.draw_vector_blip(self, wp_px, 6.1, Color("#59e3be"), "custom", "custom", pulse_time, true)
 
-		# 8. Concentric Range Rings + View Cone + Center Player Arrow
-		draw_arc(center, radius * 0.45, 0.0, TAU, 40, Color(0.32, 0.52, 0.72, 0.22), 1.0, true)
-		draw_arc(center, radius * 0.76, 0.0, TAU, 48, Color(0.32, 0.52, 0.72, 0.18), 1.0, true)
-
-		var cone := PackedVector2Array([
-			center,
-			center + Vector2(-15.0, -25.0),
-			center + Vector2(0.0, -29.0),
-			center + Vector2(15.0, -25.0),
-		])
-		draw_colored_polygon(cone, Color(0.75, 0.92, 1.0, 0.14))
-
-		var arrow_shadow := PackedVector2Array([
-			center + Vector2(0.0, -6.5),
-			center + Vector2(4.9, 5.0),
-			center + Vector2(0.0, 2.5),
-			center + Vector2(-4.9, 5.0),
-		])
-		draw_colored_polygon(arrow_shadow, Color(0.0, 0.0, 0.0, 0.85))
-		var arrow := PackedVector2Array([
-			center + Vector2(0.0, -5.2),
-			center + Vector2(3.8, 3.8),
-			center + Vector2(0.0, 1.8),
-			center + Vector2(-3.8, 3.8),
-		])
-		draw_colored_polygon(arrow, Color("#ffffff"))
-
-		# 9. Glowing Outer Rim + Orbiting "N" North Compass Badge
-		draw_arc(center, radius - 1.2, 0.0, TAU, 56, Color(0.28, 0.72, 0.96, 0.85), 2.0, true)
-		var north_dir := Vector2(sin_y, -cos_y).normalized()
-		var north_pos: Vector2 = center + north_dir * (radius - 8.5)
-		draw_circle(north_pos, 6.2, Color("#0a0f18"))
-		draw_arc(north_pos, 6.2, 0.0, TAU, 18, Color("#e2e8f0"), 1.1, true)
+		# Heading and brass compass ring. The face stays legible over roofs and sea.
+		var ink := Color("#121b2b")
+		var gold := Color("#ffcf65")
+		var tip := center + Vector2(0, -8)
+		var arrow := PackedVector2Array([tip, center + Vector2(6,6), center + Vector2(0,3), center + Vector2(-6,6)])
+		draw_colored_polygon(arrow, gold)
+		arrow.append(tip)
+		draw_polyline(arrow, ink, 2., true)
+		draw_circle(center, radius - 2., ink, false, 4., true)
+		draw_circle(center, radius - 1.5, Color("#dcb978"), false, 1.5, true)
+		for i in 12:
+			var dial := Vector2.UP.rotated(pyaw + TAU * i / 12.)
+			draw_line(center + dial * (radius - 3.), center + dial * (radius - (7. if i % 3 == 0 else 5.)), gold, 1.4, true)
+		var north_dir := Vector2(sin_y, -cos_y)
+		var north_pos := center + north_dir * (radius - 8.)
+		draw_circle(north_pos, 8., ink, true, -1., true)
+		draw_circle(north_pos, 6.8, gold, true, -1., true)
 		if hud.font_bold != null:
-			var n_size: Vector2 = hud.font_bold.get_string_size("N", HORIZONTAL_ALIGNMENT_CENTER, -1, 8)
-			draw_string(hud.font_bold, north_pos + Vector2(-n_size.x * 0.5, 2.9), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#ffffff"))
+			draw_string(hud.font_bold, north_pos + Vector2(-7, 3.5), "N", HORIZONTAL_ALIGNMENT_CENTER, 14, 10, ink)
 
 	func _clamp_to_circle(pt: Vector2, center: Vector2, max_r: float) -> Vector2:
 		var d: Vector2 = pt - center

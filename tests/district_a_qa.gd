@@ -38,6 +38,7 @@ func _run() -> void:
 		if not icon.CELLS.has(key) and not icon.TOOLS.has(key):
 			missing.append(key)
 	_check("HUD-01", missing.is_empty(), "All default items have illustrated icons. Missing %s" % [missing])
+	_test_sky_icons()
 	await _test_controls()
 	await _test_shops()
 	_test_mina()
@@ -85,6 +86,20 @@ func _load_city() -> void:
 	world = city.get_node("DistrictAWorld") as DistrictAWorld
 	player = city.get_node("RigPlayer") as RigTestPlayer
 	hud = city.get_node("GtaHUD") as CanvasLayer
+
+
+func _test_sky_icons() -> void:
+	var original_time := player.game_minutes
+	var original_weather := world.weather_mode
+	for sample in [[359, "clear", 3], [360, "clear", 0], [1020, "clear", 4],
+			[1110, "clear", 3], [1200, "rain", 2], [1200, "cloudy", 1]]:
+		player.game_minutes = sample[0]
+		world.set_weather(sample[1])
+		hud._update_header_live()
+		_check("HUD-02", hud.weather_icon._cell == sample[2], "Sky at %d minutes in %s" % [sample[0], sample[1]])
+	player.game_minutes = original_time
+	world.set_weather(original_weather)
+	hud._update_header_live()
 
 
 func _test_controls() -> void:
