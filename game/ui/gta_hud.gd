@@ -1612,7 +1612,7 @@ func _build_carry_dock() -> void:
 	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	hotbar_panel.offset_left = -264
 	hotbar_panel.offset_right = -18
-	hotbar_panel.offset_top = -164
+	hotbar_panel.offset_top = -172
 	hotbar_panel.offset_bottom = -18
 	hotbar_panel.add_theme_stylebox_override("panel", _harbor_panel(11, 10))
 	gameplay_layer.add_child(hotbar_panel)
@@ -1628,7 +1628,7 @@ func _build_carry_dock() -> void:
 	var slot_names: Array[String] = ["HUD_HAND", "HUD_PHONE", "HUD_ITEM"]
 	var slot_icons: Array[String] = ["fist", "phone", "empty"]
 	for i: int in range(slot_names.size()):
-		var btn := _make_button("", 10, 56)
+		var btn := _make_button("", 10, 64)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.tooltip_text = slot_names[i]
 		var idx: int = i
@@ -4613,56 +4613,29 @@ func draw_vector_blip(canvas: Control, center: Vector2, radius: float, col: Colo
 class CarryIcon:
 	extends Control
 
+	const CELLS := {"fist":0, "phone":1, "broom":2, "parcel":3, "box":3, "bucket":4, "food_bag":5}
 	var kind := "empty"
 
+	func _init() -> void:
+		texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 	func _draw() -> void:
+		if CELLS.has(kind):
+			var cell: int = CELLS[kind]
+			var side := minf(size.y - 4, size.x - 16)
+			var origin := ((size - Vector2.ONE * side) * .5 + Vector2(5, 0)).round()
+			draw_texture_rect_region(ActionPrompt.ITEMS, Rect2(origin, Vector2.ONE * side),
+					Rect2(cell % 3 * 512, floori(cell / 3.) * 512, 512, 512))
+			return
 		draw_set_transform(size * 0.5 - Vector2(12, 15), 0, Vector2.ONE * 1.2)
 		var ink := Color("#111b19")
 		var paper := Color("#e7daa9")
 		var olive := Badge.MINT
 		match kind:
-			"fist":
-				var hand := PackedVector2Array([
-					Vector2(9, 27), Vector2(7, 21), Vector2(3, 17), Vector2(3, 13), Vector2(6, 11),
-					Vector2(8, 12), Vector2(8, 6), Vector2(11, 3), Vector2(15, 3), Vector2(17, 5),
-					Vector2(21, 4), Vector2(24, 7), Vector2(26, 8), Vector2(27, 15), Vector2(23, 21),
-					Vector2(21, 27),
-				])
-				draw_colored_polygon(hand, paper)
-				hand.append(hand[0])
-				draw_polyline(hand, ink, 1.5, true)
-				draw_polyline(PackedVector2Array([Vector2(8, 12), Vector2(15, 12), Vector2(17, 15), Vector2(12, 18)]), ink, 1.5, true)
-				draw_line(Vector2(16, 5), Vector2(16, 10), ink, 1.5, true)
-				draw_line(Vector2(22, 7), Vector2(22, 12), ink, 1.5, true)
-			"phone":
-				draw_rect(Rect2(6, 2, 16, 24), paper)
-				draw_rect(Rect2(8, 4, 12, 18), Color("#2d5548"))
-				draw_line(Vector2(10, 18), Vector2(10, 12), olive, 2)
-				draw_line(Vector2(14, 17), Vector2(14, 8), Color("#e8a376"), 2)
-				draw_line(Vector2(18, 15), Vector2(18, 6), olive, 2)
-			"parcel", "box":
-				draw_colored_polygon(PackedVector2Array([Vector2(2, 8), Vector2(14, 3), Vector2(26, 8), Vector2(14, 14)]), paper)
-				draw_colored_polygon(PackedVector2Array([Vector2(2, 8), Vector2(14, 14), Vector2(14, 26), Vector2(2, 20)]), Color("#c68d59"))
-				draw_colored_polygon(PackedVector2Array([Vector2(14, 14), Vector2(26, 8), Vector2(26, 20), Vector2(14, 26)]), Color("#ad7349"))
-				draw_line(Vector2(9, 6), Vector2(21, 12), Color("#a66c4b"), 2.5, true)
-				draw_line(Vector2(21, 12), Vector2(21, 17), paper, 2.5, true)
-			"broom":
-				draw_line(Vector2(10, 20), Vector2(22, 2), paper, 4, true)
-				draw_colored_polygon(PackedVector2Array([Vector2(13, 17), Vector2(17, 20), Vector2(10, 28), Vector2(2, 22)]), Badge.GOLD)
-				draw_line(Vector2(12,16), Vector2(18,20), Badge.MINT, 3, true)
-				draw_line(Vector2(5, 22), Vector2(11, 25), Color("#9e5f46"), 2, true)
 			"trash":
 				draw_colored_polygon(PackedVector2Array([Vector2(13, 8), Vector2(6, 13), Vector2(4, 23), Vector2(8, 27), Vector2(22, 25), Vector2(25, 20), Vector2(21, 12), Vector2(16, 8), Vector2(20, 3), Vector2(9, 3)]), olive)
 				draw_line(Vector2(11, 8), Vector2(18, 8), ink, 2.5, true)
 				draw_line(Vector2(14, 13), Vector2(10, 22), Color("#839a5e"), 2, true)
-			"food_bag":
-				draw_arc(Vector2(14, 9), 5, PI, TAU, 18, paper, 2, true)
-				draw_colored_polygon(PackedVector2Array([Vector2(4, 9), Vector2(24, 9), Vector2(26, 25), Vector2(2, 25)]), Color("#da955e"))
-				draw_rect(Rect2(10, 13, 8, 7), paper)
-			"bucket":
-				draw_arc(Vector2(14, 11), 8, PI, TAU, 18, paper, 2, true)
-				draw_colored_polygon(PackedVector2Array([Vector2(4, 10), Vector2(24, 10), Vector2(21, 26), Vector2(7, 26)]), Color("#79bda7"))
-				draw_line(Vector2(5, 12), Vector2(23, 12), paper, 2, true)
 			"mug":
 				draw_arc(Vector2(19, 14), 7, -PI * 0.5, PI * 0.5, 16, paper, 3, true)
 				draw_rect(Rect2(5, 8, 14, 16), paper)

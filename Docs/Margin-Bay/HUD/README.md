@@ -1,5 +1,9 @@
 # Margin Bay · Giao diện khi đi phố
 
+![Thanh tương tác và túi đồ trong Godot](hotbar.png)
+
+[Bộ sáu icon hoạt hình tạo bằng AI cho Margin Bay](../../../game/assets/ui/hotbar.png) gồm bàn tay, điện thoại, chổi, kiện hàng, xô nước và túi đồ ăn.
+
 [![Ca quét phố trước Mina Mart](shift.jpg)](shift.jpg)
 
 Phím vàng cho biết ô đang chọn. Khi cầm chổi, người chơi có thể vừa xem số vệt đã quét vừa theo dõi biến động giá dầu. Tin thị trường nằm bên trái, tiến độ công việc ở giữa, ví tiền ở bên phải.

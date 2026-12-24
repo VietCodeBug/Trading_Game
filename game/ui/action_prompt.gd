@@ -1,5 +1,6 @@
 extends PanelContainer
 ## Contextual hints only. The world owns the bindings and work progress.
+const ITEMS := preload("res://game/assets/ui/hotbar.png")
 const GOLD := Color("#ffcf65")
 const MINT := Color("#59e3be")
 const INK := Color("#131b2b")
@@ -50,7 +51,8 @@ func present(message: String, target: String) -> void:
 			action = action.substr(end + 1).strip_edges()
 		if shift != null:
 			var icon := Control.new()
-			icon.custom_minimum_size = Vector2(38, 40)
+			icon.custom_minimum_size = Vector2(40, 40)
+			icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			icon.mouse_filter = MOUSE_FILTER_IGNORE
 			row.add_child(icon)
 			icon.draw.connect(_broom.bind(icon))
@@ -101,12 +103,4 @@ func _progress(done: int, total: int) -> void:
 
 
 func _broom(icon: Control) -> void:
-	icon.draw_circle(Vector2(19,20), 19, Color("#20434a"), true, -1, true)
-	icon.draw_line(Vector2(17,22), Vector2(29,6), Color("#ffebc3"), 4, true)
-	icon.draw_colored_polygon(PackedVector2Array([Vector2(14,17),Vector2(23,23),Vector2(17,35),Vector2(4,26)]), GOLD)
-	for i in 3:
-		icon.draw_line(Vector2(7+i*4,28+i*3), Vector2(11+i*4,23+i*3), Color("#d88a39"), 1.5, true)
-	icon.draw_line(Vector2(13,17),Vector2(24,24), MINT, 4, true)
-	for p in [Vector2(10,10), Vector2(30,26)]:
-		icon.draw_line(p-Vector2(0,4),p+Vector2(0,4), MINT, 2, true)
-		icon.draw_line(p-Vector2(3,0),p+Vector2(3,0), MINT, 2, true)
+	icon.draw_texture_rect_region(ITEMS, Rect2(0, 0, 40, 40), Rect2(1024, 0, 512, 512))
