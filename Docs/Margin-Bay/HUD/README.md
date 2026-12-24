@@ -1,5 +1,7 @@
 # Margin Bay · Giao diện khi đi phố
 
+![Ô số 3 tự đổi theo vật phẩm nhặt được trong màn chơi chính](equipped.png)
+
 ![Thanh tương tác và túi đồ trong Godot](hotbar.png)
 
 [Bộ sáu icon hoạt hình tạo bằng AI cho Margin Bay](../../../game/assets/ui/hotbar.png) gồm bàn tay, điện thoại, chổi, kiện hàng, xô nước và túi đồ ăn.
