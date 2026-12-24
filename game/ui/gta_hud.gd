@@ -3,7 +3,7 @@ extends CanvasLayer
 
 # Urban Life Sim HUD for Broke Trader — District A (Margin Bay)
 # Features:
-#  1. Super-Compact Bottom-Left Circular Radar (132px, card 156px wide, <=212px tall) + 4 ultra-slim 6px survival bars
+#  1. Circular radar and four survival meters
 #  2. Top-Right Cash ($), Day/Clock, Weather Widget, Bike Rental Speedometer & Compact Control Strip
 #  3. Clean 3-Slot Physical Item Hotbar ([1] Tay không, [2] Điện thoại [P], [3] Đang cầm) + [G] Throw hint
 #  4. Authentic Android Smartphone OS (330x610px) with 6 custom PNG icons & 6 functional apps:
@@ -31,7 +31,7 @@ var crosshair_ctrl: CrosshairControl
 var fade_overlay: ColorRect
 var _fade_tween: Tween
 
-# 1. Super-Compact Bottom-Left Circular Radar & 4 Ultra-Slim 6px Survival Bars
+# 1. Radar and survival meters
 var minimap_dock: PanelContainer
 var lbl_radar_district: Label
 var radar_ctrl: MinimapRadarControl
@@ -60,7 +60,10 @@ var _cash_flash_timer: float = 0.0
 
 # 3. Toast Notification Banner (Top-Center)
 var toast_panel: PanelContainer
-var toast_stripe: ColorRect
+const Badge := preload("res://game/ui/harbor_badge.gd")
+var toast_badge: Badge
+var _cash_count: Tween
+var _slot_keys: Array[Label] = []
 var lbl_toast_stamp: Label
 var lbl_toast: Label
 var _toast_timer: float = 0.0
@@ -584,6 +587,8 @@ func _process(delta: float) -> void:
 				elif _toast_duration - _toast_timer < 0.18:
 					alpha = clampf((_toast_duration - _toast_timer) / 0.18, 0.0, 1.0)
 				toast_panel.modulate.a = alpha
+				var top := -78. if is_menu else 16.
+				toast_panel.position.y = toast_panel.get_parent_area_size().y * toast_panel.anchor_top + top - 9. * (1. - alpha)
 
 	# Cash delta flash fade
 	if _cash_flash_timer > 0.0:
@@ -1056,7 +1061,7 @@ func _update_toast_anchor(menu_vis: bool) -> void:
 	if menu_vis:
 		toast_panel.anchor_top = 1.0
 		toast_panel.anchor_bottom = 1.0
-		toast_panel.offset_top = -66
+		toast_panel.offset_top = -78
 		toast_panel.offset_bottom = -28
 	else:
 		toast_panel.anchor_top = 0.0
@@ -1070,12 +1075,21 @@ func _show_toast(msg: String, color: Color = Color("#38bdf8")) -> void:
 		return
 	_update_toast_anchor(_is_menu_open())
 	lbl_toast.text = msg
-	if toast_stripe != null:
-		toast_stripe.color = color
+	toast_badge.accent = color.lightened(.12)
+	toast_badge.kind = "warning" if color.r > color.g and color.g < .65 else "check"
+	# Survival notices already carry a source glyph. Render it in the badge.
+	match msg.left(1):
+		"☕", "🍜", "🚽":
+			toast_badge.kind = {"☕":"water", "🍜":"food", "🚽":"wc"}[msg.left(1)]
+			lbl_toast.text = msg.substr(1).strip_edges()
+		_:
+			if msg.contains("$") and toast_badge.kind != "warning":
+				toast_badge.kind = "wallet"
+	toast_badge.queue_redraw()
 	if lbl_toast_stamp != null:
 		lbl_toast_stamp.text = "MARGIN BAY   /   %s" % _get_formatted_clock()
 		lbl_toast_stamp.add_theme_color_override("font_color", color.lightened(0.30))
-	toast_panel.add_theme_stylebox_override("panel", _flat_style(Color("#162520"), 4, color.darkened(0.15), 1, 12, 7))
+	toast_panel.position.y -= 9
 	toast_panel.visible = true
 	toast_panel.modulate.a = 1.0
 	_toast_duration = 3.2
@@ -1272,19 +1286,18 @@ func _build_screen_fade_overlay() -> void:
 
 
 # ------------------------------------------------------------------------------
-# 1. SUPER-COMPACT BOTTOM-LEFT CIRCULAR RADAR (132px) + 4 SLIM 6px SURVIVAL BARS
-#    Card width: 156px | Total height <= 210px (< 1/3 area of legacy minimap!)
+# 1. Radar and survival meters
 # ------------------------------------------------------------------------------
 func _build_bottom_left_radar_and_stats() -> void:
 	minimap_dock = PanelContainer.new()
 	minimap_dock.name = "CompactMinimapDock"
 	minimap_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	minimap_dock.offset_left = 14
-	minimap_dock.offset_right = 170 # exact 156px width
-	minimap_dock.offset_top = -224
-	minimap_dock.offset_bottom = -14 # exact <=210px height
+	minimap_dock.offset_right = 222
+	minimap_dock.offset_top = -258
+	minimap_dock.offset_bottom = -14
 	minimap_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	minimap_dock.add_theme_stylebox_override("panel", _glass_style(Color(0.038, 0.056, 0.086, 0.86), 13, Color(0.24, 0.37, 0.52, 0.62), 1, 7, 5))
+	minimap_dock.add_theme_stylebox_override("panel", _harbor_panel(10, 9))
 	gameplay_layer.add_child(minimap_dock)
 
 	var dock_vb := VBoxContainer.new()
@@ -1320,39 +1333,39 @@ func _build_bottom_left_radar_and_stats() -> void:
 	radar_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar_frame.add_child(radar_ctrl)
 
-	# 2x2 Ultra-Slim 6px Survival Bars Strip directly underneath
+	# Two rows of status meters below the radar
 	var stats_grid := GridContainer.new()
 	stats_grid.columns = 2
-	stats_grid.add_theme_constant_override("h_separation", 6)
-	stats_grid.add_theme_constant_override("v_separation", 3)
+	stats_grid.add_theme_constant_override("h_separation", 12)
+	stats_grid.add_theme_constant_override("v_separation", 7)
 	stats_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock_vb.add_child(stats_grid)
 
-	var c_hunger: Dictionary = _build_micro_stat_cell("Đói", Color("#f59e0b"))
+	var c_hunger: Dictionary = _build_micro_stat_cell("HUD_FOOD", "food", Color("#f59e0b"))
 	stats_grid.add_child(c_hunger["root"] as Control)
 	stat_bar_hunger = c_hunger["bar"] as ProgressBar
 	stat_val_hunger = c_hunger["val"] as Label
 
-	var c_thirst: Dictionary = _build_micro_stat_cell("Khát", Color("#38bdf8"))
+	var c_thirst: Dictionary = _build_micro_stat_cell("HUD_WATER", "water", Color("#38bdf8"))
 	stats_grid.add_child(c_thirst["root"] as Control)
 	stat_bar_thirst = c_thirst["bar"] as ProgressBar
 	stat_val_thirst = c_thirst["val"] as Label
 
-	var c_bladder: Dictionary = _build_micro_stat_cell("WC", Color("#eab308"))
+	var c_bladder: Dictionary = _build_micro_stat_cell("HUD_WC", "wc", Color("#eab308"))
 	stats_grid.add_child(c_bladder["root"] as Control)
 	stat_bar_bladder = c_bladder["bar"] as ProgressBar
 	stat_val_bladder = c_bladder["val"] as Label
 	stat_lbl_bladder = c_bladder["lbl"] as Label
 	stat_fill_bladder = c_bladder["fill"] as StyleBoxFlat
 
-	var c_mood: Dictionary = _build_micro_stat_cell("Vui", Color("#22c55e"))
+	var c_mood: Dictionary = _build_micro_stat_cell("HUD_MOOD", "mood", Color("#22c55e"))
 	stats_grid.add_child(c_mood["root"] as Control)
 	stat_bar_mood = c_mood["bar"] as ProgressBar
 	stat_val_mood = c_mood["val"] as Label
 	stat_fill_mood = c_mood["fill"] as StyleBoxFlat
 
 
-func _build_micro_stat_cell(title: String, accent: Color) -> Dictionary:
+func _build_micro_stat_cell(title: String, icon: String, accent: Color) -> Dictionary:
 	var cell := VBoxContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.add_theme_constant_override("separation", 1)
@@ -1363,15 +1376,18 @@ func _build_micro_stat_cell(title: String, accent: Color) -> Dictionary:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cell.add_child(top)
 
-	var lbl_t := _make_label(title, 9, accent.lightened(0.22), font_bold)
+	top.add_child(Badge.new(icon, 18, accent))
+	var lbl_t := _make_label(title, 11, accent.lightened(0.22), font_bold)
+	lbl_t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl_t)
 
-	var lbl_v := _make_label("80%", 9, Color("#e2e8f0"), font_semibold)
+	var lbl_v := _make_label("80%", 12, Color("#e2e8f0"), font_bold)
+	lbl_v.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(lbl_v)
 
-	var pb_pair: Array = _make_stat_progress(accent, 6)
+	var pb_pair: Array = _make_stat_progress(accent, 7)
 	var pb: ProgressBar = pb_pair[0] as ProgressBar
 	var fill_sb: StyleBoxFlat = pb_pair[1] as StyleBoxFlat
 	cell.add_child(pb)
@@ -1408,21 +1424,27 @@ func _build_top_right_status_header() -> void:
 	tr_vb.add_child(r1)
 
 	lbl_cash_delta = _make_label("+$15", 14, Color("#86efac"), font_bold, true)
+	lbl_cash_delta.add_theme_stylebox_override("normal", _harbor_panel(7, 4))
 	lbl_cash_delta.visible = false
 	lbl_cash_delta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r1.add_child(lbl_cash_delta)
 
 	var cash_card := PanelContainer.new()
 	cash_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cash_card.add_theme_stylebox_override("panel", _glass_style(Color(0.04, 0.065, 0.09, 0.84), 7, Color(0.28, 0.82, 0.48, 0.55), 1, 12, 3))
+	cash_card.add_theme_stylebox_override("panel", _harbor_panel(11, 5))
 	r1.add_child(cash_card)
 
-	lbl_cash = _make_label("$420", 24, Color("#4ade80"), font_black, true)
-	cash_card.add_child(lbl_cash)
+	var wallet := HBoxContainer.new()
+	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wallet.add_theme_constant_override("separation", 7)
+	cash_card.add_child(wallet)
+	wallet.add_child(Badge.new("wallet", 27))
+	lbl_cash = _make_label("$420", 23, Badge.MINT, font_black)
+	wallet.add_child(lbl_cash)
 
 	var clock_card := PanelContainer.new()
 	clock_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_card.add_theme_stylebox_override("panel", _glass_style(Color(0.045, 0.065, 0.095, 0.84), 7, Color(0.26, 0.37, 0.50, 0.55), 1, 11, 4))
+	clock_card.add_theme_stylebox_override("panel", _harbor_panel(11, 4))
 	r1.add_child(clock_card)
 
 	var clock_vb := VBoxContainer.new()
@@ -1480,6 +1502,14 @@ func _build_top_right_status_header() -> void:
 # ------------------------------------------------------------------------------
 # 3. TOP-CENTER TOAST BANNER & CENTER-BOTTOM INTERACTION / WATER GAUGE
 # ------------------------------------------------------------------------------
+func _harbor_panel(x: int, y: int) -> StyleBoxFlat:
+	var shell := _flat_style(Color("#121b2bf5"), 16, Color("#506074"), 1, x, y)
+	shell.shadow_size = 5
+	shell.shadow_offset = Vector2(0, 3)
+	shell.shadow_color = Color("#06091266")
+	return shell
+
+
 func _build_toast_banner() -> void:
 	toast_panel = PanelContainer.new()
 	toast_panel.name = "ToastBanner"
@@ -1490,7 +1520,7 @@ func _build_toast_banner() -> void:
 	toast_panel.offset_bottom = 54
 	toast_panel.visible = false
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.08, 0.12, 0.94), 8, Color("#38bdf8"), 1, 12, 8))
+	toast_panel.add_theme_stylebox_override("panel", _harbor_panel(13, 8))
 	hud_root.add_child(toast_panel)
 
 	var hb := HBoxContainer.new()
@@ -1498,11 +1528,8 @@ func _build_toast_banner() -> void:
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.add_child(hb)
 
-	toast_stripe = ColorRect.new()
-	toast_stripe.color = Color("#38bdf8")
-	toast_stripe.custom_minimum_size = Vector2(4, 20)
-	toast_stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(toast_stripe)
+	toast_badge = Badge.new("check", 33)
+	hb.add_child(toast_badge)
 
 	var slip := VBoxContainer.new()
 	slip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1511,7 +1538,7 @@ func _build_toast_banner() -> void:
 	hb.add_child(slip)
 	lbl_toast_stamp = _make_label("MARGIN BAY", 10, Color("#d6e1b1"), font_black)
 	slip.add_child(lbl_toast_stamp)
-	lbl_toast = _make_label("", 13, Color("#f8fafc"), font_semibold, true)
+	lbl_toast = _make_label("", 14, Color("#fff7e5"), font_bold)
 	lbl_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl_toast.autowrap_mode = TextServer.AUTOWRAP_WORD
 	slip.add_child(lbl_toast)
@@ -1583,11 +1610,11 @@ func _build_carry_dock() -> void:
 	hotbar_panel = PanelContainer.new()
 	hotbar_panel.name = "PhysicalItemHotbar"
 	hotbar_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	hotbar_panel.offset_left = -240
+	hotbar_panel.offset_left = -264
 	hotbar_panel.offset_right = -18
-	hotbar_panel.offset_top = -151
+	hotbar_panel.offset_top = -164
 	hotbar_panel.offset_bottom = -18
-	hotbar_panel.add_theme_stylebox_override("panel", _flat_style(Color(0.055, 0.10, 0.09, 0.91), 7, Color("#465744"), 1, 10, 8))
+	hotbar_panel.add_theme_stylebox_override("panel", _harbor_panel(11, 10))
 	gameplay_layer.add_child(hotbar_panel)
 
 	var hvb := VBoxContainer.new()
@@ -1598,12 +1625,12 @@ func _build_carry_dock() -> void:
 	hrow.add_theme_constant_override("separation", 6)
 	hvb.add_child(hrow)
 
-	var slot_names: Array[String] = ["Tay không", "Điện thoại", "Vật đang mang"]
+	var slot_names: Array[String] = ["HUD_HAND", "HUD_PHONE", "HUD_ITEM"]
 	var slot_icons: Array[String] = ["fist", "phone", "empty"]
 	for i: int in range(slot_names.size()):
-		var btn := _make_button("", 10, 46)
+		var btn := _make_button("", 10, 56)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.tooltip_text = "%d · %s" % [i + 1, slot_names[i]]
+		btn.tooltip_text = slot_names[i]
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
 			_play_ui_sfx("ui_click")
@@ -1621,15 +1648,16 @@ func _build_carry_dock() -> void:
 		if i == 2:
 			hotbar_item_icon = icon
 
-		var key := _make_label(str(i + 1), 10, Color("#c0cab1"), font_bold)
-		key.position = Vector2(5, 1)
+		var key := _make_label(str(i + 1), 11, Badge.INK, font_black)
+		_slot_keys.append(key)
+		key.position = Vector2(4, 4)
 		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(key)
 
-	lbl_carried_item = _make_label("Tay không", 13, Color("#ecefde"), font_black)
+	lbl_carried_item = _make_label("Tay không", 15, Color("#ffda88"), font_black)
 	lbl_carried_item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hvb.add_child(lbl_carried_item)
-	lbl_item_hint = _make_label("[E] Tương tác   [Esc] Phím chơi", 11, Color("#bec9b2"), font_regular)
+	lbl_item_hint = _make_label("[E] Tương tác   [Esc] Phím chơi", 12, Color("#c8d6e7"), font_regular)
 	lbl_item_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	hvb.add_child(lbl_item_hint)
 
@@ -4104,6 +4132,10 @@ func _refresh_all() -> void:
 	_refresh_fast_pin_highlights()
 
 
+func _display_wallet(amount: float) -> void:
+	lbl_cash.text = "$%d" % roundi(amount)
+
+
 func _update_header_live() -> void:
 	var cash_val: int = _p_int("cash", 420)
 	if _last_known_cash != -999999 and cash_val != _last_known_cash:
@@ -4114,10 +4146,13 @@ func _update_header_live() -> void:
 			lbl_cash_delta.visible = true
 			lbl_cash_delta.modulate.a = 1.0
 			_cash_flash_timer = 2.0
+		if _cash_count:
+			_cash_count.kill()
+		_cash_count = create_tween()
+		_cash_count.tween_method(_display_wallet, float(lbl_cash.text.trim_prefix("$")), float(cash_val), .32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_last_known_cash = cash_val
-
-	if lbl_cash != null:
-		lbl_cash.text = "$%d" % cash_val
+	if lbl_cash and (not _cash_count or not _cash_count.is_running()):
+		_display_wallet(cash_val)
 
 	var day_num: int = _p_int("day_number", 1)
 	var hhmm: String = _get_formatted_clock()
@@ -4184,6 +4219,8 @@ func _refresh_survival_bars() -> void:
 	# 1. Đói
 	if stat_bar_hunger != null:
 		stat_bar_hunger.value = hunger
+		var fill := stat_bar_hunger.get_theme_stylebox("fill") as StyleBoxFlat
+		fill.bg_color = Color("#ff667b") if hunger < 25 else Color("#f59e0b")
 	if stat_val_hunger != null:
 		stat_val_hunger.text = "%d%%" % int(roundf(hunger))
 		stat_val_hunger.add_theme_color_override("font_color", Color("#fca5a5") if hunger < 25.0 else Color("#e2e8f0"))
@@ -4191,6 +4228,8 @@ func _refresh_survival_bars() -> void:
 	# 2. Khát
 	if stat_bar_thirst != null:
 		stat_bar_thirst.value = thirst
+		var fill := stat_bar_thirst.get_theme_stylebox("fill") as StyleBoxFlat
+		fill.bg_color = Color("#ff667b") if thirst < 25 else Color("#38bdf8")
 	if stat_val_thirst != null:
 		stat_val_thirst.text = "%d%%" % int(roundf(thirst))
 		stat_val_thirst.add_theme_color_override("font_color", Color("#fca5a5") if thirst < 25.0 else Color("#e2e8f0"))
@@ -4269,27 +4308,24 @@ func _refresh_hotbar() -> void:
 		hotbar_item_icon.queue_redraw()
 
 	for i: int in range(hotbar_buttons.size()):
-		var slot_accent := Color("#ffcf79") if i == 2 and carried_id != "" else Color("#c5e07d")
-		_style_button(hotbar_buttons[i], i == active_idx, slot_accent)
+		var active := i == active_idx
+		var slot := _flat_style(Color("#444035") if active else Color("#202e41"), 11, Badge.GOLD if active else Color("#394b60"), 2 if active else 1, 0, 0)
+		hotbar_buttons[i].add_theme_stylebox_override("normal", slot)
+		hotbar_buttons[i].add_theme_stylebox_override("hover", _flat_style(Color("#304459"), 11, Badge.MINT, 2, 0, 0))
+		hotbar_buttons[i].add_theme_stylebox_override("pressed", slot)
+		_slot_keys[i].add_theme_stylebox_override("normal", _flat_style(Badge.GOLD if active else Color("#abc2d9"), 5, Color.TRANSPARENT, 0, 5, 1))
 
 	if lbl_carried_item != null:
-		lbl_carried_item.text = carried_lbl if carried_id != "" else ("Điện thoại" if active_idx == 1 else "Tay không")
+		lbl_carried_item.text = carried_lbl if carried_id != "" else ("HUD_PHONE" if active_idx == 1 else "HUD_HAND")
 	if lbl_item_hint != null:
 		match carried_id:
-			"parcel":
-				lbl_item_hint.text = "Trong phòng: [E] Kê đồ · [G] Mở nhanh\nNgoài phòng: [G] Ném kiện"
-			"food_bag":
-				lbl_item_hint.text = "[3] Cầm túi · Chuột trái ăn\n[G] Ném túi"
-			"bucket":
-				lbl_item_hint.text = "[3] Cầm xô · Giữ chuột trái đổ nước\n[R] Đổ đầy · [G] Ném"
-			"broom":
-				lbl_item_hint.text = "[3] Cầm chổi · Chuột trái quét\n[G] Ném chổi"
-			"trash":
-				lbl_item_hint.text = "[E] Bỏ ở thùng rác\n[G] Ném"
-			"":
-				lbl_item_hint.text = "[P] Mở điện thoại" if active_idx == 1 else "[E] Tương tác   [Esc] Phím chơi"
-			_:
-				lbl_item_hint.text = "[3] Cầm đồ · Chuột trái dùng\n[G] Ném"
+			"parcel": lbl_item_hint.text = "HUD_PARCEL_HINT"
+			"food_bag": lbl_item_hint.text = "HUD_BAG_HINT"
+			"bucket": lbl_item_hint.text = "HUD_BUCKET_HINT"
+			"broom": lbl_item_hint.text = "HUD_BROOM_HINT"
+			"trash": lbl_item_hint.text = "HUD_TRASH_HINT"
+			"": lbl_item_hint.text = "HUD_PHONE_HINT" if active_idx == 1 else "HUD_HAND_HINT"
+			_: lbl_item_hint.text = "HUD_ITEM_HINT"
 
 
 func _refresh_settings_ui() -> void:
@@ -4580,10 +4616,10 @@ class CarryIcon:
 	var kind := "empty"
 
 	func _draw() -> void:
-		draw_set_transform(size * 0.5 - Vector2(14, 14))
+		draw_set_transform(size * 0.5 - Vector2(12, 15), 0, Vector2.ONE * 1.2)
 		var ink := Color("#111b19")
 		var paper := Color("#e7daa9")
-		var olive := Color("#b5cb78")
+		var olive := Badge.MINT
 		match kind:
 			"fist":
 				var hand := PackedVector2Array([
@@ -4612,7 +4648,8 @@ class CarryIcon:
 				draw_line(Vector2(21, 12), Vector2(21, 17), paper, 2.5, true)
 			"broom":
 				draw_line(Vector2(10, 20), Vector2(22, 2), paper, 4, true)
-				draw_colored_polygon(PackedVector2Array([Vector2(13, 17), Vector2(17, 20), Vector2(10, 28), Vector2(2, 22)]), Color("#d49c53"))
+				draw_colored_polygon(PackedVector2Array([Vector2(13, 17), Vector2(17, 20), Vector2(10, 28), Vector2(2, 22)]), Badge.GOLD)
+				draw_line(Vector2(12,16), Vector2(18,20), Badge.MINT, 3, true)
 				draw_line(Vector2(5, 22), Vector2(11, 25), Color("#9e5f46"), 2, true)
 			"trash":
 				draw_colored_polygon(PackedVector2Array([Vector2(13, 8), Vector2(6, 13), Vector2(4, 23), Vector2(8, 27), Vector2(22, 25), Vector2(25, 20), Vector2(21, 12), Vector2(16, 8), Vector2(20, 3), Vector2(9, 3)]), olive)

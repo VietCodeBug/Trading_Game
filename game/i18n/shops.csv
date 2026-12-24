@@ -300,3 +300,18 @@ TX_DETAIL_RUMB_HEADLINE,Đài Vịnh · Micro tắt giữa câu. Chưa có văn 
 TX_DETAIL_RUMB_CANTEEN_SIGNED,Ban quản lý · Văn bản chỉ nhắc máy bán nước tầng hai. Tầng một đã có đủ tiền lẻ.,Canteen office · Only the upstairs vending machine is affected. Downstairs has enough change.
 TX_FLASH_RUMB_HEADLINE,Rumb đòi đánh thuế… Mic xin tắt trước.,Rumb threatens taxes… Mic quits first.
 TX_FLASH_RUMB_CANTEEN_SIGNED,Thuế trúng đúng một máy bán nước!,Only one vending machine got taxed!
+HUD_FOOD,No,Food
+HUD_WATER,Nước,Water
+HUD_WC,WC,WC
+HUD_MOOD,Vui,Mood
+HUD_HAND,Tay không,Empty hands
+HUD_PHONE,Điện thoại,Phone
+HUD_ITEM,Vật đang mang,Carried item
+HUD_HAND_HINT,[E] Tương tác   [Esc] Phím chơi,[E] Interact   [Esc] Controls
+HUD_PHONE_HINT,[P] Mở điện thoại,[P] Open phone
+HUD_BROOM_HINT,[3] Cầm chổi · Chuột trái quét\n[G] Ném chổi,[3] Equip · Left click to sweep\n[G] Throw broom
+HUD_BUCKET_HINT,[3] Cầm xô · Giữ chuột trái đổ nước\n[R] Đổ đầy · [G] Ném,[3] Equip · Hold left click to pour\n[R] Refill · [G] Throw
+HUD_PARCEL_HINT,Trong phòng [E] Kê đồ · [G] Mở nhanh\nNgoài phòng [G] Ném kiện,Inside [E] Place · [G] Unpack\nOutside [G] Throw
+HUD_TRASH_HINT,[E] Bỏ ở thùng rác · [G] Ném,[E] Bin trash · [G] Throw
+HUD_BAG_HINT,[3] Cầm túi · Chuột trái ăn\n[G] Ném túi,[3] Equip · Left click to eat\n[G] Throw bag
+HUD_ITEM_HINT,[3] Cầm đồ · Chuột trái dùng\n[G] Ném,[3] Equip · Left click to use\n[G] Throw
