@@ -8,6 +8,10 @@
 
 ## Một ca làm ở Margin Bay
 
+[![Phím tương tác và tiến độ ca quét phố trong Godot](prompts.png)](shift-hud.jpg)
+
+Thanh tương tác hiện phím chính màu vàng và phím phụ màu xanh nhạt. Mỗi vệt đã quét làm sáng một vạch. Ảnh thứ ba minh họa bố cục hai phím bằng lời nhắc của bàn PC.
+
 | 16:44 · Tin đầu | 16:47 · Vẫn quét được 1/3 vệt |
 | --- | --- |
 | [![Tin về van dầu và giá lúc ra tin](before.jpg)](before.jpg) | [![Giá dầu biến động và tiến độ quét phố](response.jpg)](response.jpg) |

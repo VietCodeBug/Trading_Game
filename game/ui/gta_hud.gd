@@ -67,8 +67,8 @@ var _toast_timer: float = 0.0
 var _toast_duration: float = 3.2
 
 # 4. Center-Bottom Prompts, Water Gauge, Placement Hint & 3-Slot Physical Hotbar
-var prompt_panel: PanelContainer
-var lbl_prompt: Label
+const ActionPrompt := preload("res://game/ui/action_prompt.gd")
+var prompt_panel: ActionPrompt
 var water_panel: PanelContainer
 var water_bar: ProgressBar
 var lbl_water: Label
@@ -1019,13 +1019,12 @@ func _on_toast_requested(msg: String, color: Color) -> void:
 
 
 func _on_interact_target_changed(prompt_text: String, _target_id: String) -> void:
-	if prompt_panel == null or lbl_prompt == null:
+	if prompt_panel == null:
 		return
 	if _dialogue_open:
 		prompt_panel.visible = false
 		return
-	prompt_panel.visible = (prompt_text != "")
-	lbl_prompt.text = prompt_text
+	prompt_panel.present(prompt_text, _target_id)
 	_update_prompt_position()
 
 
@@ -1045,12 +1044,7 @@ func _update_prompt_position() -> void:
 	if prompt_panel == null:
 		return
 	var water_vis: bool = (water_panel != null and water_panel.visible)
-	if water_vis:
-		prompt_panel.offset_top = -170
-		prompt_panel.offset_bottom = -132
-	else:
-		prompt_panel.offset_top = -122
-		prompt_panel.offset_bottom = -84
+	prompt_panel.place(water_vis)
 
 
 func _update_toast_anchor(menu_vis: bool) -> void:
@@ -1524,22 +1518,9 @@ func _build_toast_banner() -> void:
 
 
 func _build_center_prompts_and_water() -> void:
-	# Glowing [E] Interaction Prompt Pill
-	prompt_panel = PanelContainer.new()
-	prompt_panel.name = "InteractPromptPill"
-	prompt_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt_panel.offset_left = -245
-	prompt_panel.offset_right = 245
-	prompt_panel.offset_top = -122
-	prompt_panel.offset_bottom = -84
-	prompt_panel.visible = false
-	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prompt_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.05, 0.12, 0.19, 0.92), 9, Color("#38bdf8"), 2, 16, 7))
+	prompt_panel = ActionPrompt.new()
 	gameplay_layer.add_child(prompt_panel)
-
-	lbl_prompt = _make_label("", 13, Color("#ffffff"), font_bold, true)
-	lbl_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_panel.add_child(lbl_prompt)
+	prompt_panel.setup(self)
 
 	# Water Bucket Gauge (visible ONLY when holding physical Water Bucket)
 	water_panel = PanelContainer.new()
@@ -1551,7 +1532,7 @@ func _build_center_prompts_and_water() -> void:
 	water_panel.offset_bottom = -80
 	water_panel.visible = false
 	water_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	water_panel.add_theme_stylebox_override("panel", _glass_style(Color(0.045, 0.105, 0.16, 0.90), 8, Color("#38bdf8"), 1, 12, 6))
+	water_panel.add_theme_stylebox_override("panel", _flat_style(Color("#121b2bf7"), 12, Color("#506074"), 1, 12, 6))
 	gameplay_layer.add_child(water_panel)
 
 	var wvb := VBoxContainer.new()
@@ -1563,7 +1544,7 @@ func _build_center_prompts_and_water() -> void:
 	lbl_water.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wvb.add_child(lbl_water)
 
-	var wb_pair: Array = _make_stat_progress(Color("#38bdf8"), 8)
+	var wb_pair: Array = _make_stat_progress(ActionPrompt.MINT, 8)
 	water_bar = wb_pair[0] as ProgressBar
 	water_bar.min_value = 0.0
 	water_bar.max_value = 6.0
