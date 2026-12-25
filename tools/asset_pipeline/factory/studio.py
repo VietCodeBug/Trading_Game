@@ -73,7 +73,7 @@ def setup(objects, width, samples):
     studio = bpy.data.collections.new("Studio")
     scene.collection.children.link(studio)
     lo, hi = _bounds(objects)
-    points = [o.matrix_world @ v.co for o in objects for v in o.data.vertices[::5]]
+    points = [o.matrix_world @ v.co for o in objects for v in o.data.vertices]
     sun = bpy.data.lights.new("Sun", "SUN")
     sun.energy, sun.angle, sun.color = 2.7, radians(1.5), (1.0, 0.93, 0.82)
     _link(studio, "Sun", sun)
