@@ -1,0 +1,79 @@
+name: Blender assets
+
+on:
+  push:
+    branches: [feat/cloud-asset-pipeline, "asset/**"]
+    paths: ["tools/asset_pipeline/**", ".github/workflows/blender-assets.yml", "!**.md"]
+  # GitHub only offers the manual button once this file is on the default branch.
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: Module name in tools/asset_pipeline/assets
+        default: harbor_cafe
+        type: string
+      samples:
+        description: Cycles samples per pixel
+        default: "48"
+        type: choice
+        options: ["16", "48", "128"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blender-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ASSET: ${{ inputs.asset || 'harbor_cafe' }}
+      SAMPLES: ${{ inputs.samples || '48' }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "$ASSET" =~ ^[a-z][a-z0-9_]{0,40}$ ]] || { echo "::error::Invalid asset name"; exit 1; }
+          [[ "$SAMPLES" =~ ^[0-9]{1,3}$ ]] || { echo "::error::Invalid sample count"; exit 1; }
+
+      - name: Check out the pipeline only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: tools/asset_pipeline
+
+      - name: Restore Blender archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/blender-cache
+          key: blender-${{ hashFiles('tools/asset_pipeline/blender.env') }}
+
+      - name: Install Blender (pinned, checksum verified)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1 libsm6 libxi6 libxkbcommon0 libxrender1 libxxf86vm1 libxfixes3
+          bash tools/asset_pipeline/install_blender.sh "$HOME/blender-cache" "$RUNNER_TEMP/blender"
+          "$RUNNER_TEMP/blender/blender" --version | head -1
+
+      - name: Build, export and render
+        run: |
+          set -o pipefail
+          timeout 20m "$RUNNER_TEMP/blender/blender" -b --factory-startup --python-exit-code 1 \
+            -P tools/asset_pipeline/build_asset.py -- --asset "$ASSET" --samples "$SAMPLES" --out "$RUNNER_TEMP/out/$ASSET" \
+            2>&1 | tee "$RUNNER_TEMP/blender.log" | grep -vE '^Fra:' || {
+              echo "::error title=Blender::$(grep -E 'Error|FAILED|error:' "$RUNNER_TEMP/blender.log" | tail -5 | tr '\n' ' ')"; exit 1; }
+
+      - name: Verify files independently
+        run: python3 tools/asset_pipeline/verify_output.py "$RUNNER_TEMP/out/$ASSET"
+
+      - name: Upload model, renders and report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ env.ASSET }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/out/${{ env.ASSET }}
+          if-no-files-found: error
+          retention-days: 30
