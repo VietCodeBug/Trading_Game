@@ -1,167 +1,166 @@
 # Margin Bay · Bản itch.io: "Bán cả cái giường để gỡ"
 
-**Trạng thái: đề xuất, chưa có code.** Dành cho chủ dự án và người lập trình gameplay. Đi cùng [kịch bản 5 ngày](20_KICH_BAN_5_NGAY_VI.md) và [quy hoạch khu C, D](21_QUY_HOACH_KHU_C_D_VI.md).
+**Trạng thái: đề xuất, bản 2, chưa có code.** Dành cho chủ dự án và người lập trình gameplay. Đi cùng [kịch bản](20_KICH_BAN_5_NGAY_VI.md), [kho tin](22_KHO_TIN_VA_KIEM_TRA_VI.md) và [quy hoạch khu C, D](21_QUY_HOACH_KHU_C_D_VI.md).
 
 ## 1. Game này là gì
 
-Bạn có một căn phòng trọ, một chiếc điện thoại đầy tin nhảm và 5 ngày. Tối nào Ledger cũng gõ cửa thu tiền, tối sau nhiều hơn tối trước. Mọi món trong phòng đều bán được để lấy tiền cược.
+Bạn có một phòng trọ, một chiếc điện thoại đầy tin nhảm và 5 ngày. Tối nào Ledger cũng gõ cửa thu tiền, tối sau nhiều hơn tối trước. Món nào trong phòng cũng bán được.
 
-**Căn phòng chính là thanh máu.** Nhìn phòng còn gì là biết mình sắp thua hay chưa.
+- **Phòng trọ là thanh máu.** Nhìn phòng còn gì là biết mình sắp thua chưa.
+- **Một lượt khoảng 20 phút.** Thua thì chơi lại với tin khác và bí mật khác.
+- **Không có danh sách nhiệm vụ.** Áp lực duy nhất là tiếng gõ cửa.
 
-Một lượt dài khoảng 20 phút. Thua thì chơi lại với tin khác, đồ khác, chuyện khác. Không có danh sách nhiệm vụ, không có dấu chấm than. Áp lực duy nhất là tiếng gõ cửa buổi tối.
+### Khoảnh khắc phải vui
 
-### Vì sao người ta muốn chơi
+> Bạn cược $20 rằng tin là thật. Đang ôm thùng thứ tư thì điện thoại rung: có thêm một manh mối. Bỏ thùng xuống xem thì mất $3 tiền công. Không xem thì có thể mất $20. Big Al đang nhìn.
 
-| Lý do | Người chơi cảm thấy |
-|---|---|
-| Lệnh đang mở trong lúc tay đang bê thùng | "Điện thoại rung rồi, bỏ thùng xuống xem hay làm nốt?" |
-| Tự tay bán đồ của mình | "Bán ghế hay bán tivi? Không, tivi còn phải soi tin" |
-| Tin nào cũng có một chỗ hở | "Biết ngay mà!" hoặc "Trời ơi nó ghi rõ thế mà không thấy" |
-| Mỗi đêm nhặt một món đổi luật | "Lượt này có loa phường, thử chơi kiểu khác" |
-| Kết thúc bằng một trang báo kể chuyện của mình | Chụp gửi bạn bè |
+Nếu cảnh này không làm người chơi phân vân thì game chưa vui, thêm gì cũng không cứu được. **Dựng cảnh này trước mọi thứ khác.**
 
-## 2. Một ngày, 4 phút thật
+## 2. Tin thật hay tin vịt
 
-| Lúc | Thời gian | Người chơi làm gì |
+Mỗi tin có **4 chỗ để soi**: giờ, nguồn, chữ nhỏ, và ai đưa tin.
+**Tin vịt hở đúng một chỗ. Tin thật không hở chỗ nào.** Điện thoại luôn ghi sẵn ngày hôm nay và một dòng: *"Một chỗ hở là vịt, dù ba chỗ kia đẹp cỡ nào."*
+
+| Lúc | Thấy gì | Làm gì |
 |---|---|---|
-| Sáng | 50 giây | Tin đầu ngày nổ. Soi manh mối, chọn **TIN**, **VỊT** hoặc bỏ qua, chọn tiền cược |
-| Trưa | 90 giây | Đi bê hàng. Điện thoại rung giữa ca. Có thể nhận thêm ca hai, đổi lại mất tin chiều |
-| Chiều | 40 giây | Tin sáng vỡ lẽ. Tin thứ hai nổ, chốt trước khi trời tối |
-| Tối | 40 giây | Tin hai vỡ lẽ. Ledger gõ cửa: trả tiền, bán đồ, ra casino, hoặc trốn trong WC |
-| Đêm | 20 giây | Chọn 1 trong 3 món lạ, rồi ngủ |
+| Sáng | 2 trong 4 chỗ, ngẫu nhiên | Chọn **THẬT**, **VỊT** hoặc bỏ qua, rồi đặt tiền |
+| Đang bê thùng | Điện thoại rung, có chỗ thứ 3 | Bỏ thùng ra xem (mất $3) hoặc làm tiếp. Xem xong được **giữ**, **rút** lấy lại 70%, hoặc **cược thêm**, nhiều nhất bằng tiền đã đặt |
+| Vỡ lẽ | Chỗ thứ 4 | Câu đùa hiện trước, tiền hiện sau |
 
-Lần chơi đầu không có màn hướng dẫn. Ngày 1 chỉ có một tin rất lộ và số tiền nhà nhỏ, người chơi học bằng cách làm.
+Vì sao cách này vui hơn bản 1:
 
-## 3. Cược vào tin, không cược vào nến
+- **Chưa thấy chỗ hở thì không ai chắc.** Tính chung, soi hoàn hảo cũng chỉ đúng 75% buổi sáng và 87,5% sau khi điện thoại rung.
+- **Cú rung là lựa chọn thật.** Tiền cược thêm lúc muộn chỉ lãi **0,5 lần**, nên luôn mở hay không bao giờ mở cho kết quả gần bằng nhau. Tùy lúc mới biết nên mở.
+- **Mức cược thành câu hỏi thật.** Thấy chỗ hở thì đánh mạnh. Chưa thấy thì mới chắc hai phần ba.
 
-Người chơi itch.io phần lớn không biết trading, nên câu hỏi phải hiểu ngay: **tin này thật hay vịt?**
+Đúng thì lãi 0,9 lần tiền cược, sai thì mất tiền cược. Mỗi ngày cược tối đa **$40**, tính cả cược thêm.
 
-1. Tin nổ, giá giật một nhịp.
-2. Mở tin ra soi. Mỗi tin có đúng một chi tiết kiểm chứng được.
-3. Bấm **TIN** nếu nghĩ giá sẽ đi tiếp, **VỊT** nếu nghĩ giá sẽ rơi về.
-4. Kéo thanh tiền cược. Dưới thanh ghi thẳng hậu quả: "Thua là tối nay phải bán tủ lạnh".
-5. Đúng thì lãi 0,9 lần tiền cược, sai thì mất hết tiền cược.
-6. Giữa ca, giá dao động và điện thoại rung. Được **chốt non** một lần, nhận theo giá lúc đó.
-7. Vỡ lẽ: câu đùa hiện trước, con số hiện sau, kèm một câu giải thích.
+**Cầm đồ:** mỗi ngày được đặt một món trong phòng lên bàn, ngoài mức $40. Thắng được thêm 0,9 giá món đó, thua thì mất món. **Chỉ dùng được khi cược THẬT**, vì cược VỊT lúc đã thấy chỗ hở là ăn chắc.
 
-**Bốn kiểu chỗ hở.** Học được qua vài lượt, đó là phần "giỏi lên" của game:
+**Luật công bằng:** thật hay vịt được chọn trước lúc cược. Giá không bao giờ đổi theo lựa chọn của người chơi.
 
-| Kiểu | Phải nhìn vào đâu |
-|---|---|
-| Giờ | Tin đăng lúc nào, ảnh chụp ngày nào |
-| Nguồn | Ba trang dẫn nhau hay có một người thật nói |
-| Phạm vi | Dòng chữ nhỏ ở cuối: áp dụng cho ai, ở đâu |
-| Lợi ích | Người đăng đang được gì nếu bạn tin |
+## 3. Một ngày
 
-**Luật công bằng:** thật hay vịt được chọn trước lúc người chơi đặt cược. Manh mối luôn khớp kết cục. Giá không bao giờ đổi theo việc bạn cược bên nào.
+| Phần | Thời gian | Có gì |
+|---|---:|---|
+| Sáng | 45 giây | Đọc tin, cược |
+| Trưa | 80 giây | Cảnh chuyển thẳng tới Bưu Cục. Ném 8 thùng, điện thoại rung giữa chừng |
+| Chiều | 35 giây | Tin sáng vỡ lẽ. Ngày 2 đến 4 có tin thứ hai, chỉ được soi 2 chỗ |
+| Tối | không đếm giờ | Tin hai vỡ lẽ. Ledger đứng ở cửa, gõ nhịp chân. Trả, bán đồ hoặc trốn |
+| Đêm | 15 giây | Chọn 1 trong 3 món lạ |
 
-## 4. Căn phòng: bán món nào cũng đau
+**Ngày 1 phải có cảnh hay nhất game trong 90 giây đầu:** hai chỗ buổi sáng đều sạch, điện thoại rung ở thùng thứ hai, mở miễn phí, và đó là chỗ hở. Người vừa cược THẬT phải chọn rút hay giữ. Tin vỡ lẽ ở thùng thứ tư. Barry tới mua đồ ngay tối đó.
+
+**Ngày 5** chỉ có một tin. Buổi chiều là 40 giây im lặng trong căn phòng còn lại.
+
+## 4. Đi làm
+
+8 thùng, ném đúng ô được **$3 mỗi thùng**. Ném sai không bị trừ, chỉ không được tiền.
+
+- Động tác phải vui khi chưa tính tiền: thùng có sức nặng, ném trượt thì nảy lung tung.
+- Mỗi ca có đúng một thùng lạ: thùng kêu meo meo, thùng tự rung, thùng ghi tên bạn.
+- **Ca hai, chỉ ngày 2 đến 4:** gửi điện thoại cho Big Al, cả ngày không được cược. Mỗi thùng chỉ còn $2 vì đã mệt.
+
+## 5. Căn phòng
 
 | Món | Bán được | Sau khi bán |
 |---|---:|---|
-| Thảm | $15 | Trốn trong WC thì Ledger nghe tiếng bước chân |
-| Quạt | $20 | Máy nóng, mỗi ngày tắt màn hình một lần |
-| Ghế | $25 | Đứng xem tin, kính soi di chuyển chậm hơn |
-| Tivi | $30 | Mất bản tin tivi, chỉ còn điện thoại để đối chiếu |
+| Thảm | $15 | Trốn thì Ledger nghe tiếng chân |
+| Quạt | $20 | Màn hình thỉnh thoảng mờ hơi nóng |
+| Ghế | $25 | Đứng xem, màn hình lắc nhẹ |
+| Tivi | $30 | Chỗ "Nguồn" phải bấm mở mới thấy |
 | Tủ lạnh | $35 | Tiền ăn từ $6 lên $10 mỗi ngày |
-| Giường | $45 | Ngủ dưới sàn, sáng hôm sau mất 20 giây |
+| Giường | $45 | Đau lưng, bê thùng chậm hơn |
 
-- Bán là phải **tự bê món đó ra cửa** cho Barry. Chỗ trống để lại vết bụi.
-- Mua lại được, đắt hơn 50%.
-- Không bán được bàn và điện thoại. Người chơi luôn còn cách cược và làm việc.
+- Bán là **tự bê món đó ra cửa** cho Barry. Chỗ trống để lại vết bụi.
+- **Mỗi lượt có một món mẹ gửi**, chọn ngẫu nhiên. Barry trả gấp đôi cho món đó. Bán rồi thì mẹ gọi hỏi: "Cái quạt chạy tốt không con?"
+- **Mỗi ngày Barry đặc biệt thích một món**, trả thêm $10. Nhờ vậy thứ tự bán không có đáp án sẵn.
 
-## 5. Buổi tối với Ledger
+## 6. Ledger gõ cửa
 
-Tiền nhà: **$20, $35, $55, $80, $120**. Tổng $310. Tiền đầu lượt $40.
+Tiền nhà **$25, $45, $70, $95, $125**. Tiền đầu lượt $40.
 
-| Thiếu tiền thì | Được gì, mất gì |
+| Thiếu tiền thì | Luật |
 |---|---|
-| Bán đồ ngay ở cửa | Chắc chắn có tiền, phòng trống thêm |
-| Chạy ra casino Second Chance | Một ván duy nhất, tỷ lệ thắng ghi rõ. Về muộn nên đêm đó mất lượt chọn món lạ |
-| Trốn trong WC | Chỉ được một lần mỗi lượt. Nín thở theo nhịp gõ cửa. Thành công thì khất tới mai, cộng thêm 25% |
-| Hết sạch cách | Bị đuổi, sang trang báo kết thúc |
+| Bán đồ | Có tiền ngay |
+| Trốn trong WC | Một lần mỗi lượt, **không dùng được đêm 5**. Nín thở theo nhịp gõ cửa. Thoát: dồn sang mai, không bớt đồng nào. Bị bắt: trả ngay, thêm 30% |
+| Không còn gì | Bị đuổi, sang trang báo |
 
-## 6. Món lạ ban đêm
+## 7. Món lạ ban đêm
 
-Mỗi đêm hiện 3 món, lấy 1. **Không món nào tự tăng tỷ lệ thắng.** Chúng cho thêm thông tin, thêm thời gian hoặc thêm rắc rối.
+Mỗi đêm hiện 3, lấy 1. Không món nào tự tăng tỷ lệ thắng.
 
 | Món | Lợi | Hại |
 |---|---|---|
-| Nhóm kín HypeKid | Thấy tin sớm 15 giây | Nửa số tin trong nhóm là tin rác không cược được |
-| Loa phường | Tin đọc to, tay bận vẫn nghe | Ledger cũng nghe, tối tới sớm 15 giây |
-| Kính lúp của Patch | Khoanh vùng có chỗ hở | Chỉ dùng một lần mỗi ngày |
-| Dép tổ ong | Chạy nhanh hơn 20% | Tiếng dép làm hỏng trò trốn trong WC |
-| Con mèo của Nora | Kêu khi hai nguồn tin mâu thuẫn | Thỉnh thoảng nằm lên điện thoại |
-| Đai lưng bê hàng | Bê hai thùng một lượt | Đang bê hai thùng thì không mở được điện thoại |
-| Giấy ghi nợ của Barry | Nhận $40 ngay | Ngày 4 Barry tới lấy món đắt nhất trong phòng |
-| Áo vest cũ | Ledger tưởng bạn giàu, cho trả chậm một lần | Tiền nhà cộng thêm 10% |
-| Hai SIM | Mở hai cược cùng lúc | Hai cái rung cùng lúc |
-| Thùng mì quá hạn | Ăn miễn phí 2 ngày | Một lần đau bụng giữa ca |
-| Vé số | Trưa ngày 5 mở thưởng | Gần như chắc chắn trượt, tỷ lệ in trên vé |
-| Sách "Làm giàu trong 5 ngày" | Kê được chân bàn | Không có tác dụng gì khác. Ghi rõ như vậy |
+| Loa phường | Chỗ thứ 3 được đọc to, không phải bỏ thùng | Rè mất vài chữ, có khi đúng chữ quan trọng |
+| Con mèo của Nora | Nằm cạnh một trong hai chỗ sáng nay chắc chắn sạch | Thỉnh thoảng nằm lên nút THẬT |
+| Đai lưng | Bê hai thùng một lượt | Đang bê hai thùng thì không mở được điện thoại |
+| Giấy nợ Barry | Nhận giá món đắt nhất cộng $10, chỉ đêm 1 đến 3 | Barry lấy luôn món đó |
+| Dép tổ ong | Ném xa hơn | Trốn WC khó hơn |
+| Sách "Làm giàu trong 5 ngày" | Kê chân bàn | Không có tác dụng gì. Ghi rõ như vậy |
 
-## 7. Trang báo cuối lượt
+## 8. Trang báo cuối lượt
 
-Mỗi lượt sinh ra một trang *Margin Bay Morning* gồm tít lớn, ảnh căn phòng lúc cuối, ba dòng kể chuyện lấy từ việc đã xảy ra và một mã lượt chơi. Người khác nhập mã sẽ gặp đúng bộ tin và món lạ đó.
+Tít ghép từ chuyện có thật trong lượt: món bán cuối, giờ bán, tin làm mình thua. Kèm ảnh căn phòng lúc cuối và ba dòng kể chuyện.
 
-> **THANH NIÊN BÁN GIƯỜNG LÚC 16:02, GIƯỜNG TĂNG GIÁ LÚC 16:05**
-> Anh IAN, 24 tuổi, trụ được 4 đêm. Món cuối cùng rời phòng là cái quạt. Hàng xóm cho biết đã nghe tiếng nín thở.
+> **THANH NIÊN BÁN {MÓN CUỐI} LÚC {GIỜ}, ĐÊM ĐÓ VẪN BỊ ĐUỔI**
+> Anh IAN, 24 tuổi, tin rằng cảng đóng cửa. Chỉ có buồng vệ sinh số 3 đóng cửa.
 
-## 8. Thử số liệu bằng mô phỏng
+## 9. Số liệu đã mô phỏng
 
-Kết quả từ [run_economy.py](sim/run_economy.py), 50.000 lượt mỗi cách chơi. Tiền công $20 cho một ca, $32 cho hai ca.
+Chạy lại bằng `python sim/final_table.py`, 8.000 lượt mỗi ô. Đây là máy tính, không phải người chơi thật. "Nhận ra" là tỷ lệ thấy được chỗ hở đang hiện trước mặt.
 
-| Cách chơi | Sống hết 5 ngày | Số món phải bán ở lượt sống |
-|---|---:|---:|
-| Một ca, không cược | 0% | |
-| Hai ca, không cược | 100% | 5 trên 6 |
-| Một ca, cược nửa ví, đoán bừa | 9% | 5,0 |
-| Một ca, cược nửa ví, đọc đúng 65% | 24% | 4,1 |
-| Một ca, cược nửa ví, đọc đúng 75% | 40% | 3,3 |
-| Một ca, cược nửa ví, đọc đúng 85% | 60% | 2,3 |
-| Bán dần đồ để cược nửa ví, đọc đúng 75% | 70% | 6 |
-| Bán dần đồ để tất tay, đọc đúng 75% | 30% | 6 |
-| Không đi làm, cược nửa ví, đọc đúng 75% | 0% | |
-| Hai ca, cược nửa ví, đọc đúng 65% | 100% | 4,7 |
+| Cách chơi, tỷ lệ sống hết 5 ngày | Đoán mù | Nhận ra 40% | Nhận ra 70% | Nhận ra 95% |
+|---|---:|---:|---:|---:|
+| Một ca, cược nửa ví | 21% | 33% | 53% | 69% |
+| Một ca, chỉ cược đúng phần còn thiếu | 51% | 61% | 74% | 85% |
+| Bán hết đồ để tất tay | 20% | 23% | 34% | 45% |
+| Hai ca, cược đúng phần còn thiếu | 46% | 52% | 56% | 60% |
 
-**Đọc bảng này thế nào**
+Hai ca, không cược lần nào: 7%. Ném đúng 95% thì được 34%, ném đúng hết thì 68%.
 
-- Chỉ cày thì sống, nhưng phòng gần như trống trơn. Đó là kết cục hợp lệ và hơi buồn.
-- Đoán bừa hiếm khi qua. Đọc giỏi thì vừa sống vừa giữ được đồ.
-- Bán đồ sớm để cược hiệu quả hơn giữ khư khư. Đây là bí quyết người chơi tự khám phá.
-- **Điểm cần canh:** hai ca luôn sống 100%, kể cả khi cược thêm. Đây là lỗ hổng cân bằng chưa vá: nó dễ thành cách chơi an toàn nhàm chán. Thử giảm công ca hai trước.
+**Đọc bảng này**
+- Soi tin giỏi có giá trị rõ ở mọi cách chơi.
+- Tất tay cho chuyện hay nhưng ít sống. Cày thuần thường thiếu một chút ở đêm cuối, vừa đủ để thử liều một lần.
+- Bí quyết để người chơi tự tìm ra: chỉ cược phần mình thiếu.
 
-Mô phỏng chưa tính món lạ, chốt non, casino, hậu quả khi mất từng món, và tay nghề bê hàng. Các tỷ lệ đọc đúng là giả định.
+**Đã vá so với bản 1:** trốn đêm cuối là khỏi trả, ca hai luôn thắng, người giỏi giàu không giới hạn, cầm đồ ăn chắc, trốn WC có lời, "luôn mở điện thoại" luôn đúng.
 
-## 9. Dùng lại gì, làm mới gì
+**Chưa đẹp**
+- Đoán mù mà chỉ cược phần thiếu vẫn sống khoảng 51%. Một hai lần tung đồng xu đúng lúc thì luôn gần 50%, khó tránh hết. Nếu thấy phiền, giảm trần cược.
+- Đêm 1 gần như ai cũng đủ tiền, và hầu hết lượt thua rơi vào đêm 5. Tối 2, 3, 4 người khá thiếu tiền ở 20%, 44% và 74% số lượt, nên áp lực là phải bán đồ.
+- Mô phỏng tự giả định tay ném đúng 70–95%, trốn thành công 70%. Chưa tính món mẹ gửi, món Barry thích, đêm khui thùng và áp lực thời gian.
 
-| Đã có trong `dev` | Phải làm mới | Không làm ở bản này |
+## 10. Làm gì trước
+
+| Bước | Làm | Dừng lại hỏi |
 |---|---|---|
-| Phòng trọ, kê đồ ShopZone | Bán đồ và bê đồ ra cửa | Khu C, khu D |
-| Tin hài, điện thoại, TradeX | Màn hình TIN / VỊT và soi manh mối | Stop, target, đòn bẩy |
-| Bưu Cục | Bê và ném thùng bằng tay thay cho bấm E | Nghề khác |
-| Casino Second Chance | Luật một ván mỗi tối | Thêm trò casino |
-| Đường phố khu A, một phần B | Ledger gõ cửa, trốn WC | Lưu giữa lượt |
-| | Ngày 4 phút, chọn món đêm, trang báo | Cốt truyện dài |
+| 1 | **Một ca bê hàng** có vật lý, một tin, một cú rung | Ném thùng 5 phút có còn thích không? |
+| 2 | **Ngày 1 trọn vẹn:** cược, vỡ lẽ, Barry, Ledger, trang báo | Có muốn bấm chơi lại không? |
+| 3 | Đủ 5 ngày, 6 món lạ, 10 tin với ba kiểu dòng sạch mỗi ô | Lượt thứ 5 còn hồi hộp không? |
+| 4 | Ba bí mật của Ledger, đêm khui thùng | Đăng itch.io |
 
-Phát hành dạng **tải về cho Windows**. Bản chạy trên trình duyệt cần đổi renderer và sẽ giảm chất lượng hình, trái với yêu cầu của dự án.
+Bước 1 và 2 không đạt thì sửa tiếp, không sang bước sau.
 
-## 10. Không có người chơi thử thì làm sao biết có vui
+**Cắt khỏi bản đầu:** casino, mua lại đồ, mã chia sẻ lượt chơi, khu C và D, nghề khác, stop và đòn bẩy, lưu giữa lượt.
 
-1. **Tự chơi 10 lượt.** Nếu chính bạn không muốn bấm chơi lại ở lượt 5, dừng và sửa phần tin và bê hàng trước.
-2. **Mô phỏng** để chặn lỗi cân bằng như bảng ở mục 8.
-3. **Đăng itch.io dạng prototype miễn phí.** Trang báo cuối lượt có nút mở mục bình luận của itch và mã lượt chơi. Game không tự gửi dữ liệu người chơi đi đâu.
-4. **Hỏi đúng một câu** ở trang itch: "Bạn bán món nào đầu tiên, và vì sao?" Ai kể được chuyện là game đang chạy đúng hướng.
+**Dùng lại từ `dev`:** phòng trọ, đồ ShopZone, điện thoại, Bưu Cục, đường phố khu A.
 
-| Dấu hiệu sau khi đăng | Làm gì tiếp |
+Phát hành dạng tải về cho Windows. Bản chạy trên trình duyệt phải đổi renderer và giảm chất lượng hình.
+
+## 11. Không có người chơi thử thì sao
+
+- Trước khi đăng: tự chơi 10 lượt. Ghi lại lúc nào muốn thoát.
+- Khi đăng: dạng prototype miễn phí, hỏi đúng một câu: *"Bạn bán món nào đầu tiên, vì sao?"*
+- Game không tự gửi dữ liệu người chơi đi đâu.
+
+| Dấu hiệu | Làm gì |
 |---|---|
-| Có người tự kể chuyện hoặc gửi trang báo | Làm thêm tin và món lạ, rồi mở khu C |
-| Khen hình đẹp nhưng không ai chơi lượt hai | Sửa vòng chơi, không thêm map |
-| Than không hiểu vì sao thua | Sửa manh mối và câu giải thích |
-| Không ai tải | Sửa ảnh bìa, GIF và tên trước khi sửa game |
+| Có người kể chuyện của họ hoặc gửi trang báo | Thêm tin, thêm bí mật, rồi mở sân khui thùng ở khu C |
+| Khen đẹp nhưng không chơi lượt hai | Sửa ca bê hàng và cú rung, không thêm map |
+| Không hiểu vì sao thua | Sửa kho tin |
+| Không ai tải | Sửa ảnh bìa, GIF và tên |
 
-## 11. Quan hệ với tài liệu cũ
+## 12. Quan hệ với tài liệu cũ
 
-- Đây là **chế độ chơi theo lượt để thử nghiệm**. Campaign dài trong [01](01_RELEASE_SCOPE.md) và [02](02_CAMPAIGN_GAMEPLAY.md) vẫn giữ nguyên.
-- Luật "không phá sản bắt buộc" của campaign không áp cho chế độ lượt, vì thua ở đây chỉ mất 20 phút và được một trang báo.
-- Đặt cược TIN / VỊT chỉ dùng cho chế độ lượt. [Luật forex](17_FOREX_CORE_VI.md) và cách tính tiền của campaign không đổi.
+Đây là chế độ chơi theo lượt để thử nghiệm. Campaign trong [01](01_RELEASE_SCOPE.md), [02](02_CAMPAIGN_GAMEPLAY.md) và luật tiền trong [03](03_SYSTEMS_BALANCE.md), [17](17_FOREX_CORE_VI.md) giữ nguyên. Thua ở đây chỉ mất 20 phút, nên luật "không phá sản bắt buộc" của campaign không áp dụng.

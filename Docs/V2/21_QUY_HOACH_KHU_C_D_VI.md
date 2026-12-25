@@ -2,6 +2,8 @@
 
 **Trạng thái: đề xuất.** Dành cho chủ dự án, người dựng map và người làm asset. Nối tiếp [bản đồ các khu](16_MARGIN_BAY_DISTRICTS_VI.md). Chưa dựng khu nào ở đây trước khi bản itch.io có người chơi quay lại.
 
+**Phạm vi:** khu C và D thuộc campaign dài, có tuần và giờ mở cửa. Bản itch 5 ngày không đi tới đây, vì chỉ riêng đường A → C đã tốn gần hết một buổi trưa. Bản itch chỉ thử trước **một đêm khui thùng** ở khu A.
+
 ## 1. Bốn khu, bốn lý do để tới
 
 | Khu | Tới để | Cảm giác | Giờ đông nhất |
@@ -148,22 +150,24 @@ Không trả nổi nhà ở D thì phải dọn. **Bạn tự đẩy đồ xuố
 
 Cảnh này biến lúc thua đau nhất thành cảnh đáng kể lại nhất, và nối D về A và C.
 
-## 5. Cần dựng gì
+## 5. Cái nào đáng làm trước
 
-| Đợt | Làm | Dùng lại |
+Xếp theo câu hỏi "người chơi có tự muốn quay lại không", sau khi một lượt soi độc lập chê phần lớn danh sách là độn.
+
+| Hạng | Nơi | Vì sao |
 |---|---|---|
-| **C1** | Cổng cảng, đường tới cầu, sân khui container, 3 kiểu thùng, xà beng | Barry, Nora, đường kè, đồ ShopZone làm ruột thùng |
-| **C2** | Đặt LIQUIDITY vào map, trong quán và ca pha chế | Asset đã qua kiểm tra tự động, chưa được duyệt hình |
-| **C3** | Kho Số 7, băng chuyền, bãi vật liệu | Động tác bê thùng của bản itch |
-| **C4** | Bãi phế, xe cơm, hai bến phà và phà | Patch, Rita, Gus |
-| **D1** | Đường dốc, bậc thang, studio, sân ngắm | Bộ tường, đồ ShopZone |
-| **D2** | Val & Co., vest, trả góp | Bộ mặt tiền cửa hàng |
-| **D3** | Câu lạc bộ, căn hộ mới | Nội thất studio |
-| **D4** | Penthouse, biệt thự, tiệc, dọn nhà xuống dốc | Xe đẩy ở kho |
+| **Làm trước** | Sân khui container, C | Vừa đoán vừa mở quà. Có thể gặp lại cái giường mình từng bán |
+| **Làm trước** | Con dốc dọn nhà, D | Sofa trôi xuống dốc tự sinh ra chuyện để kể. Chỉ cần dốc và vật lý |
+| **Làm trước** | Câu lạc bộ Long Only, D | Dùng lại trò soi tin, nhưng soi người |
+| **Làm sau** | Val & Co. | Trả góp và vest thuê chỉ vui khi đã có tiền để mất |
+| **Làm sau** | Phà | 25 giây mất sóng chỉ căng khi cả C và D đều đáng tới |
+| **Đặt làm cảnh trước** | LIQUIDITY, C | Asset có sẵn. Ngồi canh lệnh nhìn ra cảng là đủ. Ca pha chế để sau |
+| **Chỉ làm khi có trò mới** | Kho Số 7, bãi vật liệu, bãi phế | Hiện vẫn là bê đồ và sửa đồ. Không được trùng cảm giác với Bưu Cục |
+| **Hình nền** | Xe cơm, sân ngắm, penthouse, biệt thự | Đẹp, ít việc để làm. Không dựng nội thất nếu chưa có trò riêng |
 
-Cẩu, tàu hàng, container xếp chồng và nhà xa trên đồi chỉ là hình nền.
-
-**C1 làm trước** vì sân khui container là lý do tới cảng rẻ nhất: ngoài trời, dùng lại nhân vật và đồ đạc sẵn có.
+**Đợt C1:** cổng cảng, sân khui, ba kiểu thùng, LIQUIDITY đặt làm cảnh.
+**Đợt D1:** đường dốc, studio, cảnh dọn nhà xuống dốc.
+**Đợt sau:** chọn theo điều người chơi nhắc tới, không theo danh sách này.
 
 ## 6. Khi nào được mở khu mới
 
@@ -171,9 +175,9 @@ Cẩu, tàu hàng, container xếp chồng và nhà xa trên đồi chỉ là h�
 |---|---|---|
 | 0 | Bản itch chạy trọn 5 ngày, chính bạn chơi 10 lượt vẫn muốn chơi tiếp | Đăng itch.io |
 | 1 | Có người lạ tự quay lại chơi hoặc kể chuyện của họ | C1 |
-| 2 | Người chơi nhắc tới việc khui thùng mà không cần hỏi | C2, C3 |
+| 2 | Người chơi nhắc tới việc khui thùng mà không cần hỏi | Thêm loại thùng, rồi mới tới nghề ở cảng |
 | 3 | Có người hỏi "kiếm được tiền rồi thì làm gì?" | D1 |
-| 4 | D1 đã có người chọn ở lại phòng trọ thay vì chuyển, và ngược lại | C4, D2 trở đi |
+| 4 | D1 có người chọn ở lại phòng trọ, có người chọn chuyển | Câu lạc bộ, rồi Val & Co. và phà |
 
 Trượt cổng nào thì sửa vòng chơi, không bù bằng map mới.
 
@@ -190,7 +194,7 @@ Trượt cổng nào thì sửa vòng chơi, không bù bằng map mới.
 
 | Điểm | Tài liệu cũ | Đề xuất ở đây | Lý do |
 |---|---|---|---|
-| Vị trí `LOC_CAFE` | Góc phố B, tài liệu 16 | Khu C | A đã có quán mang đi, asset LIQUIDITY được dựng cho cảng |
+| Vị trí `LOC_CAFE` | Góc phố B, tài liệu 16 | Khu C, **chủ dự án đã chốt 25/12/2026** | A đã có quán mang đi, asset LIQUIDITY được dựng cho cảng |
 | Số địa điểm V3 | 15 | Thêm 6: sân khui, bãi phế, phà, Val & Co., câu lạc bộ, sân ngắm | Năm nơi ở ngoài trời hoặc là quầy mở. Chỉ Val & Co. cần nội thất |
 | Alex | Trợ lý văn phòng | Pha cà phê trước, trợ lý sau | Quen mặt trước khi thuê |
 | Barry, Patch, Rita, Gus | Làm ở A, B | Có thêm giờ làm ở C hoặc bến phà | Không phải tạo nhân vật mới |

@@ -57,4 +57,4 @@ Chỉ tiêu thử cho hành trình xa sau khi mở đủ khu: nhắm khoảng 60
 
 Ghế ngoài hub, cửa giao hàng và bảng thông báo gắn vào công trình sẵn có. Trong V3, đề xuất đặt quán cà phê ở góc phố B và văn phòng ở tầng trên dãy thương mại, dùng lại tuyến đi bộ B. Hai nơi này vẫn là địa điểm riêng theo [danh mục thế giới](07_WORLD_ASSET_BIBLE.md).
 
-**Đề xuất mới, chờ chốt:** [quy hoạch chi tiết khu C và D](21_QUY_HOACH_KHU_C_D_VI.md) đề nghị đặt quán cà phê LIQUIDITY ở khu C thay cho góc phố B.
+**Đã chốt 25/12/2026:** quán cà phê LIQUIDITY đặt ở khu C, thay cho góc phố B. Xem [quy hoạch chi tiết khu C và D](21_QUY_HOACH_KHU_C_D_VI.md).
