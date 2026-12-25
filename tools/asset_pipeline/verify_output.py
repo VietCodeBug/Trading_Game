@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 FILES = ["model.blend", "model.glb", "front.png", "back.png", "left.png", "right.png", "perspective.png",
-         "wireframe.png", "quality_report.json"]
+         "wireframe.png", "eye_level.png", "quality_report.json"]
 
 
 def read_glb(path):

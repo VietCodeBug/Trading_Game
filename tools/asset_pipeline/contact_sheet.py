@@ -18,7 +18,7 @@ def load(name):
     return px.reshape(H, W, 4)
 
 
-rows = [("back", "left", "right"), ("perspective", "front", "wireframe")]
+rows = [("left", "back", "wireframe"), ("perspective", "eye_level", "front")]
 sheet = np.concatenate([np.concatenate([load(n) for n in r], 1) for r in rows], 0)
 img = bpy.data.images.new("sheet", W * 3, H * 2)
 img.pixels.foreach_set(sheet.astype(np.float32).ravel())

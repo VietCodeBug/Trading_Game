@@ -18,7 +18,7 @@ Dựng asset 3D bằng Blender trên GitHub Actions. Máy cá nhân không cần
 |---|---|
 | `model.glb` | Model cho Godot, texture nhúng sẵn |
 | `model.blend` | File nguồn có ánh sáng và camera |
-| `front`, `back`, `left`, `right`, `perspective`, `wireframe` (`.png`) | Ảnh render Cycles |
+| `front`, `back`, `left`, `right`, `perspective`, `wireframe`, `eye_level` (`.png`) | Ảnh render Cycles |
 | `quality_report.json` | Số đo, lỗi hình học, ngân sách, giấy phép |
 
 Run chỉ xanh khi mọi mục trong báo cáo đạt. `verify_output.py` đọc lại GLB mà không dùng Blender, rồi so số tam giác và kích thước với báo cáo.

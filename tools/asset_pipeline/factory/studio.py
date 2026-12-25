@@ -21,24 +21,29 @@ def _link(collection, name, data):
     return obj
 
 
-def _camera(collection, name, direction, lo, hi, aspect, ortho):
+def _camera(collection, name, direction, points, lo, hi, aspect, ortho):
     data = bpy.data.cameras.new(name)
     cam = _link(collection, name, data)
     direction, mid = Vector(direction).normalized(), (lo + hi) / 2
     rot = direction.to_track_quat("Z", "Y")
     cam.rotation_euler = rot.to_euler()
-    corners = [Vector((x, y, z)) - mid for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
-    local = [rot.inverted() @ c for c in corners]
+    local = [rot.inverted() @ (p - mid) for p in points]
     if ortho:
         data.type = "ORTHO"
         data.ortho_scale = 1.08 * max(max(abs(p.x) for p in local) * 2, max(abs(p.y) for p in local) * 2 * aspect)
         cam.location = mid + direction * 40
     else:
         data.lens = 45
-        t = tan(data.angle / 2)
-        dist = max(max(abs(p.x) / t, abs(p.y) * aspect / t) + p.z for p in local)
-        cam.location = mid + direction * dist * 0.98
-    data.clip_end = 300
+        # Fit the real silhouette, recentring as the distance settles.
+        t, x, y = tan(data.angle / 2) * 0.93, 0.0, 0.0
+        for _ in range(8):
+            dist = max(max(abs(p.x - x), abs(p.y - y) * aspect) / t + p.z for p in local)
+            u = [(p.x - x) / (dist - p.z) for p in local]
+            v = [(p.y - y) / (dist - p.z) for p in local]
+            x += (min(u) + max(u)) / 2 * dist
+            y += (min(v) + max(v)) / 2 * dist
+        cam.location = mid + rot @ Vector((x, y, dist))
+    data.clip_end = 2000
     return cam
 
 
@@ -68,6 +73,7 @@ def setup(objects, width, samples):
     studio = bpy.data.collections.new("Studio")
     scene.collection.children.link(studio)
     lo, hi = _bounds(objects)
+    points = [o.matrix_world @ v.co for o in objects for v in o.data.vertices[::5]]
     sun = bpy.data.lights.new("Sun", "SUN")
     sun.energy, sun.angle, sun.color = 2.7, radians(1.5), (1.0, 0.93, 0.82)
     _link(studio, "Sun", sun)
@@ -77,7 +83,7 @@ def setup(objects, width, samples):
         _link(studio, lamp.name, lamp).location = (x, 0.2, 2.75)
 
     mesh = bpy.data.meshes.new("Ground")
-    mesh.from_pydata([(-60, -60, -0.002), (60, -60, -0.002), (60, 60, -0.002), (-60, 60, -0.002)], [], [(0, 1, 2, 3)])
+    mesh.from_pydata([(-900, -900, -0.002), (900, -900, -0.002), (900, 900, -0.002), (-900, 900, -0.002)], [], [(0, 1, 2, 3)])
     ground = bpy.data.materials.new("StudioGround")
     ground.use_nodes = True
     ground.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.42, 0.40, 0.36, 1)
@@ -85,9 +91,15 @@ def setup(objects, width, samples):
     mesh.materials.append(ground)
     _link(studio, "Ground", mesh)
 
-    cams = {name: _camera(studio, name, d, lo, hi, aspect, True) for name, (d, _) in VIEWS.items()}
-    cams["perspective"] = _camera(studio, "perspective", HERO, lo, hi, aspect, False)
+    cams = {name: _camera(studio, name, d, points, lo, hi, aspect, True) for name, (d, _) in VIEWS.items()}
+    cams["perspective"] = _camera(studio, "perspective", HERO, points, lo, hi, aspect, False)
     cams["wireframe"] = cams["perspective"]
+    # Player's view from the street, a little under IAN's 1.88 m capsule.
+    eye = _link(studio, "eye_level", bpy.data.cameras.new("eye_level"))
+    eye.data.lens, eye.data.clip_end = 30, 2000
+    eye.location = (0.7, lo.y - 2.2, 1.75)
+    eye.rotation_euler = (Vector((-0.1, 0, 2.0)) - eye.location).to_track_quat("-Z", "Y").to_euler()
+    cams["eye_level"] = eye
     _aim_sun(0)
     return cams
 
@@ -108,7 +120,7 @@ def _wire_material():
     wire, mix, out = n.new("ShaderNodeWireframe"), n.new("ShaderNodeMixShader"), n.new("ShaderNodeOutputMaterial")
     clay, line = n.new("ShaderNodeBsdfDiffuse"), n.new("ShaderNodeEmission")
     wire.use_pixel_size = True
-    wire.inputs["Size"].default_value = 0.8
+    wire.inputs["Size"].default_value = 1.0
     clay.inputs["Color"].default_value = (0.75, 0.77, 0.8, 1)
     line.inputs["Color"].default_value = (0.01, 0.06, 0.12, 1)
     link(wire.outputs[0], mix.inputs[0])
