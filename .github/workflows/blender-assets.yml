@@ -53,18 +53,27 @@ jobs:
 
       - name: Install Blender (pinned, checksum verified)
         run: |
+          set -o pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1 libsm6 libxi6 libxkbcommon0 libxrender1 libxxf86vm1 libxfixes3
+          sudo apt-get install -y -qq --no-install-recommends \
+            libx11-6 libxext6 libxi6 libxrender1 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1
           bash tools/asset_pipeline/install_blender.sh "$HOME/blender-cache" "$RUNNER_TEMP/blender"
-          "$RUNNER_TEMP/blender/blender" --version | head -1
+          missing="$(ldd "$RUNNER_TEMP/blender/blender" | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')"
+          [[ -z "$missing" ]] || { echo "::error title=Missing libraries::$missing"; exit 1; }
+          "$RUNNER_TEMP/blender/blender" -b --version
 
       - name: Build, export and render
         run: |
-          set -o pipefail
+          set +e -o pipefail
           timeout 20m "$RUNNER_TEMP/blender/blender" -b --factory-startup --python-exit-code 1 \
             -P tools/asset_pipeline/build_asset.py -- --asset "$ASSET" --samples "$SAMPLES" --out "$RUNNER_TEMP/out/$ASSET" \
-            2>&1 | tee "$RUNNER_TEMP/blender.log" | grep -vE '^Fra:' || {
-              echo "::error title=Blender::$(grep -E 'Error|FAILED|error:' "$RUNNER_TEMP/blender.log" | tail -5 | tr '\n' ' ')"; exit 1; }
+            2>&1 | tee "$RUNNER_TEMP/blender.log" | grep -v '^Fra:'
+          code=${PIPESTATUS[0]}
+          if [[ $code -ne 0 ]]; then
+            # Job logs need a login; the annotation makes the cause visible on the run page.
+            echo "::error title=Blender exited with $code::$(grep -v '^Fra:' "$RUNNER_TEMP/blender.log" | tail -25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          fi
+          exit "$code"
 
       - name: Verify files independently
         run: python3 tools/asset_pipeline/verify_output.py "$RUNNER_TEMP/out/$ASSET"
