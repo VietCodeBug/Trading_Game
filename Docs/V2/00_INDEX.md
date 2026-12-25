@@ -23,6 +23,9 @@ Revision 2.1 | Design baseline | English content and technical identifiers
 | [16 Margin Bay districts (VI)](16_MARGIN_BAY_DISTRICTS_VI.md) | Level design | Approved concept, compact street plan, buildings and release scope A–D |
 | [17 Thiết kế phiên forex (VI)](17_FOREX_CORE_VI.md) | Design, production | Trading-first loop, mind map, research and scope decisions · designed |
 | [18 Logic sự kiện hài (VI)](18_COMEDY_EVENT_LOGIC_VI.md) | Gameplay, narrative, QA | Runtime diagrams, six encounters, deterministic fill fixtures · designed |
+| [19 Bản itch.io theo lượt (VI)](19_ITCH_RUN_GAMEPLAY_VI.md) | Design, gameplay | Proposed 5-day run mode, room-as-health, simulated economy; separate from the campaign |
+| [20 Kịch bản 5 ngày (VI)](20_KICH_BAN_5_NGAY_VI.md) | Narrative | Day-by-day script, ten two-sided news cases, endings, dialogue pool · proposed |
+| [21 Quy hoạch khu C và D (VI)](21_QUY_HOACH_KHU_C_D_VI.md) | Level design, production | Shops, routes, activities, build order and opening gates for districts C–D · proposed, pending owner decisions |
 | [Concept references](../../Art/References/Characters/README.md) | Art lead | Image manifest and provenance |
 
 ## Authority and changes
