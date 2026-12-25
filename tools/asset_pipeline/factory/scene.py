@@ -81,8 +81,10 @@ def realise(kit):
                 materials.setdefault(name, None)
                 materials[name] = materials[name] or _material(name)
                 mesh.materials.append(materials[name])
-        uv = mesh.uv_layers.new(name="UVMap")
-        tint = mesh.color_attributes.new("Tint", "BYTE_COLOR", "CORNER")
+        # Adding a layer can move the others in memory, so look both up afterwards.
+        mesh.uv_layers.new(name="UVMap")
+        mesh.color_attributes.new("Tint", "BYTE_COLOR", "CORNER")
+        uv, tint = mesh.uv_layers["UVMap"], mesh.color_attributes["Tint"]
         # from_pydata keeps face and corner order.
         for poly, face, mat, color in zip(mesh.polygons, part.faces, part.mats, part.colors):
             poly.material_index = slots[mat]

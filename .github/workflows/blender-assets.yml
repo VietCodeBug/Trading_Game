@@ -71,7 +71,7 @@ jobs:
           code=${PIPESTATUS[0]}
           if [[ $code -ne 0 ]]; then
             # Job logs need a login; the annotation makes the cause visible on the run page.
-            echo "::error title=Blender exited with $code::$(grep -v '^Fra:' "$RUNNER_TEMP/blender.log" | tail -25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            echo "::error title=Blender exited with $code::$({ grep -v '^Fra:' "$RUNNER_TEMP/blender.log" | tail -25; tail -n 25 /tmp/blender.crash.txt 2>/dev/null; } | cut -c1-200 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           fi
           exit "$code"
 
