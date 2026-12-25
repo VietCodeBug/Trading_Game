@@ -86,3 +86,14 @@ jobs:
           path: ${{ runner.temp }}/out/${{ env.ASSET }}
           if-no-files-found: error
           retention-days: 30
+
+      - name: Temporary review sheet
+        run: |
+          mkdir -p "$RUNNER_TEMP/sheet"
+          "$RUNNER_TEMP/blender/blender" -b --factory-startup --python-exit-code 1 -P tools/asset_pipeline/contact_sheet.py -- "$RUNNER_TEMP/out/$ASSET" "$RUNNER_TEMP/sheet/sheet.webp"
+
+      - name: Temporary review preview 1
+        run: for f in "$RUNNER_TEMP"/sheet/chunk_0?; do [[ -f "$f" ]] && echo "::notice title=$(basename "$f")::$(cat "$f")"; done; true
+
+      - name: Temporary review preview 2
+        run: for f in "$RUNNER_TEMP"/sheet/chunk_1?; do [[ -f "$f" ]] && echo "::notice title=$(basename "$f")::$(cat "$f")"; done; true
