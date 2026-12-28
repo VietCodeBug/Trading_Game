@@ -207,3 +207,26 @@ static func change_pct(asset: Dictionary) -> float:
 
 static func time_label(at: int) -> String:
 	return "%02d:%02d" % [(at % MINUTES) / 60, at % 60]
+
+
+# Persist the three independent streams, including any pending reaction lag.
+# Restoring just the last price or seed would change tomorrow's news.
+func snapshot() -> Dictionary:
+	return {
+		"minute": minute, "instruments": instruments, "headlines": headlines,
+		"rng": [_rng.state, _stories.state, _local_rng.state],
+		"pending": _pending, "reactions": _reactions, "scheduled": _last_scheduled, "bag": _bag,
+	}
+
+
+func restore(data: Dictionary) -> void:
+	minute = data.minute
+	instruments.assign(data.instruments)
+	headlines.assign(data.headlines)
+	_rng.state = data.rng[0]
+	_stories.state = data.rng[1]
+	_local_rng.state = data.rng[2]
+	_pending = data.pending
+	_reactions = data.reactions
+	_last_scheduled = data.scheduled
+	_bag = data.bag

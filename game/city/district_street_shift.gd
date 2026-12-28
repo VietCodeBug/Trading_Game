@@ -129,3 +129,21 @@ func _material(tint: Color) -> StandardMaterial3D:
 	mat.albedo_color = tint
 	mat.roughness = 0.88
 	return mat
+
+
+func snapshot() -> Dictionary:
+	var remaining := []
+	for i in spots.size():
+		if is_instance_valid(spots[i]):
+			remaining.append(i)
+	return {"active":active, "cleaned":cleaned, "paid_day":last_paid_day, "remaining":remaining}
+
+
+func restore(data: Dictionary) -> void:
+	active = data.active
+	cleaned = data.cleaned
+	last_paid_day = data.paid_day
+	if active:
+		spots.resize(SPOTS.size())
+		for i in data.remaining:
+			spots[i] = _make_spot(SPOTS[i], i+1)

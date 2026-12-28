@@ -30,6 +30,7 @@ var balance := INITIAL_BALANCE
 var position: Dictionary = {}
 var fills: Array[Dictionary] = []
 var _save_path: String
+var campaign_managed := false
 
 
 func _init(path := SAVE_PATH) -> void:
@@ -184,7 +185,10 @@ func _append_fill(kind: String, price: int, reason: String, net: int) -> Diction
 func load_saved() -> bool:
 	if not FileAccess.file_exists(_save_path):
 		return false
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(_save_path))
+	return restore(JSON.parse_string(FileAccess.get_file_as_string(_save_path)))
+
+
+func restore(data: Variant) -> bool:
 	if not data is Dictionary or data.get("version") != VERSION:
 		return false
 	for key in ["start", "clock", "quote", "balance"]:
@@ -235,17 +239,23 @@ func _valid_trade_log(saved_position: Dictionary, saved_fills: Array) -> bool:
 	return true
 
 
+func snapshot() -> Dictionary:
+	return {
+		"version": VERSION, "session_id": session_id, "start": start_minute,
+		"clock": clock_minute, "quote": quote_index, "balance": balance,
+		"position": position, "fills": fills,
+	}
+
+
 func _save() -> void:
+	if campaign_managed:
+		return
 	var temp_path := _save_path + ".tmp"
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Could not write District A forex session")
 		return
-	file.store_string(JSON.stringify({
-		"version": VERSION, "session_id": session_id, "start": start_minute,
-		"clock": clock_minute, "quote": quote_index, "balance": balance,
-		"position": position, "fills": fills,
-	}))
+	file.store_string(JSON.stringify(snapshot()))
 	file.close()
 	if DirAccess.rename_absolute(temp_path, _save_path) != OK:
 		push_warning("Could not replace District A forex session save")

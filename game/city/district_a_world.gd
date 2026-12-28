@@ -279,6 +279,16 @@ var _active_dialogue_npc: NpcResident = null
 var forex_session := ForexSession.new()
 var street_shift: StreetShift
 var fridge := RoomFridge.new()
+# Set before _ready so existing campaign state never mixes with legacy JSON.
+var campaign_layout := {}
+var campaign_managed := false
+
+
+func manage_campaign() -> void:
+	campaign_managed = true
+	forex_session.campaign_managed = true
+	fridge.campaign_managed = true
+
 
 func _ready() -> void:
 	_setup_sky_and_lighting()
@@ -296,7 +306,8 @@ func _ready() -> void:
 	_build_atlas_landmarks()
 	_build_ambient_animals()
 	_build_shop_interiors()
-	_spawn_startup_world_items()
+	if not campaign_managed:
+		_spawn_startup_world_items()
 	_build_waypoint_beacon()
 	_register_minimap_data()
 	district_b.build(self)
@@ -306,6 +317,15 @@ func _ready() -> void:
 		sm.call("set_city_ambient", true)
 
 func _exit_tree() -> void:
+	# The audio manager survives reload_current_scene(). Retire loops owned
+	# by the outgoing city before restoring the new weather and vehicle.
+	var sound := get_node_or_null("/root/SoundManager") as SoundManager
+	if sound:
+		sound.set_weather_rain(false)
+		sound.set_motorbike_audio(false,0.0)
+		sound.set_water_pour(false)
+		sound.set_pee_stream(false)
+		sound.set_city_ambient(false)
 	for key in _glb_templates.keys():
 		var tpl: Node = _glb_templates[key]
 		if tpl and is_instance_valid(tpl):
@@ -446,7 +466,7 @@ func _play_npc_blip(blip_key: String) -> void:
 func spawn_npcs(target_player: Node3D) -> void:
 	_tracked_player = target_player
 	var player := target_player as RigTestPlayer
-	if player and forex_session.load_saved():
+	if player and not campaign_managed and forex_session.load_saved():
 		player.day_number = floori(forex_session.clock_minute / 1440.0) + 1
 		player.game_minutes = float(forex_session.clock_minute % 1440)
 	if not forex_session.bulletin_published.is_connected(_on_forex_bulletin):
@@ -2100,9 +2120,9 @@ func _apply_room101_theme_materials() -> void:
 # ==============================================================================
 func _load_room101_layout() -> void:
 	var loaded := false
-	if FileAccess.file_exists(ROOM101_SAVE_PATH):
-		var txt := FileAccess.get_file_as_string(ROOM101_SAVE_PATH)
-		var parsed = JSON.parse_string(txt)
+	if campaign_managed or FileAccess.file_exists(ROOM101_SAVE_PATH):
+		var parsed: Variant = campaign_layout if campaign_managed else JSON.parse_string(FileAccess.get_file_as_string(ROOM101_SAVE_PATH))
+		campaign_layout = {}
 		var furn_list: Array = []
 		if parsed is Dictionary:
 			var pdict := parsed as Dictionary
@@ -2138,6 +2158,15 @@ func _load_room101_layout() -> void:
 	_apply_room101_theme_materials()
 
 func _save_room101_layout() -> void:
+	if campaign_managed:
+		return
+	var f := FileAccess.open(ROOM101_SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(room_layout(), "\t"))
+		f.close()
+
+
+func room_layout() -> Dictionary:
 	var arr: Array[Dictionary] = []
 	for item in _placed_furniture:
 		var node: Node3D = item.node
@@ -2154,17 +2183,14 @@ func _save_room101_layout() -> void:
 			"pos": [backup_pos.x, backup_pos.y, backup_pos.z],
 			"rot": _moving_furniture_backup.rot,
 		})
-	var payload := {
+	return {
 		"theme": {
 			"wall": room101_wall_theme,
 			"floor": room101_floor_theme,
 		},
 		"furniture": arr,
 	}
-	var f := FileAccess.open(ROOM101_SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(payload, "\t"))
-		f.close()
+
 
 func _spawn_room_furniture_item(furn_id: String, local_pos: Vector3, rot_deg: float) -> Dictionary:
 	if not _apt_root or not FURN_CATALOG.has(furn_id):

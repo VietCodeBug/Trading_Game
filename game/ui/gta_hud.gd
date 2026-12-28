@@ -293,7 +293,11 @@ const DEFAULT_LANDMARKS: Array[Dictionary] = [
 ]
 
 
-func setup(target_player: RigTestPlayer, target_world: Node) -> void:
+signal save_requested
+signal load_requested
+
+
+func setup(target_player: RigTestPlayer, target_world: Node, campaign := {}) -> void:
 	player = target_player
 	world = target_world
 	layer = 20
@@ -301,8 +305,19 @@ func setup(target_player: RigTestPlayer, target_world: Node) -> void:
 		_forex = world.forex_session
 
 	_init_fonts()
-	_init_tradex_stocks()
-	_init_default_sms()
+	if campaign.is_empty():
+		_init_tradex_stocks()
+		_init_default_sms()
+	else:
+		market = SpotMarket.new(0,0)
+		market.restore(campaign.market)
+		_stocks = market.instruments
+		_selected_stock_idx = campaign.selected
+		_sms_messages.assign(campaign.sms)
+		_unread_sms_count = 0
+		for message in _sms_messages:
+			if message.unread:
+				_unread_sms_count += 1
 	_build_ui()
 	if _forex:
 		_build_forex_terminal()
@@ -3478,6 +3493,14 @@ func _build_district_pause_map_menu() -> void:
 		t_vb.add_child(ul)
 		menu_tab_underlines.append(ul)
 
+	var quick_save := _make_button("SAVE_WRITE",12,36)
+	_style_button(quick_save,true,Badge.MINT)
+	quick_save.pressed.connect(save_requested.emit)
+	header_hb.add_child(quick_save)
+	var quick_load := _make_button("SAVE_LOAD",12,36)
+	quick_load.pressed.connect(load_requested.emit)
+	header_hb.add_child(quick_load)
+
 	var btn_resume_top := _make_button("TIẾP TỤC [ESC]", 12, 36)
 	btn_resume_top.custom_minimum_size = Vector2(146, 36)
 	_style_button(btn_resume_top, true, Color("#e2aa7f"))
@@ -3494,7 +3517,7 @@ func _build_district_pause_map_menu() -> void:
 		body_host.add_child(pg)
 		menu_tab_pages.append(pg)
 
-	master_vb.add_child(_make_label("BROKE TRADER   /   Codex: phát triển", 11, Color("#acbdca"), font_semibold))
+	master_vb.add_child(_make_label("SAVE_HINT", 11, Color("#acbdca"), font_semibold))
 
 
 func _build_menu_tab_controls() -> Control:

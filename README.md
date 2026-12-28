@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Lưu và tải tiến trình · F5 / F9**](Docs/Margin-Bay/Save/README.md) · [Chọn bản lưu](Docs/Margin-Bay/Save/confirm.jpg) · [TradeX sau khi mở lại](Docs/Margin-Bay/Save/resume.jpg)
+
 [**Bưu cục · Phân loại hàng và giao dịch giữa ca**](Docs/Margin-Bay/Itch/README.md)
 
 [**HUD Margin Bay · Ca quét phố, nhận lương và cảnh báo sinh tồn**](Docs/Margin-Bay/HUD/README.md)

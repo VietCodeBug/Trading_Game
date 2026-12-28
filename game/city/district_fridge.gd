@@ -12,6 +12,7 @@ const FOODS := {
 var items: Array[Dictionary] = []
 var _path: String
 var _last_saved := -1
+var campaign_managed := false
 
 
 func _init(path := SAVE_PATH) -> void:
@@ -59,7 +60,15 @@ func remove(index: int, now: int) -> void:
 	_save(now)
 
 
+func restore(contents: Array, now: int) -> void:
+	items.assign(contents)
+	_last_saved = now
+
+
 func _save(now: int) -> void:
+	if campaign_managed:
+		_last_saved = now
+		return
 	var temp_path := _path + ".tmp"
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:

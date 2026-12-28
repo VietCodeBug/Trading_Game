@@ -413,3 +413,21 @@ TX_DETAIL_RENT_OK,Khu bên xác nhận bảng giá mới. Bồ câu cũng dọn 
 TX_RENT_NO,Thông báo thuê nhà từ 1987.,Rent notice from 1987.
 TX_DETAIL_RENT_NO,Tiệm hủy đơn mì dự phòng. Năm ấy cũng không ai trả.,Shops cancel extra noodles. Nobody paid that year either.
 POST_READY,Đã có đợt hàng mới.,A fresh batch is available.
+SAVE_WRITE,Lưu [F5],Save [F5]
+SAVE_LOAD,Tải [F9],Load [F9]
+SAVE_DONE,Đã lưu tiến trình · F9 để tải lại,Game saved · F9 to load
+SAVE_RESUMED,Đã tiếp tục từ lần lưu gần nhất,Resumed from latest save
+SAVE_RECOVERED,Phát hiện bản lưu lỗi. Đã dùng bản hợp lệ gần nhất.,Damaged save detected. Resumed from the latest valid copy.
+SAVE_PROTECTED,Không đọc được định dạng lưu. Đã khóa ghi để bảo vệ dữ liệu.,Cannot read save format. Saving disabled to protect existing data.
+SAVE_FAILED,Không lưu hoặc tải được. Bản lưu trước vẫn còn.,Save or load failed. Previous checkpoint retained.
+SAVE_BUSY,Hãy hoàn tất thao tác hiện tại rồi thử lại.,Finish your current action and try again.
+SAVE_MISSING,Chưa có bản lưu hợp lệ. Nhấn F5 để lưu.,No valid save. Press F5 to save.
+SAVE_ACCEPT,Tải lại,Load
+SAVE_CANCEL,Hủy,Cancel
+SAVE_CONFIRM,Chọn Tải lại sẽ thay thế tiến trình chưa lưu.,Loading will replace unsaved progress.
+SAVE_PICK,TẢI TIẾN TRÌNH,LOAD GAME
+SAVE_AUTO,Tự lưu,Autosave
+SAVE_MANUAL,Lưu tay,Manual save
+SAVE_NEWEST,Mới nhất,Latest
+SAVE_INFO,Ngày %d     %s     /     Ví $%d,Day %d     %s     /     Wallet $%d
+SAVE_HINT,F5 lưu tay    /    F9 chọn bản lưu    /    Tự lưu riêng mỗi phút và khi đóng cửa sổ,F5 manual save    /    F9 choose save    /    Separate autosave every minute and on window close

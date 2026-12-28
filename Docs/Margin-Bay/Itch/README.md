@@ -32,7 +32,7 @@ Tin chạy theo giờ trong thành phố. Có thể làm hết ca mà không g�
 
 ![Trượt một kiện](late.jpg)
 
-Bảy kiện đúng mang lại $21. Ví cuối ca còn $385 và người chơi vẫn giữ một đơn vị OIL. Tiền công chỉ cộng một lần, kể cả khi hết ca trong lúc mở điện thoại. Trạng thái ca và đợt hàng hiện chỉ tồn tại trong phiên chơi.
+Bảy kiện đúng mang lại $21. Ví cuối ca còn $385 và người chơi vẫn giữ một đơn vị OIL. Tiền công chỉ cộng một lần, kể cả khi hết ca trong lúc mở điện thoại. Ca đang làm và thời gian chờ đợt hàng tiếp theo được [lưu cùng tiến trình](../Save/README.md).
 
 ![Phiếu công](pay.jpg)
 

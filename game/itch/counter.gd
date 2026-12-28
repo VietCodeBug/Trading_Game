@@ -337,3 +337,28 @@ func _draw_parcel(view: Transform2D, point: Vector2, lane: int, angle: float, ti
 	draw_texture_rect_region(ITEMS,Rect2(-65,-65,130,130),Rect2(0,512,512,512),tint)
 	draw_circle(Vector2(17,15),18,NAVY)
 	draw_string(hud.font_black,Vector2(9,23),"ABC"[lane],HORIZONTAL_ALIGNMENT_LEFT,-1,22,PAPER)
+
+
+func snapshot() -> Dictionary:
+	# A receipt is already paid. Only an unfinished batch needs reopening.
+	if run.phase != Shift.Phase.WORK:
+		return {}
+	return {
+		"start":run.start, "lanes":run.lanes, "results":run.results,
+		"flying":run.in_flight, "pos":pos, "velocity":velocity,
+		"flight_time":flight_time, "latest":latest,
+	}
+
+
+func restore(data: Dictionary) -> void:
+	run.phase = Shift.Phase.WORK
+	run.start = data.start
+	run.lanes.assign(data.lanes)
+	run.results.assign(data.results)
+	run.hits = run.results.count(Shift.Outcome.CORRECT)
+	run.in_flight = data.flying
+	pos = data.pos
+	velocity = data.velocity
+	flight_time = data.flight_time
+	latest = data.latest
+	render()
