@@ -3,6 +3,10 @@ extends Control
 const Shift := preload("res://game/itch/shift.gd")
 const ITEMS := preload("res://game/assets/ui/hotbar.png")
 const GOLD := Color("#ffcf65")
+const ART := preload("res://game/assets/ui/margin_bay_editorial.webp")
+const INK := Color("#193449")
+const RUBY := Color("#bd4435")
+const CREAM := Color("#fff3d9")
 const MINT := Color("#59e3be")
 const PAPER := Color("#fff6df")
 const RED := Color("#ff9682")
@@ -47,7 +51,16 @@ func button(text: String, x: int, y: int, w: int, action: Callable, tint := MINT
 	var b: Button = hud._make_button(text, 17, 52)
 	b.position = Vector2(x,y)
 	b.size = Vector2(w,52)
-	hud._style_button(b, true, tint)
+	var fill := Color("#38536a") if tint == Color("#647f97") else tint
+	for state in ["normal","hover","pressed","focus"]:
+		var bg := fill.lightened(.16) if state == "hover" else fill.darkened(.12) if state == "pressed" else fill
+		var style: StyleBoxFlat = hud._flat_style(bg,12,fill.darkened(.32),0)
+		style.border_width_bottom = 2 if state == "pressed" else 5
+		b.add_theme_stylebox_override(state,style)
+		b.add_theme_color_override("font_"+state+"_color",INK if fill != Color("#38536a") else PAPER)
+	b.add_theme_color_override("font_color",INK if fill != Color("#38536a") else PAPER)
+	b.add_theme_font_size_override("font_size",19)
+	b.add_theme_font_override("font",hud.font_black)
 	b.pressed.connect(action)
 	add_child(b)
 
@@ -60,10 +73,10 @@ func render() -> void:
 		remove_child(child)
 		child.queue_free()
 	queue_redraw()
-	label_at("MARGIN BAY   /   BƯU CỤC     •     CA THỬ", 172, 77, 600, 17, GOLD)
-	clock = label_at("", 794, 77, 220, 17, MINT)
-	button("Thoát", 1010, 65, 96, leave, RED)
 	var phase := run.phase
+	label_at("BƯU CỤC   /   MARGIN BAY",230,73,500,23,CREAM)
+	clock = label_at("",743,73,260,22,GOLD)
+	button("Thoát",1000,61,110,leave,RED)
 	if phase == Shift.Phase.WORK:
 		label_at("Kiện %d / 8     →     Ô %s" % [run.done+1, "ABC"[run.lanes[run.done]]], 174, 132, 540, 30)
 		label_at("Công  $%d     •     Đúng  %d" % [run.wages, run.hits], 822, 144, 310, 18, MINT)
@@ -82,19 +95,25 @@ func render() -> void:
 		button("Chơi lại",174,645,270,restart.bind(false))
 		button("Về Việc làm",476,645,270,leave,GOLD)
 		return
-	label_at("%s   /   %s" % [run.card.ma, Shift.DATA.data.ngay],174,134,890,17,MINT)
-	label_at(run.card.tit,174,171,945,27)
-	var count := 2 if phase == Shift.Phase.MORNING else 3 if phase == Shift.Phase.PHONE else 4
+	var news := phase == Shift.Phase.MORNING
+	label_at("TIN NÓNG    /    " + run.card.ma + "     •     " + Shift.DATA.data.ngay,180,153,850,17,RUBY)
+	label_at(run.card.tit,178,185,930,32,INK).add_theme_font_override("font",hud.font_black)
+	var count := 2 if news else 3 if phase == Shift.Phase.PHONE else 4
 	for i in count:
-		label_at(run.clue(i),174,240+i*62,930,17, GOLD if i == 2 else PAPER)
-	if phase == Shift.Phase.MORNING:
-		label_at("Một chỗ hở là tin vịt. Đúng lãi 90%, sai mất tiền đặt. Ví thử riêng $40.",174,405,930,19)
+		var y := 265 + i*92 if news else 248+i*50
+		var field: String = run.fields[i]
+		label_at("%02d    %s" % [i+1,Shift.LABELS[Shift.FIELDS.find(field)].to_upper()],182,y,190,16,RUBY)
+		label_at(run.clue(i).split("   ·   ",true,1)[1],182 if news else 362,y+27 if news else y-3,565 if news else 745,19,INK)
+	if news:
+		label_at("CHỌN MỨC CƯỢC",180,475,480,16,GOLD)
+		label_at("Đúng  +$%d     /     Sai  −$%d" % [amount*9/10,amount],660,510,440,24,CREAM)
+		label_at("Tin vịt có đúng một sơ hở. Bạn tin bản tin này chứ?",180,581,900,21)
 		for i in 4:
 			var value := (i+1)*10
-			button(("$%d" if value != amount else "✓   $%d") % value,174+i*156,500,140,choose.bind(value),GOLD if value == amount else Color("#647f97"))
-		button("THẬT",174,642,246,begin.bind(1))
-		button("VỊT",443,642,246,begin.bind(-1),GOLD)
-		button("Không cược",713,642,246,begin.bind(0),Color("#647f97"))
+			button(("$%d" if value != amount else "✓   $%d") % value,180+i*114,507,101,choose.bind(value),GOLD if value == amount else Color("#647f97"))
+		button("✓    TIN THẬT",180,642,290,begin.bind(1))
+		button("?    TIN VỊT",490,642,290,begin.bind(-1),GOLD)
+		button("Không cược",800,642,300,begin.bind(0),Color("#647f97"))
 	elif phase == Shift.Phase.PHONE:
 		if run.stake:
 			label_at("Đã chọn %s $%d. Rút lấy lại 70%%. Phần thêm chỉ lãi 50%% nếu đúng." % ["THẬT" if run.guess == 1 else "VỊT",run.stake],174,485,940,19)
@@ -202,17 +221,48 @@ func handle_hit(i: int) -> bool:
 	render()
 	return true
 
+func plate(x: float,y: float,w: float,h: float,c: Color,r := 10) -> void:
+	draw_style_box(hud._flat_style(c,r),Rect2(x,y,w,h))
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#081421ee"))
-	draw_style_box(hud._harbor_panel(0,0),Rect2(136,44,1008,694))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#061426ed"))
+	plate(128,51,1024,700,Color("#041120"),26)
+	plate(128,38,1024,700,INK,26)
+	plate(180,77,36,24,GOLD,4)
+	draw_polyline(PackedVector2Array([Vector2(180,78),Vector2(198,91),Vector2(216,78)]),INK,3,true)
+	for i in 42:
+		var x := 140+i*24
+		draw_line(Vector2(x,135),Vector2(x+9,124),[RED,CREAM,Color("#59addb"),CREAM][i%4],10)
+	if run.phase in [Shift.Phase.MORNING,Shift.Phase.PHONE,Shift.Phase.REVEAL]:
+		plate(139,136,1002,319,CREAM,6)
+		draw_dashed_line(Vector2(178,236),Vector2(1100,236),Color("#c7bca8"),2,7)
+		if run.phase == Shift.Phase.MORNING:
+			plate(764,250,343,186,Color("#dacfba"),5)
+			var tile := Vector2(ART.get_size())/Vector2(2,3)
+			var col := 0 if run.card.ma in ["HOME","NOODLE","BEAN"] else 1
+			draw_texture_rect_region(ART,Rect2(770,255,331,174),Rect2(tile*Vector2(col,2)+Vector2(0,tile.y*.105),tile*Vector2(1,.79)))
+			plate(890,245,86,19,Color("#e9c376db"),1)
+		return
 	if run.phase != Shift.Phase.WORK:
 		return
+	plate(140,201,1000,371,Color("#10283c"))
+	for i in 24:
+		var x := 150+i*41
+		plate(x,432,34,126,Color("#294256"),8)
+		plate(x+4,438,4,112,Color("#38576a"),2)
+	for i in 8:
+		plate(179+116*i,185,109,7,MINT if i < run.done else Color("#49667b"),3)
 	for i in 3:
 		var x := 340+i*300
 		var color: Color = [MINT,GOLD,RED][i]
-		draw_style_box(hud._flat_style(color.darkened(.71),16,color,3),Rect2(x-115,248,230,112))
-		draw_string(hud.font_black,Vector2(x-16,317),"ABC"[i],HORIZONTAL_ALIGNMENT_LEFT,-1,44,color)
-		draw_line(Vector2(x-104,354),Vector2(x+104,354),color,6)
+		plate(x-115,248,230,145,color.darkened(.4),17)
+		plate(x-123,240,246,117,color,17)
+		plate(x-113,250,226,95,Color("#081928"),11)
+		plate(x-42,365,84,11,INK,5)
+		draw_string(hud.font_black,Vector2(x-20,319),"ABC"[i],HORIZONTAL_ALIGNMENT_LEFT,-1,55,color)
+		if i == run.lanes[run.done]:
+			var y := 226+4*sin(elapsed*6)
+			draw_colored_polygon(PackedVector2Array([Vector2(x-14,y-12),Vector2(x+14,y-12),Vector2(x,y+3)]),color)
 	if not flying:
 		var v := launch(get_local_mouse_position())
 		for j in range(1,15):
