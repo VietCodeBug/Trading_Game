@@ -3,9 +3,11 @@ extends Control
 const Shift := preload("res://game/itch/shift.gd")
 const ITEMS := preload("res://game/assets/ui/hotbar.png")
 const GOLD := Color("#ffcf65")
+const DESK := preload("res://game/assets/district_a/textures/wood_albedo.png")
+var print_font := SystemFont.new()
 const ART := preload("res://game/assets/ui/margin_bay_editorial.webp")
-const INK := Color("#193449")
-const RUBY := Color("#bd4435")
+const INK := Color("#2b2926")
+const RUBY := Color("#9b3423")
 const CREAM := Color("#fff3d9")
 const MINT := Color("#59e3be")
 const PAPER := Color("#fff6df")
@@ -27,6 +29,8 @@ var elapsed := 0.
 
 func setup(owner_hud: CanvasLayer, first: bool) -> void:
 	hud = owner_hud
+	print_font.font_names = PackedStringArray(["Georgia","Noto Serif","Times New Roman","DejaVu Serif"])
+	print_font.font_weight = 800
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	get_tree().paused = true
@@ -41,6 +45,8 @@ func restart(first: bool) -> void:
 
 func label_at(text: String, x: int, y: int, w: int, px: int, color := PAPER) -> Label:
 	var label: Label = hud._make_label(text, px, color, hud.font_bold)
+	if run.phase != Shift.Phase.WORK:
+		label.add_theme_color_override("font_color", RUBY if color in [GOLD,RUBY] else INK)
 	label.position = Vector2(x,y)
 	label.size.x = w
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -51,16 +57,24 @@ func button(text: String, x: int, y: int, w: int, action: Callable, tint := MINT
 	var b: Button = hud._make_button(text, 17, 52)
 	b.position = Vector2(x,y)
 	b.size = Vector2(w,52)
-	var fill := Color("#38536a") if tint == Color("#647f97") else tint
-	for state in ["normal","hover","pressed","focus"]:
-		var bg := fill.lightened(.16) if state == "hover" else fill.darkened(.12) if state == "pressed" else fill
-		var style: StyleBoxFlat = hud._flat_style(bg,12,fill.darkened(.32),0)
-		style.border_width_bottom = 2 if state == "pressed" else 5
+	var plain := text in ["Thoát","Không cược"]
+	var ink := RUBY if tint in [GOLD,RED] else Color("#205348")
+	if plain or y == 507:
+		ink = INK
+	if run.phase == Shift.Phase.WORK:
+		ink = CREAM
+	var selected := y == 507 and tint == GOLD
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var active: bool = selected or state != "normal"
+		var style: StyleBoxFlat = hud._flat_style(ink if active else Color.TRANSPARENT,1,ink,0 if plain else 2)
+		if plain:
+			style.border_width_bottom = 1
 		b.add_theme_stylebox_override(state,style)
-		b.add_theme_color_override("font_"+state+"_color",INK if fill != Color("#38536a") else PAPER)
-	b.add_theme_color_override("font_color",INK if fill != Color("#38536a") else PAPER)
-	b.add_theme_font_size_override("font_size",19)
-	b.add_theme_font_override("font",hud.font_black)
+		var key: String = "font_color" if state == "normal" else "font_"+state+"_color"
+		b.add_theme_color_override(key,(INK if ink == CREAM else CREAM) if active else ink)
+	b.add_theme_font_size_override("font_size",19 if plain else 21)
+	b.add_theme_font_override("font",print_font)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(action)
 	add_child(b)
 
@@ -74,7 +88,12 @@ func render() -> void:
 		child.queue_free()
 	queue_redraw()
 	var phase := run.phase
-	label_at("BƯU CỤC   /   MARGIN BAY",230,73,500,23,CREAM)
+	var masthead := "Margin Bay Post"
+	if phase == Shift.Phase.WORK:
+		masthead = "Bưu cục Margin Bay"
+	elif phase == Shift.Phase.RESULT:
+		masthead = "Phiếu thanh toán"
+	label_at(masthead,177,53,550,41,CREAM).add_theme_font_override("font",print_font)
 	clock = label_at("",743,73,260,22,GOLD)
 	button("Thoát",1000,61,110,leave,RED)
 	if phase == Shift.Phase.WORK:
@@ -96,8 +115,8 @@ func render() -> void:
 		button("Về Việc làm",476,645,270,leave,GOLD)
 		return
 	var news := phase == Shift.Phase.MORNING
-	label_at("TIN NÓNG    /    " + run.card.ma + "     •     " + Shift.DATA.data.ngay,180,153,850,17,RUBY)
-	label_at(run.card.tit,178,185,930,32,INK).add_theme_font_override("font",hud.font_black)
+	label_at("TIN NÓNG    /    " + run.card.ma + "     •     " + Shift.DATA.data.ngay,180,139,850,17,RUBY)
+	label_at(run.card.tit,178,170,930,32,INK).add_theme_font_override("font",print_font)
 	var count := 2 if news else 3 if phase == Shift.Phase.PHONE else 4
 	for i in count:
 		var y := 265 + i*92 if news else 248+i*50
@@ -105,14 +124,14 @@ func render() -> void:
 		label_at("%02d    %s" % [i+1,Shift.LABELS[Shift.FIELDS.find(field)].to_upper()],182,y,190,16,RUBY)
 		label_at(run.clue(i).split("   ·   ",true,1)[1],182 if news else 362,y+27 if news else y-3,565 if news else 745,19,INK)
 	if news:
-		label_at("CHỌN MỨC CƯỢC",180,475,480,16,GOLD)
+		label_at("Tiền cược",180,475,480,16,GOLD)
 		label_at("Đúng  +$%d     /     Sai  −$%d" % [amount*9/10,amount],660,510,440,24,CREAM)
-		label_at("Tin vịt có đúng một sơ hở. Bạn tin bản tin này chứ?",180,581,900,21)
+		label_at("Tin vịt chỉ sai một chi tiết. Bạn có tin bài này không?",180,581,900,21)
 		for i in 4:
 			var value := (i+1)*10
-			button(("$%d" if value != amount else "✓   $%d") % value,180+i*114,507,101,choose.bind(value),GOLD if value == amount else Color("#647f97"))
-		button("✓    TIN THẬT",180,642,290,begin.bind(1))
-		button("?    TIN VỊT",490,642,290,begin.bind(-1),GOLD)
+			button("$%d" % value,180+i*114,507,101,choose.bind(value),GOLD if value == amount else Color("#647f97"))
+		button("TIN THẬT",180,642,290,begin.bind(1))
+		button("TIN VỊT",490,642,290,begin.bind(-1),GOLD)
 		button("Không cược",800,642,300,begin.bind(0),Color("#647f97"))
 	elif phase == Shift.Phase.PHONE:
 		if run.stake:
@@ -225,16 +244,20 @@ func plate(x: float,y: float,w: float,h: float,c: Color,r := 10) -> void:
 	draw_style_box(hud._flat_style(c,r),Rect2(x,y,w,h))
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#061426ed"))
-	plate(128,51,1024,700,Color("#041120"),26)
-	plate(128,38,1024,700,INK,26)
-	plate(180,77,36,24,GOLD,4)
-	draw_polyline(PackedVector2Array([Vector2(180,78),Vector2(198,91),Vector2(216,78)]),INK,3,true)
-	for i in 42:
-		var x := 140+i*24
-		draw_line(Vector2(x,135),Vector2(x+9,124),[RED,CREAM,Color("#59addb"),CREAM][i%4],10)
-	if run.phase in [Shift.Phase.MORNING,Shift.Phase.PHONE,Shift.Phase.REVEAL]:
-		plate(139,136,1002,319,CREAM,6)
+	draw_texture_rect(DESK,Rect2(Vector2.ZERO,size),false,Color("#674736"))
+	if run.phase != Shift.Phase.WORK:
+		draw_set_transform(Vector2(640,390),-.025)
+		draw_rect(Rect2(-498,-337,1024,699),Color("#19100bbb"))
+		draw_rect(Rect2(-510,-345,1020,689),Color("#c5b99a"))
+		draw_set_transform(Vector2.ZERO)
+		draw_rect(Rect2(128,38,1024,688),Color("#f2e8cf"))
+		draw_line(Vector2(176,119),Vector2(1104,119),INK,4)
+		draw_line(Vector2(176,126),Vector2(1104,126),INK,1)
+		draw_line(Vector2(128,453),Vector2(1152,453),Color("#b8a78e"),2)
+		draw_line(Vector2(128,456),Vector2(1152,456),Color("#fff8e7"),3)
+		draw_dashed_line(Vector2(176,625),Vector2(1104,625),INK,1,5)
+		if run.phase == Shift.Phase.RESULT:
+			return
 		draw_dashed_line(Vector2(178,236),Vector2(1100,236),Color("#c7bca8"),2,7)
 		if run.phase == Shift.Phase.MORNING:
 			plate(764,250,343,186,Color("#dacfba"),5)
@@ -243,8 +266,8 @@ func _draw() -> void:
 			draw_texture_rect_region(ART,Rect2(770,255,331,174),Rect2(tile*Vector2(col,2)+Vector2(0,tile.y*.105),tile*Vector2(1,.79)))
 			plate(890,245,86,19,Color("#e9c376db"),1)
 		return
-	if run.phase != Shift.Phase.WORK:
-		return
+	draw_rect(Rect2(140,38,1000,160),Color("#231b16cc"))
+	draw_rect(Rect2(140,575,1000,150),Color("#231b16cc"))
 	plate(140,201,1000,371,Color("#10283c"))
 	for i in 24:
 		var x := 150+i*41
