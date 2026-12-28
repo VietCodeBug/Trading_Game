@@ -2251,6 +2251,18 @@ func _refresh_fridge_freshness() -> void:
 		_fridge_use_buttons[i].disabled = remaining <= 0
 
 
+var _first_shift_trial := true
+
+
+func _open_itch_shift() -> void:
+	if get_tree().paused:
+		return
+	var trial := preload("res://game/itch/counter.gd").new()
+	hud_root.add_child(trial)
+	trial.setup(self, _first_shift_trial)
+	_first_shift_trial = false
+
+
 func _build_android_app_jobs() -> Control:
 	var shell := _make_app_shell("Việc làm  /  Big Al", Color("#b77c4d"), Color("#372b21"))
 	var body: MarginContainer = shell[2]
@@ -2262,6 +2274,10 @@ func _build_android_app_jobs() -> Control:
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
 	list.add_child(_image_card(_phone_tile("margin_bay_editorial", 4, 2, 3, "harbor_jobs.svg"), Vector2(0, 102)))
+	var trial := _make_button("Ca thử  ·  Tin vịt ở Bưu Cục", 13, 42)
+	_style_button(trial, true, Badge.MINT)
+	trial.pressed.connect(_open_itch_shift)
+	list.add_child(trial)
 	var shift := _job_card(list, "Quét vỉa hè", "BIG AL", 12, "harbor_jobs.svg")
 	_jobs_progress = _make_label("", 11, Color("#d5bea0"))
 	_jobs_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

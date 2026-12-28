@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Ca thử Bưu Cục · Ném kiện và kiểm chứng tin nóng**](Docs/Margin-Bay/Itch/README.md)
+
 [**HUD Margin Bay · Ca quét phố, nhận lương và cảnh báo sinh tồn**](Docs/Margin-Bay/HUD/README.md)
 
 [**TradeX · Tin nóng Butin giữa ca quét phố và lệnh dầu OIL**](Docs/Margin-Bay/TradeX/README.md) · [Video 25 giây](Docs/Margin-Bay/TradeX/tradex.mp4?raw=true) · [Màn hình dọc](Docs/Margin-Bay/TradeX/market.jpg)
