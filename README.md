@@ -2,7 +2,7 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-[**Ca thử Bưu Cục · Ném kiện và kiểm chứng tin nóng**](Docs/Margin-Bay/Itch/README.md)
+[**Bưu cục · Phân loại hàng và giao dịch giữa ca**](Docs/Margin-Bay/Itch/README.md)
 
 [**HUD Margin Bay · Ca quét phố, nhận lương và cảnh báo sinh tồn**](Docs/Margin-Bay/HUD/README.md)
 

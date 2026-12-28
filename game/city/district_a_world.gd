@@ -662,6 +662,8 @@ func update_nearest_interactable(player_pos: Vector3, is_seated: bool) -> void:
 					best_prompt = best_prompt.format(SHOP_OFFERS.mina)
 				if best_id == "trash_zone" and _tracked_player is RigTestPlayer and _tracked_player.carried_item_id == "trash":
 					best_prompt = "[E] Bỏ túi rác vào thùng   |   [G] Ném túi rác"
+				if best_id == "shipping_station":
+					best_prompt = tr("POST_PROMPT")
 				if best_id == "street_shift" and _tracked_player is RigTestPlayer:
 					best_prompt = street_shift.interaction_text(_tracked_player.day_number)
 
@@ -824,12 +826,9 @@ func handle_world_interaction(target_id: String, player: RigTestPlayer) -> bool:
 			return true
 
 		"shipping_station":
-			if float(_action_cooldowns.get("shipping", 0.0)) > 0.0:
-				player.toast_requested.emit("📦 Chờ đợt bưu phẩm tiếp theo vài giây nhé!", Color("#fbbf24"))
-			else:
-				_action_cooldowns["shipping"] = 5.0
-				_play_sfx("cash_register", -3.5, 1.0)
-				player.modify_stats(8.0, 6.0, 4.0, 8.0, 15, "📦 Xử lý đơn hàng tại Bưu Cục Khu A! +$15")
+			var desk := _get_hud()
+			if desk and desk.has_method("open_post_counter"):
+				desk.call("open_post_counter")
 			return true
 
 		"trash_zone":
@@ -2501,7 +2500,7 @@ func _build_nw_services() -> void:
 		"id": "shipping_station",
 		"pos": ship_pos + Vector3(-1.55, 0.0, 1.85),
 		"radius": 1.95,
-		"prompt": "[E] Làm ca phân loại bưu phẩm (+$15)",
+		"prompt": tr("POST_PROMPT"),
 		"interior_id": "",
 	})
 

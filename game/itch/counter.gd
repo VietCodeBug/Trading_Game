@@ -1,11 +1,10 @@
 extends Control
-## Standalone post-office playtest inside the Jobs app.
+## Sorting desk inside the live district. Opening the phone never suspends work.
 const Shift := preload("res://game/itch/shift.gd")
 const ITEMS := preload("res://game/assets/ui/hotbar.png")
 const GOLD := Color("#ffcf65")
 const DESK := preload("res://game/assets/district_a/textures/wood_albedo.png")
-var print_font := SystemFont.new()
-const ART := preload("res://game/assets/ui/margin_bay_editorial.webp")
+const Flash := preload("res://game/ui/market_flash.gd")
 const INK := Color("#2b2926")
 const RUBY := Color("#9b3423")
 const CREAM := Color("#fff3d9")
@@ -13,59 +12,61 @@ const MINT := Color("#59e3be")
 const PAPER := Color("#fff6df")
 const RED := Color("#ff9682")
 const NAVY := Color("#121d2c")
-const START := Vector2(640, 508)
-const GRAVITY := 1150.
-var run: Shift
+const GRAVITY := 1150.0
+const FLIGHT := 0.85
+var print_font := SystemFont.new()
+var run := Shift.new()
 var hud: CanvasLayer
-var amount := 20
+var browsing := false
 var clock: Label
-var pos := START
+var stamp: Label
+var status: Label
+var feedback: Label
+var bulletin: Label
+var back: Button
+var pos := Vector2.ZERO
 var velocity := Vector2.ZERO
-var flying := false
-var bounced := false
-var reset_in := 0.
-var feedback := ""
-var elapsed := 0.
+var flight_time := 0.0
+var latest := {}
 
-func setup(owner_hud: CanvasLayer, first: bool) -> void:
+
+func setup(owner_hud: CanvasLayer) -> void:
 	hud = owner_hud
 	print_font.font_names = PackedStringArray(["Georgia","Noto Serif","Times New Roman","DejaVu Serif"])
 	print_font.font_weight = 800
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	get_tree().paused = true
-	restart(first)
-
-func restart(first: bool) -> void:
-	run = Shift.new(first)
-	amount = 20
-	feedback = ""
-	reset_box()
 	render()
 
+
+func now() -> float:
+	return (hud.player.day_number - 1) * 1440.0 + hud.player.game_minutes
+
+
 func label_at(text: String, x: int, y: int, w: int, px: int, color := PAPER) -> Label:
-	var label: Label = hud._make_label(text, px, color, hud.font_bold)
+	var label: Label = hud._make_label("", px, color, hud.font_bold)
 	if run.phase != Shift.Phase.WORK:
 		label.add_theme_color_override("font_color", RUBY if color in [GOLD,RUBY] else INK)
 	label.position = Vector2(x,y)
-	label.size.x = w
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size.x = w
 	add_child(label)
+	label.text = text
 	return label
 
-func button(text: String, x: int, y: int, w: int, action: Callable, tint := MINT) -> void:
+
+func button(text: String, x: int, y: int, w: int, action: Callable) -> Button:
 	var b: Button = hud._make_button(text, 17, 52)
 	b.position = Vector2(x,y)
 	b.size = Vector2(w,52)
-	var plain := text in ["Thoát","Không cược"]
-	var ink := RUBY if tint in [GOLD,RED] else Color("#205348")
-	if plain or y == 507:
+	var plain := text == tr("POST_CANCEL")
+	var ink := Color("#205348")
+	if plain:
 		ink = INK
-	if run.phase == Shift.Phase.WORK:
+	if run.phase == Shift.Phase.WORK or browsing:
 		ink = CREAM
-	var selected := y == 507 and tint == GOLD
+
 	for state in ["normal","hover","pressed","hover_pressed"]:
-		var active: bool = selected or state != "normal"
+		var active: bool = state != "normal"
 		var style: StyleBoxFlat = hud._flat_style(ink if active else Color.TRANSPARENT,1,ink,0 if plain else 2)
 		if plain:
 			style.border_width_bottom = 1
@@ -77,174 +78,194 @@ func button(text: String, x: int, y: int, w: int, action: Callable, tint := MINT
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(action)
 	add_child(b)
+	return b
+
+
+func begin() -> void:
+	if run.phase != Shift.Phase.OFFER:
+		return
+	run.begin(now())
+	hud.post_restock = run.start + Shift.RESTOCK
+	render()
+
 
 func leave() -> void:
-	get_tree().paused = false
-	queue_free()
+	if browsing:
+		return_to_work()
+	elif run.phase == Shift.Phase.WORK:
+		if not run.in_flight:
+			run.advance(now())
+			run.finish_early()
+			finish()
+	else:
+		hud.close_post_counter()
+
+
+func finish() -> void:
+	run.settle(hud.player)
+	render()
+
+
+func show_phone(screen: String) -> void:
+	if run.phase != Shift.Phase.WORK or browsing:
+		return
+	browsing = true
+	if not latest.is_empty():
+		for i in hud._stocks.size():
+			if hud._stocks[i].sym == latest.sym:
+				hud._selected_stock_idx = i
+				break
+	hud.open_phone_app(screen)
+	if screen == "news":
+		hud._news_scroll.scroll_vertical = 0
+	render()
+
+
+func return_to_work() -> void:
+	browsing = false
+	hud.phone_panel.hide()
+	hud._trade_dim.hide()
+	render()
+
+
+func announce(event: Dictionary) -> void:
+	if run.phase != Shift.Phase.WORK:
+		return
+	latest = event
+	if not browsing:
+		hud._play_ui_sfx("sms_notify", -6.0)
+		Input.start_joy_vibration(0, .25, .45, .3)
+
 
 func render() -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
 	queue_redraw()
-	var phase := run.phase
-	var masthead := "Margin Bay Post"
-	if phase == Shift.Phase.WORK:
-		masthead = "Bưu cục Margin Bay"
-	elif phase == Shift.Phase.RESULT:
-		masthead = "Phiếu thanh toán"
-	label_at(masthead,177,53,550,41,CREAM).add_theme_font_override("font",print_font)
-	clock = label_at("",743,73,260,22,GOLD)
-	button("Thoát",1000,61,110,leave,RED)
-	if phase == Shift.Phase.WORK:
-		label_at("Kiện %d / 8     →     Ô %s" % [run.done+1, "ABC"[run.lanes[run.done]]], 174, 132, 540, 30)
-		label_at("Công  $%d     •     Đúng  %d" % [run.wages, run.hits], 822, 144, 310, 18, MINT)
-		label_at("Rê chuột để ngắm • Nhấn chuột trái để ném vào ô ghi trên kiện", 174, 595, 930, 18)
-		if run.ringing() and not flying:
-			button("Điện thoại rung   ·   Xem manh mối   /   %s" % ("Miễn phí" if run.tutorial else "−$3"), 174, 646, 530, inspect, GOLD)
-			label_at("Hoặc ném tiếp để bỏ qua", 745, 659, 344, 17)
+	if browsing:
+		back = button("",20,4,570,return_to_work)
+		if run.phase == Shift.Phase.WORK:
+			status = label_at("",78,192,455,20)
+			feedback = label_at("",525,194,238,18,MINT)
+			bulletin = label_at("",146,558,565,20)
 		else:
-			label_at(feedback if feedback else "Big Al   ·   Tôi từng thấy tiến sĩ ném trượt.", 174, 655, 930, 20, GOLD)
+			label_at(tr("POST_PAID") % [run.hits,Shift.RATE,run.wages],80,375,690,24)
 		return
-	if phase == Shift.Phase.RESULT:
-		label_at("Tan ca   /   %d trong 8 kiện vào đúng ô" % run.hits, 174, 167, 950, 30)
-		label_at("Ví đầu lượt     $40\nTiền công      %d × $3\nXem tin          −$%d\nTin %s     %+d USD" % [run.hits, 3 if run.opened and not run.tutorial else 0, run.card.ma, run.profit], 174, 255, 905, 23)
-		label_at("Còn $%d     ·     Tiền nhà tối nay $25" % run.total(), 174, 467, 925, 30, GOLD)
-		label_at("Ca thử dùng ví riêng. Chơi lại với tin ngẫu nhiên, mở điện thoại ở kiện 4 tốn $3.",174,550,924,17)
-		button("Chơi lại",174,645,270,restart.bind(false))
-		button("Về Việc làm",476,645,270,leave,GOLD)
+	if run.phase == Shift.Phase.WORK:
+		label_at(tr("POST_NAME"),178,58,430,28)
+		clock = label_at("",605,62,300,22,GOLD)
+		button(tr("POST_STOP"),913,53,195,leave)
+		status = label_at("",178,127,550,23)
+		feedback = label_at("",735,131,385,18,MINT)
+		bulletin = label_at("",262,604,562,20)
+		button("[N]  MarginNews",855,593,250,show_phone.bind("news"))
+		button("[P]  TradeX",855,655,250,show_phone.bind("invest"))
 		return
-	var news := phase == Shift.Phase.MORNING
-	label_at("TIN NÓNG    /    " + run.card.ma + "     •     " + Shift.DATA.data.ngay,180,139,850,17,RUBY)
-	label_at(run.card.tit,178,170,930,32,INK).add_theme_font_override("font",print_font)
-	var count := 2 if news else 3 if phase == Shift.Phase.PHONE else 4
-	for i in count:
-		var y := 265 + i*92 if news else 248+i*50
-		var field: String = run.fields[i]
-		label_at("%02d    %s" % [i+1,Shift.LABELS[Shift.FIELDS.find(field)].to_upper()],182,y,190,16,RUBY)
-		label_at(run.clue(i).split("   ·   ",true,1)[1],182 if news else 362,y+27 if news else y-3,565 if news else 745,19,INK)
-	if news:
-		label_at("Tiền cược",180,475,480,16,GOLD)
-		label_at("Đúng  +$%d     /     Sai  −$%d" % [amount*9/10,amount],660,510,440,24,CREAM)
-		label_at("Tin vịt chỉ sai một chi tiết. Bạn có tin bài này không?",180,581,900,21)
-		for i in 4:
-			var value := (i+1)*10
-			button("$%d" % value,180+i*114,507,101,choose.bind(value),GOLD if value == amount else Color("#647f97"))
-		button("TIN THẬT",180,642,290,begin.bind(1))
-		button("TIN VỊT",490,642,290,begin.bind(-1),GOLD)
-		button("Không cược",800,642,300,begin.bind(0),Color("#647f97"))
-	elif phase == Shift.Phase.PHONE:
-		if run.stake:
-			label_at("Đã chọn %s $%d. Rút lấy lại 70%%. Phần thêm chỉ lãi 50%% nếu đúng." % ["THẬT" if run.guess == 1 else "VỊT",run.stake],174,485,940,19)
-			button("Rút $%d" % (run.stake*7/10),430,642,230,decide.bind("withdraw"),GOLD)
-			if run.increase():
-				button("Thêm $%d" % run.increase(),690,642,230,decide.bind("add"),RED)
-		button("Giữ và ném tiếp" if run.stake else "Ném tiếp",174,642,235,decide.bind("keep"))
+	var offer := run.phase == Shift.Phase.OFFER
+	label_at(tr("POST_NAME" if offer else "POST_SLIP"),177,53,750,39).add_theme_font_override("font",print_font)
+	stamp = label_at(hud._get_formatted_clock(),982,72,150,21,RUBY)
+	if offer:
+		label_at(tr("POST_SORT"),176,168,920,32)
+		label_at(tr("POST_GUIDE"),176,252,900,22)
+		label_at(tr("POST_RATE") % [Shift.RATE, Shift.COUNT * Shift.RATE],176,370,950,25,RUBY)
+		label_at(tr("POST_HINT"),176,495,916,21)
+		button(tr("POST_ACCEPT"),176,645,280,begin)
+		button(tr("POST_CANCEL"),842,645,250,leave)
 	else:
-		var joke: String = run.card.that if run.flaw.is_empty() else run.card.vit[run.flaw]
-		label_at(joke,174,491,935,23,GOLD)
-		label_at("THẬT   ·   Cả bốn dòng đều sạch" if run.flaw.is_empty() else "VỊT   ·   Chỗ hở ở mục " + Shift.LABELS[Shift.FIELDS.find(run.flaw)],174,570,920,18,MINT)
-		button("Xem kết quả",174,642,265,settle)
+		label_at(tr("POST_HITS") % [run.hits,Shift.COUNT],176,165,920,32)
+		label_at(tr("POST_MISSES") % [run.results.count(Shift.Outcome.WRONG),run.results.count(Shift.Outcome.LATE),run.results.count(Shift.Outcome.LEFT)],176,252,940,20)
+		label_at(tr("POST_PAID") % [run.hits,Shift.RATE,run.wages],176,363,945,26,RUBY)
+		clock = label_at("",176,502,945,22)
+		button(tr("POST_LEAVE"),176,645,300,leave)
 
-func choose(value: int) -> void:
-	amount = value
-	render()
 
-func begin(side: int) -> void:
-	run.begin(side, amount)
-	render()
+func belt_position(age: float) -> Vector2:
+	return Vector2(223 + 834 * age / Shift.TRAVEL, 500)
 
-func inspect() -> void:
-	run.inspect()
-	render()
-
-func decide(action: String) -> void:
-	run.decide(action)
-	render()
-
-func settle() -> void:
-	run.settle()
-	feedback = "Tin %s   ·   %+d USD" % [run.card.ma, run.profit]
-	render()
-
-func reset_box() -> void:
-	flying = false
-	bounced = false
-	pos = START
-	reset_in = 0.
-
-func launch(aim: Vector2) -> Vector2:
-	var duration := clampf((START.y - aim.y) / 300., .4, 1.15)
-	return Vector2((aim.x - START.x)/duration, (aim.y - START.y)/duration - GRAVITY*duration*.5)
 
 func _gui_input(event: InputEvent) -> void:
+	if browsing or run.phase != Shift.Phase.WORK or run.in_flight:
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if run.phase == Shift.Phase.WORK and not flying and event.position.y > 190 and event.position.y < 575:
-			velocity = launch(event.position)
-			flying = true
-			if run.ringing():
-				render()
+		if not Rect2(140,201,1000,220).has_point(event.position):
+			return
+		var t := now()
+		# Ignore a click targeting a parcel that just expired between frames.
+		if run.age(t) >= Shift.TRAVEL or not run.launch(t):
+			return
+		pos = belt_position(run.age(t))
+		flight_time = 0
+		velocity = (Vector2(event.position.x,305)-pos)/FLIGHT - Vector2.DOWN * GRAVITY * FLIGHT * .5
+
+
+func lane_at(x: float) -> int:
+	for i in 3:
+		if absf(x - (340+i*300)) < 112:
+			return i
+	return -1
+
 
 func _process(delta: float) -> void:
-	elapsed += delta
-	if run.phase in [Shift.Phase.MORNING, Shift.Phase.WORK]:
-		run.remaining = maxf(0.,run.remaining-delta)
-		if run.remaining <= 0:
-			if run.phase == Shift.Phase.MORNING:
-				begin(0)
-			else:
-				run.finish()
-				render()
-	clock.text = "%ds   ·   Ví $%d" % [ceili(run.remaining),run.cash] if run.phase in [Shift.Phase.MORNING,Shift.Phase.WORK] else ""
+	if not browsing and run.phase != Shift.Phase.WORK:
+		stamp.text = hud._get_formatted_clock()
+	if run.phase == Shift.Phase.OFFER:
+		return
+	var t := now()
+	if run.phase == Shift.Phase.WORK:
+		if run.in_flight:
+			var step := minf(delta,FLIGHT-flight_time)
+			flight_time += step
+			pos += velocity * step + Vector2.DOWN * GRAVITY * step * step * .5
+			velocity.y += GRAVITY * step
+			if flight_time >= FLIGHT:
+				run.land(lane_at(pos.x))
+				hud._play_ui_sfx("ui_click" if run.results.back() == Shift.Outcome.CORRECT else "box_drop")
+		run.advance(t)
+		if run.phase == Shift.Phase.RESULT:
+			finish()
+		queue_redraw()
+	if browsing:
+		back.text = tr("POST_BACK") % [run.done,Shift.COUNT,run.wages] if run.phase == Shift.Phase.WORK else tr("POST_RECEIPT") % run.wages
+	elif run.phase == Shift.Phase.RESULT:
+		clock.text = tr("POST_NEXT") % ceili(hud.post_restock-t) if hud.post_restock > t else tr("POST_READY")
+	else:
+		clock.text = tr("POST_TOTAL") % [hud._get_formatted_clock(),run.wages]
 	if run.phase != Shift.Phase.WORK:
 		return
-	queue_redraw()
-	if not flying:
-		return
-	var previous := pos
-	pos += velocity*delta + Vector2.DOWN*GRAVITY*delta*delta*.5
-	velocity.y += GRAVITY*delta
-	if not bounced and previous.y < 305 and pos.y >= 305:
-		var x := lerpf(previous.x,pos.x,(305.-previous.y)/(pos.y-previous.y))
-		for i in 3:
-			if absf(x - (340+i*300)) < 104:
-				if handle_hit(i):
-					return
-				break
-	if pos.y >= 515 and velocity.y > 0:
-		pos.y = 515
-		velocity.y *= -.48
-		velocity.x *= .65
-		if not bounced:
-			bounced = true
-			reset_in = .48
-			hud._play_ui_sfx("box_drop")
-	if bounced:
-		reset_in -= delta
-		if reset_in <= 0:
-			handle_hit(-1)
+	var age := run.age(t)
+	if age < 0:
+		status.text = tr("POST_WAIT") % ["ABC"[run.lanes[run.done]], -age]
+	elif run.in_flight:
+		status.text = tr("POST_FLY") % (run.done+1)
+	else:
+		status.text = tr("POST_LANE") % [run.done+1,"ABC"[run.lanes[run.done]],Shift.TRAVEL-age]
+	if run.done:
+		var result: int = run.results.back()
+		feedback.text = tr(["POST_GOOD","POST_WRONG","POST_LATE"][result])
+		feedback.add_theme_color_override("font_color", MINT if result == Shift.Outcome.CORRECT else RED)
+	if latest.is_empty():
+		bulletin.text = tr("POST_FREE")
+	else:
+		var price: float = hud.market.price_of(latest.sym)
+		var change := (price / float(latest.price)-1.) * 100.
+		bulletin.text = "%s   %s   $%.2f   %+.2f%%\n%s" % [hud.SpotMarket.time_label(latest.at), latest.sym, price, change, tr("TX_"+str(latest.id))]
 
-func handle_hit(i: int) -> bool:
-	if i >= 0 and i != run.lanes[run.done]:
-		velocity.y *= -.42
-		bounced = true
-		reset_in = .52
-		return false
-	run.land(i)
-	feedback = "+$3   ·   Đúng ô!" if i >= 0 else "Trượt rồi!   ·   Không trừ tiền."
-	reset_box()
-	hud._play_ui_sfx("cash_register" if i >= 0 else "box_drop")
-	if run.ringing():
-		hud._play_ui_sfx("sms_notify")
-		Input.start_joy_vibration(0,.35,.6,.35)
-	render()
-	return true
 
 func plate(x: float,y: float,w: float,h: float,c: Color,r := 10) -> void:
 	draw_style_box(hud._flat_style(c,r),Rect2(x,y,w,h))
 
+
 func _draw() -> void:
 	draw_texture_rect(DESK,Rect2(Vector2.ZERO,size),false,Color("#674736"))
+	if browsing:
+		draw_rect(Rect2(12,0,586,60),NAVY)
+		if run.phase == Shift.Phase.RESULT:
+			draw_rect(Rect2(50,333,700,110),CREAM)
+			return
+		draw_rect(Rect2(50,174,700,65),NAVY)
+		draw_rect(Rect2(50,532,700,134),NAVY)
+		_draw_belt(Transform2D(0.0, Vector2(.7,.7),0.0,Vector2(-48,110)))
+		return
 	if run.phase != Shift.Phase.WORK:
 		draw_set_transform(Vector2(640,390),-.025)
 		draw_rect(Rect2(-498,-337,1024,699),Color("#19100bbb"))
@@ -256,25 +277,30 @@ func _draw() -> void:
 		draw_line(Vector2(128,453),Vector2(1152,453),Color("#b8a78e"),2)
 		draw_line(Vector2(128,456),Vector2(1152,456),Color("#fff8e7"),3)
 		draw_dashed_line(Vector2(176,625),Vector2(1104,625),INK,1,5)
-		if run.phase == Shift.Phase.RESULT:
-			return
-		draw_dashed_line(Vector2(178,236),Vector2(1100,236),Color("#c7bca8"),2,7)
-		if run.phase == Shift.Phase.MORNING:
-			plate(764,250,343,186,Color("#dacfba"),5)
-			var tile := Vector2(ART.get_size())/Vector2(2,3)
-			var col := 0 if run.card.ma in ["HOME","NOODLE","BEAN"] else 1
-			draw_texture_rect_region(ART,Rect2(770,255,331,174),Rect2(tile*Vector2(col,2)+Vector2(0,tile.y*.105),tile*Vector2(1,.79)))
-			plate(890,245,86,19,Color("#e9c376db"),1)
 		return
 	draw_rect(Rect2(140,38,1000,160),Color("#231b16cc"))
 	draw_rect(Rect2(140,575,1000,150),Color("#231b16cc"))
+	_draw_belt(Transform2D.IDENTITY)
+
+
+func _draw_belt(view: Transform2D) -> void:
+	draw_set_transform_matrix(view)
 	plate(140,201,1000,371,Color("#10283c"))
 	for i in 24:
-		var x := 150+i*41
+		var x := 141+i*41
 		plate(x,432,34,126,Color("#294256"),8)
 		plate(x+4,438,4,112,Color("#38576a"),2)
-	for i in 8:
-		plate(179+116*i,185,109,7,MINT if i < run.done else Color("#49667b"),3)
+	# Chain markings visibly travel at the parcel speed.
+	for i in 14:
+		var mark := fmod(now() * 834 / Shift.TRAVEL, 70.0)
+		plate(145+i*70+mark,562,14,3,Color("#7593a7"),1)
+	for i in Shift.COUNT:
+		var color := Color("#49667b")
+		if i < run.done:
+			color = MINT if run.results[i] == Shift.Outcome.CORRECT else RED
+		elif i == run.done:
+			color = GOLD
+		plate(179+116*i,185,109,7,color,3)
 	for i in 3:
 		var x := 340+i*300
 		var color: Color = [MINT,GOLD,RED][i]
@@ -283,19 +309,31 @@ func _draw() -> void:
 		plate(x-113,250,226,95,Color("#081928"),11)
 		plate(x-42,365,84,11,INK,5)
 		draw_string(hud.font_black,Vector2(x-20,319),"ABC"[i],HORIZONTAL_ALIGNMENT_LEFT,-1,55,color)
-		if i == run.lanes[run.done]:
-			var y := 226+4*sin(elapsed*6)
-			draw_colored_polygon(PackedVector2Array([Vector2(x-14,y-12),Vector2(x+14,y-12),Vector2(x,y+3)]),color)
-	if not flying:
-		var v := launch(get_local_mouse_position())
-		for j in range(1,15):
-			var t := j*.055
-			var pt := START + v*t + Vector2.DOWN*GRAVITY*t*t*.5
-			if pt.y > 545 or pt.y < 195 or pt.x < 160 or pt.x > 1120:
-				break
-			draw_circle(pt,3,Color(PAPER,.55))
-	var shake := 4*sin(elapsed*32) if run.done == run.odd and not flying else 0.
-	draw_set_transform(pos+Vector2(shake,0),velocity.x*.00035 if flying else 0.)
-	draw_texture_rect_region(ITEMS,Rect2(-65,-65,130,130),Rect2(0,512,512,512))
+	if latest.is_empty():
+		draw_texture_rect_region(ITEMS,Rect2(162,604,86,86),Rect2(0,512,512,512))
+	else:
+		draw_texture_rect(Flash.sticker(latest.id),Rect2(162,604,86,86),false)
+	var age := run.age(now())
+	if run.done+1 < Shift.COUNT and age >= Shift.INTERVAL:
+		_draw_parcel(view,belt_position(age-Shift.INTERVAL),run.lanes[run.done+1],0,Color("#aaaab7"))
+		draw_set_transform_matrix(view)
+	if not run.in_flight:
+		if age < 0:
+			return
+		pos = belt_position(age)
+		var aim := get_local_mouse_position()
+		if not browsing and Rect2(140,201,1000,220).has_point(aim):
+			var destination := Vector2(aim.x,305)
+			for j in range(1,13):
+				var f := j / 13.0
+				var p := pos.lerp(destination,f) - Vector2.DOWN * GRAVITY * FLIGHT * FLIGHT * f * (1-f) * .5
+				draw_circle(p,3,CREAM)
+			draw_circle(destination,10,CREAM,false,2)
+	_draw_parcel(view,pos,run.lanes[run.done],velocity.x*.00035 if run.in_flight else 0.)
+
+
+func _draw_parcel(view: Transform2D, point: Vector2, lane: int, angle: float, tint := Color.WHITE) -> void:
+	draw_set_transform_matrix(view * Transform2D(angle,point))
+	draw_texture_rect_region(ITEMS,Rect2(-65,-65,130,130),Rect2(0,512,512,512),tint)
 	draw_circle(Vector2(17,15),18,NAVY)
-	draw_string(hud.font_black,Vector2(9,23),"ABC"[run.lanes[run.done]],HORIZONTAL_ALIGNMENT_LEFT,-1,22,PAPER)
+	draw_string(hud.font_black,Vector2(9,23),"ABC"[lane],HORIZONTAL_ALIGNMENT_LEFT,-1,22,PAPER)

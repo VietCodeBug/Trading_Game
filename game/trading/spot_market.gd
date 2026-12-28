@@ -13,7 +13,7 @@ const INSTRUMENTS := [
 ]
 # Signed supply/demand surprises, in basis points. These are impulses, not
 # price targets. Local news and story missions can affect multiple markets.
-const IMPACT := {
+const BASE_IMPACT := {
 	"RESERVE_LOW": {"OIL":260, "DOCK":-55},
 	"RESERVE_HIGH": {"OIL":-240, "DOCK":55},
 	"ORDERS": {"CHIP":220, "DOCK":80},
@@ -32,6 +32,35 @@ const IMPACT := {
 	"CHAIR": {"OIL":-340, "DOCK":130},
 	"MAINTENANCE": {"OIL":225, "DOCK":-140},
 }
+# Local rumours adapted from game/itch/news_cards.json. Rumb and Butin
+# already have dedicated arcs. Coffee uses freight, rent uses budget meals.
+# A sourced report is more credible than a tip, never a certainty.
+const LOCAL := {
+	"SHELF": {"NOODLE":185},
+	"BULK": {"CHIP":195, "DOCK":45},
+	"GATE": {"DOCK":-200, "OIL":55},
+	"BEAN": {"DOCK":130},
+	"SPEED": {"CHIP":180},
+	"HYPE": {"DOCK":165},
+	"TANKER": {"OIL":195, "DOCK":-60},
+	"RENT": {"NOODLE":145},
+}
+const LOCAL_WINDOWS := [495,665,795,870,1095,1176,1350,1410]
+static var IMPACT := _impact_table()
+
+
+static func _impact_table() -> Dictionary:
+	var table := BASE_IMPACT.duplicate()
+	for topic in LOCAL:
+		for suffix in ["", "_TIP", "_OK", "_NO"]:
+			var factor: float = {"":1.0, "_TIP":0.65, "_OK":0.7, "_NO":-1.25}[suffix]
+			var affected := {}
+			for sym in LOCAL[topic]:
+				affected[sym] = roundi(LOCAL[topic][sym] * factor)
+			table[topic+suffix] = affected
+	return table
+
+
 # One surprise per window. The clock is not a fixed release calendar.
 const WINDOWS := {
 	7*60:["RESERVE_LOW","RESERVE_HIGH"],
@@ -49,6 +78,8 @@ var headlines: Array[Dictionary] = []
 var minute: int
 var _rng := RandomNumberGenerator.new()
 var _stories := RandomNumberGenerator.new()
+var _local_rng := RandomNumberGenerator.new()
+var _bag := []
 var _pending := {}
 var _reactions := {}
 var _last_scheduled := {}
@@ -60,6 +91,7 @@ func _init(start_minute: int, run_seed := -1) -> void:
 	else:
 		_rng.seed = run_seed
 	_stories.seed = _rng.seed ^ 0x5A17
+	_local_rng.seed = _rng.seed ^ 0xC017
 	for spec in INSTRUMENTS:
 		instruments.append({
 			"sym":spec.sym, "price":spec.start, "day_open":spec.start, "sigma":spec.sigma,
@@ -100,7 +132,7 @@ func advance_to(now: int, on_quote := Callable()) -> void:
 			# observed prices, even when multiple events affect the same symbol.
 			var sym: String = IMPACT[story].keys()[0]
 			headlines.push_front({"at":minute, "id":story, "sym":sym, "price":price_of(sym)})
-			if headlines.size() > 8:
+			if headlines.size() > 16:
 				headlines.pop_back()
 
 
@@ -113,12 +145,22 @@ func price_of(sym: String) -> float:
 
 func _release() -> Array:
 	var clock := minute % MINUTES
+	if clock in LOCAL_WINDOWS:
+		if _bag.is_empty():
+			_bag = LOCAL.keys()
+		var topic: String = _bag.pop_at(_local_rng.randi_range(0, _bag.size()-1))
+		var tip := _local_rng.randf() < .5
+		schedule(minute + _local_rng.randi_range(1, 16), topic + ("_TIP" if tip else ""))
 	if WINDOWS.has(clock):
 		var choices: Array = WINDOWS[clock]
 		schedule(minute + _stories.randi_range(1, 35), choices[_stories.randi_range(0, choices.size()-1)])
 	var events: Array = _pending.get(minute, [])
 	_pending.erase(minute)
 	for story in events:
+		var topic := str(story).trim_suffix("_TIP")
+		if LOCAL.has(topic):
+			var confirmed := _local_rng.randf() < (.35 if topic != story else .70)
+			schedule(minute + _local_rng.randi_range(12, 23), topic + ("_OK" if confirmed else "_NO"))
 		if FOLLOW_UP.has(story):
 			schedule(minute + _stories.randi_range(14, 26), FOLLOW_UP[story][_stories.randi_range(0,1)])
 	if not events.is_empty():

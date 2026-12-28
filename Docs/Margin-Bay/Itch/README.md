@@ -1,27 +1,48 @@
-# Tin vịt ở Bưu Cục
+# Bưu cục Margin Bay
 
-Mở **P → Việc làm → Ca thử · Tin vịt ở Bưu Cục**. Ca thử tạm dừng thành phố và dùng ví riêng $40. Thoát ca để trở lại ứng dụng. Không lưu kết quả vào campaign.
+**P → Việc làm → Bưu cục → Chỉ đường** để ghim quầy ở khu A. Tới quầy phân loại, nhấn **E** để xem tiền công và chọn **Nhận ca**. Quầy nhận đồ đặt mua ở bên cạnh vẫn hoạt động riêng.
 
-Đây là bước đầu của [bản thiết kế itch](https://github.com/VietCodeBug/Trading_Game/blob/4810053/Docs/V2/19_ITCH_RUN_GAMEPLAY_VI.md). Thử ném kiện ở quầy 2D trong vài lượt xem lúc điện thoại rung bạn muốn dừng để đọc hay tiếp tục kiếm công. Chưa có chủ nhà thu tiền, bán đồ hoặc chuỗi năm ngày.
+![Phiếu nhận ca](offer.jpg)
 
-## Một lượt chụp trực tiếp trong Godot 4.7.2
+## Làm việc
 
-Chọn THẬT với $20 hoặc bỏ qua nếu chưa tin nguồn tin.
+Mỗi đợt có 8 kiện, cách nhau 4 giây. Nhìn chữ trên kiện và bấm vào ô tương ứng trước khi kiện trôi hết băng trong 7 giây. Nếu có hai kiện, xử lý kiện đi trước. Kiện đang bay vẫn được tính khi mở điện thoại.
 
-![Tin sáng](bet.jpg)
+![Băng chuyền](sort.jpg)
 
-Ngắm giữa ô trùng chữ trên kiện và bấm chuột trái. Trúng được $3. Khi điện thoại rung, ném tiếp sẽ bỏ qua manh mối.
+Mỗi kiện đúng được $3. Ném trượt hoặc để trôi chỉ mất cơ hội kiếm $3 của kiện đó. Nút **Kết ca sớm** chốt công đã làm. Đợt mới có sau 60 phút trong game tính từ lúc nhận ca.
 
-![Kiện thứ hai](ring.jpg)
+## Khi có tin
 
-Lần đầu xem miễn phí. Trong ảnh này, rút cược thu lại $14. Chơi lại sẽ chọn ngẫu nhiên từ 10 tin và trừ $3 nếu mở điện thoại ở kiện thứ tư.
+Tin chạy theo giờ trong thành phố. Có thể làm hết ca mà không gặp tin hoặc không mở máy. Dòng phía dưới cho biết giá và thay đổi kể từ khi phát tin.
 
-![Chữ nhỏ](phone.jpg)
+![Tin Butin trong lúc phân loại](alert.jpg)
 
-Sau kiện thứ tư, đọc lời đính chính rồi bấm Xem kết quả để ném nốt.
+**N** mở MarginNews để xem nguồn tin. Với tám chủ đề địa phương mới, bản tin tiếp theo có thể xác nhận hoặc đính chính sau 12–23 phút game. Mã bị ảnh hưởng có thể liên quan gián tiếp, như đơn vận chuyển cà phê qua cảng tác động đến DOCK. Câu chuyện Butin và Rumb có lịch riêng.
 
-![Đính chính](reveal.jpg)
+![Bản tin trên điện thoại](news.jpg)
 
-Ví còn $58 sau 8 lần ném trúng và lỗ $6 từ tin mì gói. Tiền nhà $25 chỉ là mốc tham khảo.
+**P** tại quầy mở TradeX. Mua trừ tiền trong ví cá nhân. Bán cần có hàng đang nắm giữ. Lệnh và giá vẫn chạy sau khi cất máy. **P** hoặc **Esc** khi đang xem điện thoại đưa bạn về quầy. Khi đang làm việc, **Esc** kết ca sớm.
 
-![Phiếu cuối ca](result.jpg)
+![TradeX và băng chuyền cùng chạy](trade.jpg)
+
+## Ví dụ trong game
+
+Ảnh chụp từ một lượt kiểm tra tự động trên Godot 4.7.2, dùng seed thị trường 22. Nhân vật bắt đầu với $420, mua một đơn vị OIL với giá khớp $56. Khi quay lại bàn, một kiện đã trôi qua.
+
+![Trượt một kiện](late.jpg)
+
+Bảy kiện đúng mang lại $21. Ví cuối ca còn $385 và người chơi vẫn giữ một đơn vị OIL. Tiền công chỉ cộng một lần, kể cả khi hết ca trong lúc mở điện thoại. Trạng thái ca và đợt hàng hiện chỉ tồn tại trong phiên chơi.
+
+![Phiếu công](pay.jpg)
+
+## Kiểm tra
+
+Chạy từ thư mục gốc sau khi Godot import tài nguyên.
+
+```sh
+godot --headless --fixed-fps 60 --script tests/itch_shift_qa.gd
+godot --headless --fixed-fps 60 --script tests/spot_market_qa.gd
+```
+
+[Luật băng chuyền](../../../game/itch/shift.gd) · [Quầy](../../../game/itch/counter.gd) · [Thị trường](../../../game/trading/spot_market.gd) · [Kho tin gốc](../../../game/itch/news_cards.json)

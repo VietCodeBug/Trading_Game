@@ -523,7 +523,7 @@ func _process(delta: float) -> void:
 		_fridge_overlay.visible = _fridge_open
 		if _fridge_open and int(world.call("fridge_now")) != _fridge_minute:
 			_refresh_fridge_freshness()
-	var show_phone := is_phone and not _forex_terminal_open and not _fridge_open
+	var show_phone := is_phone and not _forex_terminal_open and not _fridge_open and (not post_counter or post_counter.browsing)
 	var is_placing: bool = _p_bool("placement_mode", false) and (not is_menu) and (not is_phone) and (not is_dlg)
 
 	if menu_overlay != null and menu_overlay.visible != is_menu:
@@ -624,6 +624,16 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if post_counter and event is InputEventKey:
+		var code: Key = event.physical_keycode
+		if code in [KEY_ESCAPE, KEY_P, KEY_M, KEY_F2] or (code == KEY_N and not post_counter.browsing):
+			get_viewport().set_input_as_handled()
+			if event.pressed and not event.echo:
+				if code == KEY_ESCAPE or (post_counter.browsing and code == KEY_P):
+					post_counter.leave()
+				elif code in [KEY_P,KEY_N]:
+					post_counter.show_phone("invest" if code == KEY_P else "news")
+			return
 	if (_forex_terminal_open or _fridge_open) and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		close_phone()
 		get_viewport().set_input_as_handled()
@@ -771,6 +781,9 @@ func _is_phone_open() -> bool:
 
 
 func _set_phone_open_safe(open: bool) -> void:
+	if not open and post_counter:
+		post_counter.return_to_work()
+		return
 	_local_phone_open = open
 	if player != null and player.has_method("set_phone_app_open"):
 		player.call("set_phone_app_open", open)
@@ -2251,16 +2264,34 @@ func _refresh_fridge_freshness() -> void:
 		_fridge_use_buttons[i].disabled = remaining <= 0
 
 
-var _first_shift_trial := true
+const PostCounter := preload("res://game/itch/counter.gd")
+var post_counter: PostCounter
+var post_restock := 0.0
 
 
-func _open_itch_shift() -> void:
-	if get_tree().paused:
+func open_post_counter() -> void:
+	if post_counter or _is_phone_open() or _is_menu_open() or _dialogue_open:
 		return
-	var trial := preload("res://game/itch/counter.gd").new()
-	hud_root.add_child(trial)
-	trial.setup(self, _first_shift_trial)
-	_first_shift_trial = false
+	var wait := ceili(post_restock - ((player.day_number-1) * 1440.0 + player.game_minutes))
+	if wait > 0:
+		_show_toast(tr("POST_NEXT") % wait, Color("#ffc365"))
+		return
+	post_counter = PostCounter.new()
+	hud_root.add_child(post_counter)
+	hud_root.move_child(post_counter,_trade_dim.get_index())
+	post_counter.setup(self)
+	# Same movement and cursor lock as the phone. Time and survival stay live.
+	player.set_phone_app_open(true)
+	phone_panel.hide()
+
+
+func close_post_counter() -> void:
+	if not post_counter:
+		return
+	post_counter.hide()
+	post_counter.queue_free()
+	post_counter = null
+	close_phone()
 
 
 func _build_android_app_jobs() -> Control:
@@ -2274,10 +2305,6 @@ func _build_android_app_jobs() -> Control:
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
 	list.add_child(_image_card(_phone_tile("margin_bay_editorial", 4, 2, 3, "harbor_jobs.svg"), Vector2(0, 102)))
-	var trial := _make_button("Ca thử  ·  Tin vịt ở Bưu Cục", 13, 42)
-	_style_button(trial, true, Badge.MINT)
-	trial.pressed.connect(_open_itch_shift)
-	list.add_child(trial)
 	var shift := _job_card(list, "Quét vỉa hè", "BIG AL", 12, "harbor_jobs.svg")
 	_jobs_progress = _make_label("", 11, Color("#d5bea0"))
 	_jobs_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2297,7 +2324,10 @@ func _build_android_app_jobs() -> Control:
 	_job_pin(actions, "Chỉ đường", "street_shift", "Quầy việc Big Al")
 	var warehouse := _job_card(list, "Bốc xếp", "KHO HÀNG", 22, "harbor_shop.svg")
 	_job_pin(warehouse, "Chỉ đường", "warehouse_job", "Kho hàng")
-	var post := _job_card(list, "Phân loại hàng", "BƯU CỤC", 15, "harbor_news.svg")
+	var post := _job_card(list, tr("POST_JOB"), tr("POST_NAME"), PostCounter.Shift.COUNT * PostCounter.Shift.RATE, "harbor_news.svg")
+	var info := _make_label(tr("POST_GPS"),11,Color("#d5bea0"))
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	post.add_child(info)
 	_job_pin(post, "Chỉ đường", "shipping_station", "Quầy Bưu Cục")
 	return shell[0]
 
@@ -2390,7 +2420,9 @@ func _tick_tradex_market() -> void:
 		_refresh_market_news()
 		var latest: Dictionary = market.headlines.front()
 		# Sleep and work skips go straight into the archive. Do not replay old alerts.
-		if now == previous + 1 and not _dialogue_open and not _is_dev_open() and not _is_phone_open():
+		if now == previous + 1 and post_counter:
+			post_counter.announce(latest)
+		elif now == previous + 1 and not _dialogue_open and not _is_dev_open() and not _is_phone_open():
 			market_flash.announce(latest)
 			if not str(latest.id).begins_with("RUMB_"):
 				_play_ui_sfx("sms_notify", -8.0)

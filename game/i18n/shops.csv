@@ -321,3 +321,95 @@ HUD_CLOUD,Nhiều mây,Cloudy
 HUD_RAIN,Mưa rào,Showers
 HUD_NIGHT,Đêm quang,Clear night
 HUD_SUNSET,Hoàng hôn,Sunset
+POST_NAME,Bưu cục Margin Bay,Margin Bay Post Office
+POST_PROMPT,[E] Xem ca phân loại · $3 mỗi kiện đúng,[E] Sorting desk · $3 per correct parcel
+POST_GPS,Đến quầy rồi nhấn E. Mỗi kiện đúng được $3.,Go to the desk and press E. Earn $3 per correct parcel.
+POST_JOB,Phân loại · tối đa,Sorting · up to
+POST_SORT,Phân loại 8 kiện trước khi chúng trôi qua,Sort 8 parcels before they roll past
+POST_GUIDE,Mỗi 4 giây có một kiện mới. Nhìn chữ trên kiện rồi bấm chuột trái vào ô A / B / C tương ứng. Bạn có 7 giây để ném mỗi kiện.,A parcel arrives every 4 seconds. Read its label and click the matching slot A / B / C. You have 7 seconds to throw each parcel.
+POST_RATE,$%d mỗi kiện đúng   /   Tối đa $%d   /   Trượt không bị phạt,$%d per correct parcel   /   Up to $%d   /   No penalty for misses
+POST_HINT,[N] Đọc tin    [P] TradeX    Băng chuyền vẫn chạy khi dùng điện thoại.\nNghỉ sớm vẫn nhận công. Đợt mới sau 60 phút game kể từ lúc nhận ca.,[N] News    [P] TradeX    The belt runs while you use your phone.\nLeave early and keep your pay. Next batch 60 game minutes after starting.
+POST_ACCEPT,Nhận ca,Start shift
+POST_CANCEL,Để sau,Maybe later
+POST_STOP,Kết ca sớm,End shift
+POST_TOTAL,%s   /   Công $%d,%s   /   Pay $%d
+POST_LANE,Kiện %d / 8    ·    Ô %s    ·    Còn %.1f giây,Parcel %d / 8    ·    Slot %s    ·    %.1f s left
+POST_FLY,Đang ném kiện %d…,Throwing parcel %d…
+POST_WAIT,Tiếp theo   /   Ô %s trong %.1f giây,Up next   /   Slot %s in %.1f s
+POST_GOOD,Đúng ô!   +$3,Sorted!   +$3
+POST_WRONG,Sai ô   /   $0,Missed slot   /   $0
+POST_LATE,Kiện trôi qua   /   $0,Parcel passed   /   $0
+POST_FREE,Bấm vào ô trùng chữ trên kiện.\nCầm điện thoại thì băng vẫn chạy.,Click the slot matching the parcel.\nThe belt runs while you use your phone.
+POST_BACK,[P] Về quầy   /   Đã qua %d trên %d kiện   /   Công $%d,[P] Return   /   %d of %d parcels gone   /   Pay $%d
+POST_RECEIPT,[P] Ca đã xong   /   Xem phiếu công $%d,[P] Shift over   /   View $%d payslip
+POST_SLIP,Phiếu công bưu cục,Post office payslip
+POST_HITS,Đúng ô   %d / %d kiện,Sorted   %d / %d parcels
+POST_MISSES,Ném trượt  %d      ·      Trôi qua  %d      ·      Chưa làm  %d,Missed  %d      ·      Passed  %d      ·      Left  %d
+POST_PAID,%d kiện × $%d     /     Đã cộng $%d vào ví,%d parcels × $%d     /     $%d credited to wallet
+POST_NEXT,Đợt hàng tiếp theo sau %d phút trong game.,Next batch in %d game minutes.
+POST_LEAVE,Rời quầy,Leave desk
+TX_SHELF,Cả phố sắp hết mì gói?,Last noodles in town?
+TX_DETAIL_SHELF,Tin đang kiểm chứng · Mina báo kệ trống ở năm tiệm. Xe bổ sung đang trên đường.,Developing · Mina reports five empty shelves. Resupply vans are en route.
+TX_SHELF_TIP,Cả phố sắp hết mì gói?,Last noodles in town?
+TX_DETAIL_SHELF_TIP,Tin đang kiểm chứng · Ảnh chụp đúng một kệ. Người đăng có kho mì dưới giường.,Developing · One shelf in the photo. The poster stocks noodles under his bed.
+TX_SHELF_OK,Mì hết. Cơm tái xuất.,Noodles sold out. Rice is back.
+TX_DETAIL_SHELF_OK,Cả năm tiệm đã đặt thêm mì. Tiệm thứ sáu bán giày.,Five stores reordered. The sixth sells shoes.
+TX_SHELF_NO,Chỉ hết mì sầu riêng.,Only durian noodles sold out.
+TX_DETAIL_SHELF_NO,Đơn bổ sung bị hủy. Cả phố thở phào.,Restock cancelled. The town exhales.
+TX_BULK,Đơn hàng hai triệu chip?,Two million chips ordered?
+TX_DETAIL_BULK,Tin đang kiểm chứng · Bên mua đã hỏi lịch giao. Bản hợp đồng vẫn chưa công bố.,Developing · Buyer asked for delivery dates. Contract still unpublished.
+TX_BULK_TIP,Đơn hàng hai triệu chip?,Two million chips ordered?
+TX_DETAIL_BULK_TIP,Tin đang kiểm chứng · Người bán khoe hóa đơn ghi hai triệu gói. Giao cho rạp phim.,Developing · Seller shows a bill for two million bags. To a cinema.
+TX_BULK_OK,Chip thật. Gói quà riêng.,Real chips. Gift wrap extra.
+TX_DETAIL_BULK_OK,Hai triệu bộ xử lý đã được đặt. Bên mua chọn màu be.,Two million processors ordered. Buyer went with beige.
+TX_BULK_NO,Chip vị phô mai.,Cheese chips.
+TX_DETAIL_BULK_NO,Đơn hàng là khoai tây chiên. Nhà máy tắt đèn.,The order was for crisps. Factory lights out.
+TX_GATE,Cảng đóng ba ngày?,Port shut for three days?
+TX_DETAIL_GATE,Tin đang kiểm chứng · Đội bốc xếp nhận lịch nghỉ. Chưa rõ phạm vi phong tỏa.,Developing · Dock crew received leave dates. Closure area unclear.
+TX_GATE_TIP,Cảng đóng ba ngày?,Port shut for three days?
+TX_DETAIL_GATE_TIP,Tin đang kiểm chứng · Ảnh cổng khóa chụp lúc 2 giờ sáng. Cảng mở lúc 6 giờ.,Developing · Photo of locked gates taken at 2 am. Port opens at 6.
+TX_GATE_OK,Cảng nghỉ. Mèo trực.,Port shut. Cat on duty.
+TX_DETAIL_GATE_OK,Mọi chuyến tàu phải chờ ba ngày. Mèo cảng tạm điều hành.,All ships delayed for three days. Port cat takes charge.
+TX_GATE_NO,Cảng mở. Chỉ WC đóng.,Port open. Toilet closed.
+TX_DETAIL_GATE_NO,Buồng số ba đang sửa. Buồng số bốn quá tải.,Stall three is under repair. Stall four is overloaded.
+TX_BEAN,Tỷ phú vét sạch cà phê?,Coffee cornered by a tycoon?
+TX_DETAIL_BEAN,Tin đang kiểm chứng · Kho cảng hỏi giá thuê thêm xe giao cà phê. Hóa đơn dài bốn mét.,Developing · Port asks for more coffee trucks. Receipt is four metres long.
+TX_BEAN_TIP,Tỷ phú vét sạch cà phê?,Coffee cornered by a tycoon?
+TX_DETAIL_BEAN_TIP,Tin đang kiểm chứng · Bài đăng khoe mua hết cà phê. Ảnh chỉ có một cái bình.,Developing · Post claims all coffee sold. Photo shows one pot.
+TX_BEAN_OK,Cà phê kín cả tàu.,Ship full of coffee.
+TX_DETAIL_BEAN_OK,Cảng ký hợp đồng vận chuyển cả kho. Ông chủ uống trà.,Port wins a full warehouse shipment. Owner drinks tea.
+TX_BEAN_NO,Ba ly thôi. Thêm đá.,Three cups. Extra ice.
+TX_DETAIL_BEAN_NO,Không có chuyến tàu nào được đặt. Quán đã pha bình mới.,No ship was booked. Café brewed another pot.
+TX_SPEED,Máy mới nhanh gấp mười?,New chip ten times faster?
+TX_DETAIL_SPEED,Tin đang kiểm chứng · Phòng thử độc lập đã đo 500 lần. Kết quả đang được rà soát.,Developing · Independent lab ran 500 tests. Review pending.
+TX_SPEED_TIP,Máy mới nhanh gấp mười?,New chip ten times faster?
+TX_DETAIL_SPEED_TIP,Tin đang kiểm chứng · Hãng tự đo và tự vỗ tay. Máy đối chứng sản xuất năm 1998.,Developing · In-house test. In-house applause. Rival machine from 1998.
+TX_SPEED_OK,Máy nhanh. Người vẫn chậm.,Fast chip. Slow humans.
+TX_DETAIL_SPEED_OK,Kết quả được xác nhận với đời máy năm ngoái. Đại lý đặt thêm hàng.,Confirmed against last year's model. Dealers reorder.
+TX_SPEED_NO,Máy 1998 đòi đấu lại.,1998 PC wants a rematch.
+TX_DETAIL_SPEED_NO,So với đời năm ngoái thì máy chỉ nhanh hơn lúc tắt nguồn.,Compared with last year's model only shutdown is faster.
+TX_HYPE,HypeKid lãi đậm nhờ DOCK?,HypeKid wins big on DOCK?
+TX_DETAIL_HYPE,Tin đang kiểm chứng · Sàn xác nhận có lệnh đã đóng. Đám đông bắt đầu mua theo.,Developing · Exchange confirms a closed order. Traders pile in.
+TX_HYPE_TIP,HypeKid lãi đậm nhờ DOCK?,HypeKid wins big on DOCK?
+TX_DETAIL_HYPE_TIP,Tin đang kiểm chứng · Ảnh lãi gấp ba bị cắt mất góc ghi loại tài khoản.,Developing · Triple profit screenshot crops out the account type.
+TX_HYPE_OK,HypeKid thắng sau 46 lần.,HypeKid wins after 46 tries.
+TX_DETAIL_HYPE_OK,Lệnh có thật. Cậu ấy cũng sốc. Người hâm mộ tiếp tục mua.,Trade verified. Even he is shocked. Fans keep buying.
+TX_HYPE_NO,Tiền tập. Nước mắt thật.,Demo cash. Real tears.
+TX_DETAIL_HYPE_NO,Ảnh từ tài khoản tập. Người mua theo bắt đầu bán ra.,Demo account confirmed. Copycats start selling.
+TX_TANKER,Tàu dầu mất tích?,Oil tanker missing?
+TX_DETAIL_TANKER,Tin đang kiểm chứng · Trạm bờ mất tín hiệu chín giờ. Đội cứu hộ xin thêm dầu.,Developing · Nine hours of radio silence. Rescue team requests fuel.
+TX_TANKER_TIP,Tàu dầu mất tích?,Oil tanker missing?
+TX_DETAIL_TANKER_TIP,Tin đang kiểm chứng · Mất liên lạc 40 phút. Lịch tàu ghi nghỉ trưa 40 phút.,Developing · Silent for 40 minutes. Lunch break is 40 minutes.
+TX_TANKER_OK,Thấy tàu. Chưa thấy dầu.,Ship found. Oil missing.
+TX_DETAIL_TANKER_OK,Lô dầu không tới cảng đúng hẹn. Nhà máy tìm nguồn khác.,Cargo missed delivery. Refinery seeks other suppliers.
+TX_TANKER_NO,Tàu về. Vừa ăn trưa.,Tanker back from lunch.
+TX_DETAIL_TANKER_NO,Tàu cập bến đủ dầu. Thực đơn hôm nay có cá.,Tanker docked fully loaded. Fish for lunch.
+TX_RENT,Tiền thuê sắp tăng gấp đôi?,Rents set to double?
+TX_DETAIL_RENT,Tin đang kiểm chứng · Hội đồng đang bàn tăng giá thuê. Các tiệm đặt thêm mì giá rẻ.,Developing · Council debates rent hike. Shops order more budget noodles.
+TX_RENT_TIP,Tiền thuê sắp tăng gấp đôi?,Rents set to double?
+TX_DETAIL_RENT_TIP,Tin đang kiểm chứng · Tờ thông báo không có dấu. Người dán bán nhà khu bên cạnh.,Developing · Notice has no seal. Poster sells homes next door.
+TX_RENT_OK,Giá thuê tăng. Mì đắt khách.,Rents up. Noodles in demand.
+TX_DETAIL_RENT_OK,Khu bên xác nhận bảng giá mới. Bồ câu cũng dọn đi.,Neighbouring district confirms new rates. Even pigeons moved out.
+TX_RENT_NO,Thông báo thuê nhà từ 1987.,Rent notice from 1987.
+TX_DETAIL_RENT_NO,Tiệm hủy đơn mì dự phòng. Năm ấy cũng không ai trả.,Shops cancel extra noodles. Nobody paid that year either.
+POST_READY,Đã có đợt hàng mới.,A fresh batch is available.

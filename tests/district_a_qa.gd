@@ -157,15 +157,13 @@ func _test_mina() -> void:
 
 func _test_apartment_and_jobs() -> void:
 	player.cash = 0
-	var actions: Array[String] = ["shipping_station", "warehouse_job"]
-	var rewards: Array[int] = [15, 22]
-	var paid_once := true
-	for i in actions.size():
-		var wallet := player.cash
-		var prompted := _interact_at(actions[i])
-		_key(KEY_E)
-		paid_once = paid_once and prompted and player.cash == wallet + rewards[i]
-	_check("DA-06", paid_once and player.cash == 37, "Shipping and warehouse pay once with immediate repeat; wallet $%d" % player.cash)
+	var offered := _interact_at("shipping_station")
+	_key(KEY_E)
+	_check("DA-06a", offered and hud.post_counter != null and player.cash == 0, "Desk offers a shift without free money")
+	_key(KEY_ESCAPE)
+	var prompted := _interact_at("warehouse_job")
+	_key(KEY_E)
+	_check("DA-06", prompted and player.cash == 22, "Warehouse pays once with immediate repeat")
 
 	player.hunger = 30.0
 	player.thirst = 30.0

@@ -22,10 +22,10 @@ var _enter: Tween
 
 
 static func sticker(id: String) -> Texture2D:
-	match id:
+	match id.trim_suffix("_TIP").trim_suffix("_OK").trim_suffix("_NO"):
 		"BUTIN", "CHAIR", "MAINTENANCE", "RESERVE_LOW", "RESERVE_HIGH": return BEAR
-		"RUMB_HEADLINE", "RUMB_CANTEEN_SIGNED", "LUNCH", "FLOUR": return ROOSTER
-		"ORDERS", "CANCEL": return CRAB
+		"RUMB_HEADLINE", "RUMB_CANTEEN_SIGNED", "LUNCH", "FLOUR", "SHELF", "RENT", "BEAN": return ROOSTER
+		"ORDERS", "CANCEL", "BULK", "SPEED", "HYPE": return CRAB
 		_: return FISH
 
 

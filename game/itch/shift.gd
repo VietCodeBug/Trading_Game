@@ -1,107 +1,82 @@
 extends RefCounted
-## Isolated prototype. All sums in whole dollars, stakes in multiples of ten.
-const DATA := preload("res://game/itch/news_cards.json")
-const FIELDS := ["gio", "nguon", "pham_vi", "loi_ich"]
-const LABELS := ["Giờ", "Nguồn", "Chữ nhỏ", "Ai đưa tin"]
-enum Phase { MORNING, WORK, PHONE, REVEAL, RESULT }
-var phase := Phase.MORNING
-var card: Dictionary
-var fields := FIELDS.duplicate()
-var flaw := ""
-var tutorial: bool
-var cash := 40
-var guess := 0
-var stake := 0
-var extra := 0
-var withdrawn := false
-var opened := false
-var resolved := false
-var profit := 0
-var wages: int:
-	get: return hits * 3 - (3 if opened and not tutorial else 0)
-var done := 0
+## One batch on a running conveyor. All times are absolute campaign minutes.
+const COUNT := 8
+const RATE := 3
+const INTERVAL := 4.0
+const TRAVEL := 7.0
+const RESTOCK := 60.0
+enum Phase { OFFER, WORK, RESULT }
+enum Outcome { CORRECT, WRONG, LATE, LEFT }
+
+var phase := Phase.OFFER
+var start := 0.0
+var lanes: Array[int] = []
+var results: Array[int] = []
 var hits := 0
-var lanes := [1,0,2,0,1,2,1,0]
-var odd := 5
-var remaining := 45.
+var in_flight := false
+var paid := false
+var done: int:
+	get: return results.size()
+var wages: int:
+	get: return hits * RATE
 
-func _init(first := true) -> void:
-	tutorial = first
-	card = DATA.data.tin[0] if first else DATA.data.tin.pick_random()
-	if first:
-		flaw = "pham_vi"
-	else:
-		fields.shuffle()
-		flaw = fields.pick_random() if randi()%2 else ""
-		lanes.shuffle()
-		odd = randi_range(0,7)
 
-func clue(i: int) -> String:
-	var k: String = fields[i]
-	var text: String = card.ho[k] if k == flaw else card.sach[k]
-	return "%s   ·   %s" % [LABELS[FIELDS.find(k)], text]
-
-func begin(side: int, amount: int) -> void:
-	if phase != Phase.MORNING or side not in [-1,0,1] or amount not in [10,20,30,40]:
+func begin(now: float) -> void:
+	if phase != Phase.OFFER:
 		return
-	guess = side
-	stake = amount if side else 0
-	cash -= stake
-	remaining = 80.
 	phase = Phase.WORK
+	start = now
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	# Shuffle full sets of destinations. Every route gets parcels.
+	while lanes.size() < COUNT:
+		var bag := [0, 1, 2]
+		while not bag.is_empty() and lanes.size() < COUNT:
+			lanes.append(bag.pop_at(rng.randi_range(0,bag.size()-1)))
 
-func ringing() -> bool:
-	return phase == Phase.WORK and not opened and done == (1 if tutorial else 3)
 
-func inspect() -> void:
-	if not ringing():
-		return
-	opened = true
-	phase = Phase.PHONE
+func age(now: float) -> float:
+	return now - start - done * INTERVAL
 
-func increase() -> int:
-	return mini(stake, 40-stake)
 
-func decide(action: String) -> void:
-	if phase != Phase.PHONE:
-		return
-	match action:
-		"withdraw":
-			withdrawn = true
-			cash += stake * 7 / 10
-			profit = cash - 40
-		"add":
-			extra = increase()
-			cash -= extra
-		"keep": pass
-		_: return
-	phase = Phase.WORK
+func advance(now: float) -> void:
+	while phase == Phase.WORK and not in_flight and age(now) >= TRAVEL:
+		_record(Outcome.LATE)
+
+
+func launch(now: float) -> bool:
+	advance(now)
+	if phase != Phase.WORK or in_flight or age(now) < 0:
+		return false
+	in_flight = true
+	return true
+
 
 func land(lane: int) -> void:
-	if phase != Phase.WORK or done >= 8:
+	if not in_flight or phase != Phase.WORK:
 		return
-	if lane == lanes[done]:
+	in_flight = false
+	_record(Outcome.CORRECT if lane == lanes[done] else Outcome.WRONG)
+
+
+func finish_early() -> void:
+	if in_flight:
+		return
+	while phase == Phase.WORK:
+		_record(Outcome.LEFT)
+
+
+func _record(outcome: Outcome) -> void:
+	results.append(outcome)
+	if outcome == Outcome.CORRECT:
 		hits += 1
-	done += 1
-	if done == 4 and tutorial:
-		phase = Phase.REVEAL
-	elif done == 8:
-		finish()
+	if done == COUNT:
+		phase = Phase.RESULT
 
-func finish() -> void:
-	if phase not in [Phase.WORK,Phase.PHONE]:
+
+func settle(player: RigTestPlayer) -> void:
+	if phase != Phase.RESULT or paid:
 		return
-	phase = Phase.RESULT if resolved else Phase.REVEAL
-
-func settle() -> void:
-	if phase != Phase.REVEAL or resolved:
-		return
-	resolved = true
-	if not withdrawn:
-		if guess == (1 if flaw.is_empty() else -1):
-			cash += stake * 19 / 10 + extra * 15 / 10
-		profit = cash - 40
-	phase = Phase.WORK if done < 8 and remaining > 0 else Phase.RESULT
-
-func total() -> int:
-	return cash + wages
+	paid = true
+	if wages > 0:
+		player.modify_stats(0, 0, 0, 0, wages)

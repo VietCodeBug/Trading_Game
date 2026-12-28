@@ -10,6 +10,7 @@ func _run() -> void:
 		return
 	_test_quotes()
 	_test_events()
+	_test_local_feed()
 	_load_city()
 	await _frames(6)
 	TranslationServer.set_locale("vi")
@@ -88,6 +89,40 @@ func _test_events() -> void:
 			and a.headlines[0].at == a.headlines[1].at, "Overlapping stories keep both markers and archive entries")
 
 
+func _test_local_feed() -> void:
+	# Exercise the same story with and without supporting evidence. Nothing
+	# about the player's holdings or actions enters the source draw.
+	var solid := 0
+	var tips := 0
+	var valid := true
+	for run_seed in 64:
+		for story in ["SHELF","SHELF_TIP"]:
+			var sim := Market.new(0,run_seed)
+			sim.schedule(1,story)
+			sim.advance_to(12)
+			valid = valid and sim.headlines.size() == 1 and sim.headlines[0].id == story
+			sim.advance_to(25)
+			var check: Dictionary = sim.headlines[0]
+			valid = valid and sim.headlines.size() == 2 and check.at >= 13 and check.at <= 24 and check.id in ["SHELF_OK","SHELF_NO"]
+			if check.id == "SHELF_OK":
+				if story == "SHELF":
+					solid += 1
+				else:
+					tips += 1
+	_check("WIRE01", valid and solid > tips and tips > 0 and solid < 64, "Confirmation after 12-23 minutes, stronger source %d/64 vs tip %d/64" % [solid,tips])
+	var live := Market.new(0,102)
+	var skipped := Market.new(0,102)
+	var seen := {}
+	for window in Market.LOCAL_WINDOWS:
+		live.advance_to(window+16)
+		for event in live.headlines:
+			var topic := str(event.id).trim_suffix("_TIP")
+			if event.at > window and Market.LOCAL.has(topic):
+				seen[topic] = true
+	skipped.advance_to(live.minute)
+	_check("WIRE02", seen.size() == Market.LOCAL.size() and skipped.headlines == live.headlines and skipped.instruments == live.instruments, "All eight local themes, identical results when skipping time")
+
+
 func _test_shift() -> void:
 	world.street_shift.accept(player)
 	player.pickup_world_item("broom", "Chổi quét")
@@ -128,7 +163,7 @@ func _test_ticket() -> void:
 	app.buy.pressed.emit()
 	_check("OIL14", oil.shares == 1 and player.cash == before-paid and world.forex_session.balance == demo
 			and app.wire.text.contains("Butin"), "One barrel uses the personal wallet, not demo funds")
-	app.stop.text = "58"
+	app.stop.text = "55"
 	app.target.text = ""
 	app.save.pressed.emit()
 	app.wire.pressed.emit()
@@ -138,8 +173,8 @@ func _test_ticket() -> void:
 	player.advance_time(45)
 	hud._tick_tradex_market()
 	hud._tick_tradex_market()
-	_check("OIL16", oil.shares == 0 and not oil.has("stop") and player.cash == before-paid+58
-			and world.forex_session.balance == demo, "Skip fills the first stop at $58 exactly once")
+	_check("OIL16", oil.shares == 0 and not oil.has("stop") and player.cash == before-paid+55
+			and world.forex_session.balance == demo, "Skip fills the first stop at $55 exactly once")
 	_check("OIL17", hud.market.headlines[0].id == "CHAIR" and not hud.market_flash.visible,
 			"Missed follow-up stays in the archive with no stale popup")
 
