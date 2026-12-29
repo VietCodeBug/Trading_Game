@@ -31,6 +31,13 @@ class Vehicle:
 	var active := true
 
 
+# The optional port curve starts on the outward bridge lane and ends on the
+# return lane. Straight-only callers (e.g. the traffic test rig) have no port.
+const BRIDGE_X := 36.3
+const CROSSING := Vector2(126.5,-16)
+var _port: Curve3D
+var _junction_owner: Vehicle
+var _yaw_offset: float
 var _vehicles: Array[Vehicle] = []
 var _ew_lamps: Array[StandardMaterial3D] = []
 var _ns_lamps: Array[StandardMaterial3D] = []
@@ -40,6 +47,7 @@ var _engine_loop: AudioStreamWAV
 
 
 func setup(spawn_model: Callable, yaw_offset_degrees: float, sidewalk_y: float) -> void:
+	_yaw_offset = deg_to_rad(yaw_offset_degrees)
 	var source: AudioStreamWAV = load("res://game/assets/audio/traffic_motor_loop.wav")
 	if source != null:
 		_engine_loop = source.duplicate()
@@ -54,6 +62,78 @@ func setup(spawn_model: Callable, yaw_offset_degrees: float, sidewalk_y: float) 
 	_add_vehicle(spawn_model, "ScooterDelivery", 2, -45.0, 8.4, Vector3(0.72, 1.50, 1.90), yaw_offset_degrees)
 	_add_vehicle(spawn_model, "BayShuttle", 3, -30.0, 6.4, Vector3(2.12, 2.46, 5.15), yaw_offset_degrees)
 	_set_signal_phase(0)
+
+
+func connect_port(line: PackedVector2Array) -> void:
+	_port = Curve3D.new()
+	_port.bake_interval = .25
+	for p in line:
+		var y := lerpf(.021,.188,clampf((p.x-36.)/24.5,0.,1.))
+		_port.add_point(Vector3(p.x,y,p.y))
+	# Spread the fleet along the new route on first load.
+	for vehicle in _vehicles:
+		if vehicle.lane == 1 and vehicle.progress < -BRIDGE_X:
+			vehicle.lane = 0
+			vehicle.progress = BRIDGE_X + _port.get_baked_length()*.46
+			_move_in_port(vehicle)
+
+
+func _in_port(vehicle: Vehicle) -> bool:
+	return _port != null and vehicle.lane == 0 and vehicle.progress >= BRIDGE_X
+
+
+func _tangent(offset: float) -> Vector3:
+	return (_port.sample_baked(offset+.65)-_port.sample_baked(offset-.65)).normalized()
+
+
+func _move_in_port(vehicle: Vehicle) -> void:
+	var along := vehicle.progress - BRIDGE_X
+	var heading := _tangent(along)
+	vehicle.body.position = _port.sample_baked(along)
+	vehicle.body.position.y = lerpf(.021,.188,clampf((vehicle.body.position.x-36.)/24.5,0.,1.))
+	vehicle.body.rotation.y = atan2(-heading.x,-heading.z) + _yaw_offset
+
+
+func _port_gap(vehicle: Vehicle, player: Node3D, bike: Node3D) -> float:
+	var gap := 80.
+	var distance := vehicle.progress - BRIDGE_X
+	var p := vehicle.body.position
+	var radius := Vector2(p.x,p.z).distance_to(CROSSING)
+	for other in _vehicles:
+		if not other.active or vehicle == other:
+			continue
+		# Count the next car even across the join back to the westbound lane.
+		var separation := other.progress - vehicle.progress
+		if other.lane == 1:
+			separation = _port.get_baked_length()-distance+other.progress+BRIDGE_X
+		elif not _in_port(other):
+			continue
+		if separation > 0.:
+			gap = minf(gap,separation-other.half_length-vehicle.half_length-1.5)
+	# Reserve the whole junction, including the opposing left turns. Two
+	# cars approaching in the same tick cannot both cross the stop line.
+	var ahead := _port.sample_baked(distance+1.)
+	var closing := Vector2(ahead.x,ahead.z).distance_to(CROSSING)<radius
+	if _junction_owner == vehicle:
+		if radius > 10. and not closing:
+			_junction_owner = null
+	elif radius < 17. and closing:
+		if _junction_owner == null:
+			_junction_owner = vehicle
+		else:
+			gap = minf(gap,radius-10.5)
+	for obstacle in [player,bike]:
+		if not is_instance_valid(obstacle) or absf(obstacle.global_position.y)>2.2:
+			continue
+		var q: Vector3 = obstacle.global_position
+		if p.distance_squared_to(q)>225.:
+			continue
+		for i in range(1,16):
+			var sample := _port.sample_baked(distance+i)
+			if Vector2(sample.x-q.x,sample.z-q.z).length()<1.65:
+				gap = minf(gap,i-vehicle.half_length-.57)
+				break
+	return maxf(0.,gap)
 
 
 func advance(delta: float, player: Node3D, bike: Node3D, hear_traffic := true) -> void:
@@ -72,14 +152,30 @@ func advance(delta: float, player: Node3D, bike: Node3D, hear_traffic := true) -
 				_begin_route(vehicle)
 			continue
 
-		var gap := _clear_distance(vehicle, player, bike)
+		var gap := _port_gap(vehicle,player,bike) if _in_port(vehicle) else _clear_distance(vehicle, player, bike)
 		var target_speed := minf(vehicle.cruise, sqrt(2.0 * BRAKE * gap))
+		if _in_port(vehicle):
+			var offset := vehicle.progress - BRIDGE_X
+			var bend := _tangent(offset).angle_to(_tangent(offset+5.))
+			target_speed = minf(target_speed,lerpf(8.,3.6,smoothstep(.07,.8,bend)))
 		vehicle.speed = move_toward(vehicle.speed, target_speed, (BRAKE if target_speed < vehicle.speed else 3.7) * delta)
 		var travel := minf(vehicle.speed * delta, gap)
 		vehicle.progress += travel
 		roll_wheels(vehicle.axles, travel)
+		if _in_port(vehicle):
+			var remaining := BRIDGE_X + _port.get_baked_length() - vehicle.progress
+			if remaining > 0.:
+				_move_in_port(vehicle)
+				_update_engine(vehicle,player,hear_traffic)
+				continue
+			vehicle.lane = 1
+			vehicle.progress = -BRIDGE_X - remaining
+			vehicle.body.rotation.y = PI*.5 + _yaw_offset
 		var exit_at := LOADING_BAY if vehicle.lane == 2 else ROAD_END
 		if vehicle.progress >= exit_at + vehicle.half_length:
+			if _port != null and vehicle.lane == 1:
+				vehicle.lane = 0
+				vehicle.body.rotation.y = -PI*.5 + _yaw_offset
 			vehicle.active = false
 			vehicle.body.hide()
 			vehicle.collider.set_deferred("disabled", true)

@@ -34,3 +34,11 @@ The garden origin is the existing tower centre. Bed angles run from +X towards +
 Run `blender -b -t 2 --python-exit-code 1 -P art_source/south_quay.py` with Blender 4.3 to regenerate `south_quay.glb`. The hall, arcades, stalls, sailboat, pavilion, fountain and furniture are original meshes. The export reuses the local mesh utilities in `harbor_details.py` and plants from `market_walk.py`. Godot instances the existing clock garden lights and foliage, terraces, market gate and pilot boat alongside this kit.
 
 The shared XZ path in `game/city/quay_layout.gd` supplies the coast for the floor mesh, collision chords, railings, radar and notebook. South-facing traffic ends inside the market loading bay before it reaches the new promenade.
+
+## East port
+
+The bridge, boardwalk, docks, cranes, freighter, container yard, café, kiosks, street furniture and island meshes are original Blender geometry. The generator reuses the mesh utilities from `harbor_details.py` and foliage helpers from `market_walk.py`. The project supplies the warehouse frontage, asphalt, paving aggregate, water, oak trees and pilot boat.
+
+Run `PORT_PYTHON=/absolute/path/to/site-packages blender -b -t 3 --python-exit-code 1 -P art_source/port.py` at the repository root. The directory should contain Shapely 2.1+ built for Blender's Python (tested with Blender 4.3, Python 3.13 and Shapely 2.2.0). Omit the environment variable if Blender can already import Shapely. The script reads `Docs/Margin-Bay/PortPlan/layout.json` and regenerates both `east_port.glb` and `game/city/east_port.json`. Reimport both together in Godot.
+
+At runtime `game/city/district_c.gd` instances the palm template, installs collision shapes and reuses the game clock for the lights. The same exported coordinates drive pedestrian routes, the street map and vehicle paths. Shapely and the planning files are only needed to rebuild the meshes.

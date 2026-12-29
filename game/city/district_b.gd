@@ -104,7 +104,7 @@ func _promenade() -> void:
 	add_child(paper)
 	_point("wire", Vector3(27.35, 0.14, 20.5), "SHOP_BAY_WIRE_PROMPT")
 	for x in [18.1, 33.9]:
-		var length := 10 if x < 20 else 14
+		var length := 10.0 if x < 20 else 11.0
 		_block(self, "SideRail", Vector3(x, 0.7, 30 + length * .5), Vector3(0.2, 1.1, length), INK, true)
 		_block(self, "RailCap", Vector3(x, 1.27, 30 + length * .5), Vector3(0.26, 0.08, length), GOLD)
 	# Timber boardwalk and harbor. Cover the non-playable background pad.

@@ -1,6 +1,6 @@
 # Margin Bay · Đường từ Phố Trọ đến Bán đảo Cảng
 
-**Bản phác 2D trên nền dev ở [e7ea0ed](https://github.com/VietCodeBug/Trading_Game/commit/e7ea0ed14cce242dd6459301cc9fbe2cfd400d29).** Khu C vẫn là cảnh nền trong Godot. Chấm đỏ đi hết một vòng trên bản vẽ. Mở clip để xem xe vào cua và quay đầu.
+**Bản phác 2D trên nền dev ở [e7ea0ed](https://github.com/VietCodeBug/Trading_Game/commit/e7ea0ed14cce242dd6459301cc9fbe2cfd400d29).** Xem [khu C đã dựng trong Godot](../Port/README.md) để đối chiếu phần đường đã mở. Chấm đỏ đi hết một vòng trên bản vẽ. Mở clip để xem xe vào cua và quay đầu.
 
 [Clip bám theo xe · 42 giây, tua 3×](route.mp4?raw=true) · [Sơ đồ đường xe](drive.png) · [Tổng thể A, B, C](bay.png) · [Chín vị trí ở cảng](port.png)
 

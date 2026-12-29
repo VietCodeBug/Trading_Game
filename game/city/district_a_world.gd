@@ -20,6 +20,7 @@ const SOUND_MANAGER_PATH := "res://game/audio/sound_manager.gd"
 const ForexSession := preload("res://game/trading/district_forex_session.gd")
 const StreetShift := preload("res://game/city/district_street_shift.gd")
 const RoomFridge := preload("res://game/city/district_fridge.gd")
+const Port := preload("res://game/city/district_c.gd")
 const Traffic := preload("res://game/city/district_a_traffic.gd")
 const AmbientAnimals := preload("res://game/city/district_a_animals.gd")
 
@@ -311,6 +312,7 @@ func _ready() -> void:
 	_build_waypoint_beacon()
 	_register_minimap_data()
 	district_b.build(self)
+	Port.new().build(self)
 
 	var sm := _get_sound_manager()
 	if sm and sm.has_method("set_city_ambient"):
@@ -569,7 +571,7 @@ func get_district_route_links() -> Array[Dictionary]:
 	return [
 		{"key": "A", "name": "Phố Trọ", "pos": HOUSING_COURT, "active": true, "access": "Sân tròn", "detail": "Nhà IAN, Bưu Cục, bếp Rita và sân việc Big Al."},
 		{"key": "B", "name": "Chợ đêm · Bến cảng", "pos": Vector3(25, SIDEWALK_Y, 32), "active": true, "access": "Clock Plaza", "detail": "Từ tháp đồng hồ qua chợ đêm, men bờ vịnh về Vườn Cảng và Đường Cây."},
-		{"key": "C", "name": "Bán đảo Cảng", "pos": PORT_APPROACH, "active": false, "access": "Cầu Sắt", "detail": "Cầu từ A là đường ngắn tới cổng kho. Đường kè từ B là lối đi bộ ven vịnh."},
+		{"key": "C", "name": "Bán đảo Cảng", "pos": Port.GATE, "active": true, "access": "Cầu Sắt", "detail": "Cầu từ A là đường ngắn tới cổng kho. Đường kè từ B là lối đi bộ ven vịnh."},
 		{"key": "D", "name": "Đồi Vịnh", "pos": HILL_APPROACH, "active": false, "access": "Bậc thang lên đồi", "detail": "Hai tuyến tương lai là bậc thang từ A và đường vòng lên studio."},
 	]
 
@@ -1858,7 +1860,7 @@ func _build_roads_and_sidewalks() -> void:
 	var yellow_paint := _mat(Color("#ebb834"), 0.68, 0.0)
 	var perimeter_mat := _mat(Color("#47515e"), 0.78, 0.12)
 
-	_box(self, "RoadAsphaltBase", Vector3(0.0, -0.25, 0.0), Vector3(150.0, 0.50, 150.0), _asphalt_mat, true)
+	_box(self, "RoadAsphaltBase", Vector3(-19.5, -0.25, 0.0), Vector3(111.0, 0.50, 150.0), _asphalt_mat, true)
 
 	var quads := [
 		{"name": "NW", "x0": -36.0, "x1": -4.72, "z0": -30.0, "z1": -4.72, "cx": -4.61, "cz": -4.61},
@@ -1888,10 +1890,9 @@ func _build_roads_and_sidewalks() -> void:
 		_build_curb_segments(z0, z1, cx, false, ns_cuts, curb_mat)
 		_build_curb_segments(x0, x1, cz, true, ew_cuts, curb_mat)
 
-	_box(self, "OuterPadN", Vector3(0.0, 0.07, -46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
-	_box(self, "OuterPadS", Vector3(0.0, -0.02, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
+	_box(self, "OuterPadN", Vector3(-1.0, 0.07, -46.0), Vector3(108.0, 0.14, 24.0), sidewalk_mat, false)
+	_box(self, "OuterPadS", Vector3(-10.5, -0.02, 46.0), Vector3(89.0, 0.14, 24.0), sidewalk_mat, false)
 	_box(self, "OuterPadW", Vector3(-52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
-	_box(self, "OuterPadE", Vector3(52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
 
 	for side in [-6.0, 6.0]:
 		for i in range(-3, 4):
@@ -1913,17 +1914,17 @@ func _build_roads_and_sidewalks() -> void:
 	_add_invisible_wall("SouthService", Vector3(0, 2, 30.5), Vector3(44, 4, .6))
 	_add_invisible_wall("SouthEast", Vector3(32.5, 2, 30.5), Vector3(9, 4, 0.6))
 	_add_invisible_wall("BayWest", Vector3(18, 2, 35), Vector3(0.3, 4, 10.1))
-	_add_invisible_wall("BayEast", Vector3(34, 2, 37), Vector3(0.3, 4, 14.4))
+	_add_invisible_wall("BayEast", Vector3(34, 2, 35.4), Vector3(0.3, 4, 11.2))
 	_add_invisible_wall("SeaWall", Vector3(26, 2, 43.85), Vector3(16.2, 4, 0.3))
 	_add_invisible_wall("BoundWest", Vector3(-36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
-	_add_invisible_wall("BoundEast", Vector3(36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))
+	for side in [-1.,1.]:
+		_add_invisible_wall("BoundEast", Vector3(36.2, 2, 17.6*side), Vector3(.6,4,26.9))
 
 	for bx in [-3.65, 3.65]:
 		_cyl(self, "ExitBollardN", Vector3(bx, 0.42, -29.8), 0.10, 0.84, perimeter_mat, true)
 		_cyl(self, "ExitBollardS", Vector3(bx, 0.42, 29.8), 0.10, 0.84, perimeter_mat, true)
 	for bz in [-3.65, 3.65]:
 		_cyl(self, "ExitBollardW", Vector3(-35.4, 0.42, bz), 0.10, 0.84, perimeter_mat, true)
-		_cyl(self, "ExitBollardE", Vector3(35.4, 0.42, bz), 0.10, 0.84, perimeter_mat, true)
 
 func _build_curb_segments(low: float, high: float, edge: float, along_x: bool, cuts: Array[float], material: Material) -> void:
 	const HALF_CUT := 1.15
@@ -2878,6 +2879,7 @@ func _build_live_traffic() -> void:
 	_traffic.name = "AvenueTraffic"
 	add_child(_traffic)
 	_traffic.setup(_fleet_model, vehicle_yaw_offset_deg, SIDEWALK_Y)
+	_traffic.connect_port(Port.points(Port.PLAN.data.drive))
 
 func _update_traffic(delta: float) -> void:
 	if _traffic:
@@ -3652,23 +3654,7 @@ func _build_clock_face(yaw: float, boundary: Material) -> void:
 		_clock_hands.append(hand)
 
 func _build_port_and_hill_view(green: Material, steel: Material) -> void:
-	var water := _mat(Color("#2a7583"), 0.35, 0.16)
-	var deck := _mat(Color("#514e45"), 0.86, 0.13)
-	var pier := _mat(Color("#aaa28a"), 0.81, 0.05)
-	for side in [-1.0, 1.0]:
-		_box(self, "BayWater", Vector3(54.9, 0.012, side * 18.35), Vector3(31.6, 0.021, 28.3), water, false)
-	_box(self, "SouthEmbankment", Vector3(49.0, 0.27, 23.9), Vector3(24.0, 0.27, 3.4), pier, false)
-	_box(self, "IronBridgeDeck", Vector3(48.3, 0.012, 0.0), Vector3(24.0, 0.025, 8.7), deck, false)
-	for bank in [-1.0, 1.0]:
-		var z: float = bank * 4.25
-		_box(self, "IronBridgeRail", Vector3(48.3, 1.28, z), Vector3(24.0, 0.13, 0.14), steel, false)
-		for x in [39.9, 53.2]:
-			_box(self, "IronBridgeTower", Vector3(x, 3.23, z), Vector3(0.48, 6.0, 0.50), steel, false)
-		_box(self, "IronBridgeGirder", Vector3(46.55, 5.9, z), Vector3(13.9, 0.28, 0.31), steel, false)
-		for index in range(6):
-			var beam := _box(self, "IronBridgeTruss", Vector3(41.0 + index * 2.22, 4.08, z), Vector3(4.1, 0.14, 0.20), steel, false)
-			beam.rotation.z = deg_to_rad(57.0 if index % 2 == 0 else -57.0)
-	_box(self, "PortPeninsula", Vector3(68.0, 0.18, 7.8), Vector3(15.0, 0.52, 33.0), pier, false)
+	var pier := _mat(Color("#aaa28a"), 0.81, 0.0)
 	_box(self, "PortWarehouse", Vector3(67.9, 2.8, 10.7), Vector3(9.2, 5.2, 12.6), _mat(Color("#ad9e83"), 0.83, 0.0), false)
 	StreetFronts.new().port(self)
 	_box(self, "PortCraneTower", Vector3(65.0, 5.2, -5.1), Vector3(0.71, 10.4, 0.75), steel, false)

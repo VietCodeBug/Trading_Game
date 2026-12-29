@@ -13,6 +13,7 @@ extends CanvasLayer
 #  6. Smooth Shop Interior Screen Fade Overlay (play_screen_fade)
 #  7. Full-Screen Interactive District Map & Pause Menu ([M] / [ESC]) + Optional [F2] Anim Studio Drawer
 
+const EastPort := preload("res://game/city/district_c.gd")
 const Quay := preload("res://game/city/quay_layout.gd")
 const LanguagePreference := preload("res://game/i18n/language.gd")
 
@@ -546,7 +547,7 @@ func _process(delta: float) -> void:
 	if menu_overlay != null and menu_overlay.visible != is_menu:
 		menu_overlay.visible = is_menu
 		if is_menu:
-			_focus_harbor(_get_player_pos().z > 30.)
+			_focus_location(_get_player_pos())
 			_refresh_survival_bars()
 			_refresh_settings_ui()
 		_update_toast_anchor(is_menu)
@@ -873,7 +874,7 @@ func _set_menu_open_safe(open: bool) -> void:
 	if menu_overlay != null:
 		menu_overlay.visible = open
 		if open:
-			_focus_harbor(_get_player_pos().z > 30.)
+			_focus_location(_get_player_pos())
 			_refresh_all()
 
 
@@ -900,7 +901,9 @@ func _set_waypoint_safe(pos: Vector3, label_txt: String) -> void:
 	if radar_ctrl != null:
 		radar_ctrl.queue_redraw()
 	if full_map_ctrl != null:
-		if full_map_ctrl.harbor and pos.z < 19.:
+		if EastPort.contains(Vector2(pos.x,pos.z)) or full_map_ctrl.port:
+			_focus_location(pos)
+		elif full_map_ctrl.harbor and pos.z < 19.:
 			_focus_harbor(false)
 		full_map_ctrl.queue_redraw()
 
@@ -3595,7 +3598,7 @@ func _build_menu_tab_map() -> Control:
 
 	var map_hdr := HBoxContainer.new()
 	map_vb.add_child(map_hdr)
-	var lbl_mtitle := _make_label("PHỐ TRỌ  /  BẾN CẢNG", 16, MAP_INK, font_black)
+	var lbl_mtitle := _make_label("MARGIN BAY  /  A · B · C", 16, MAP_INK, font_black)
 	lbl_mtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_hdr.add_child(lbl_mtitle)
 	lbl_map_hover_info = _make_label("Chọn vị trí để ghim GPS", 12, MAP_ROUTE, font_semibold)
@@ -3647,7 +3650,7 @@ func _build_menu_tab_map() -> Control:
 			full_map_ctrl.visible = not show_atlas
 			harbor_focus.visible = not show_atlas
 			lbl_map_hover_info.visible = not show_atlas
-			lbl_mtitle.text = "ATLAS MARGIN BAY" if show_atlas else "PHỐ TRỌ  /  BẾN CẢNG"
+			lbl_mtitle.text = "ATLAS MARGIN BAY" if show_atlas else "MARGIN BAY  /  A · B · C"
 			atlas_view_button.text = "Về bản đồ phố" if show_atlas else "Xem toàn vịnh"
 		)
 		legend_hb.add_child(atlas_view_button)
@@ -3694,7 +3697,7 @@ func _build_menu_tab_map() -> Control:
 		district_buttons[did] = db
 
 	side_vb.add_child(HSeparator.new())
-	side_vb.add_child(_make_label("ĐIỂM DỪNG  ·  A + B", 11, MAP_HOME, font_bold))
+	side_vb.add_child(_make_label("ĐIỂM DỪNG  ·  A + B + C", 11, MAP_HOME, font_bold))
 
 	fast_pin_box = VBoxContainer.new()
 	fast_pin_box.add_theme_constant_override("separation", 6)
@@ -3704,7 +3707,13 @@ func _build_menu_tab_map() -> Control:
 	return split
 
 
-func _focus_harbor(enable: bool) -> void:
+func _focus_location(pos: Vector3) -> void:
+	var port := pos.y > -10. and EastPort.contains(Vector2(pos.x,pos.z))
+	_focus_harbor(pos.z > 30. and not port,port)
+
+
+func _focus_harbor(enable: bool, east := false) -> void:
+	full_map_ctrl.port = east
 	full_map_ctrl.harbor = enable
 	harbor_focus.text = "MAP_BOTH" if enable else "MAP_WATERFRONT"
 	_rebuild_fast_pin_list()
@@ -4289,7 +4298,9 @@ func _update_header_live() -> void:
 	var ppos: Vector3 = _get_player_pos()
 	var dist_m := _pin_metres(ppos,wp_pos)
 	if lbl_radar_district != null:
-		if ppos.z > 30.0 and ppos.x < 18.0:
+		if ppos.y > -10. and EastPort.contains(Vector2(ppos.x,ppos.z)):
+			lbl_radar_district.text = "C · BÁN ĐẢO CẢNG"
+		elif ppos.z > 30.0 and ppos.x < 18.0:
 			lbl_radar_district.text = "B · BẾN TÂY" if ppos.x < -22 else "B · CHỢ VÒM"
 		elif ppos.z > 30.0:
 			lbl_radar_district.text = "B · SECOND CHANCE" if ppos.y < -20.0 else "B · NIGHT MARKET"
@@ -4299,7 +4310,9 @@ func _update_header_live() -> void:
 			lbl_radar_district.text = "KHU A · %dm" % dist_m
 
 	var dist_name: String = _p_str("district_name", "KHU VỰC A — MARGIN BAY")
-	if ppos.z > 30.:
+	if ppos.y > -10. and EastPort.contains(Vector2(ppos.x,ppos.z)):
+		dist_name = "KHU C — BÁN ĐẢO CẢNG"
+	elif ppos.z > 30.:
 		dist_name = "KHU B — BẾN CẢNG"
 	if lbl_menu_clock_cash != null:
 		lbl_menu_clock_cash.text = "%s    VÍ $%d" % [clock_str, cash_val]
@@ -4494,11 +4507,11 @@ func _rebuild_fast_pin_list() -> void:
 	if fast_pin_box == null:
 		return
 	var landmarks: Array[Dictionary] = _get_world_landmarks()
-	if full_map_ctrl.harbor:
+	if full_map_ctrl.harbor or full_map_ctrl.port:
 		var southern: Array[Dictionary] = []
 		var northern: Array[Dictionary] = []
 		for item in landmarks:
-			if item.pos.z > 30.:
+			if (item.type == "port" if full_map_ctrl.port else item.pos.z > 30. and item.type != "port"):
 				southern.append(item)
 			else:
 				northern.append(item)
@@ -4621,7 +4634,7 @@ func _gate_route(start: Vector2, end: Vector2, west: bool) -> PackedVector2Array
 func _pin_metres(from: Vector3, to: Vector3) -> int:
 	var start := Vector2(from.x,from.z)
 	var end := Vector2(to.x,to.z)
-	if start.y > 30 or end.y > 30:
+	if start.y > 30 or end.y > 30 or EastPort.contains(start) or EastPort.contains(end):
 		return roundi(_distance(build_gps_route_world(start,end)))
 	return roundi(start.distance_to(end))
 
@@ -4635,6 +4648,21 @@ func _distance(points: PackedVector2Array) -> float:
 
 func build_gps_route_world(start_xz: Vector2, end_xz: Vector2) -> PackedVector2Array:
 	var pts := PackedVector2Array()
+	if EastPort.contains(start_xz):
+		if EastPort.contains(end_xz):
+			return EastPort.route(start_xz,end_xz)
+		pts = build_gps_route_world(end_xz,start_xz)
+		pts.reverse()
+		return pts
+	if EastPort.contains(end_xz):
+		var entry := Vector2(32,4.7)
+		if start_xz.y > 30.:
+			entry = Vector2(26,42)
+			pts = Quay.route(start_xz,entry)
+		else:
+			pts = EastPort.approach(start_xz)
+		pts.append_array(EastPort.route(entry,end_xz).slice(1))
+		return pts
 	var start_b := start_xz.y > 30.0
 	var end_b := end_xz.y > 30.0
 	if start_b and end_b:
@@ -4932,6 +4960,12 @@ class MinimapRadarControl:
 			for p in [Quay.FONT,Quay.STAND]:
 				draw_circle(_world_to_radar(p.x,p.y,ppos,cos_y,sin_y,center),6.5,Color("#277d79"))
 
+		if ppos.x > 5. and ppos.y > -10.:
+			var origin := _world_to_radar(0,0,ppos,cos_y,sin_y,center)
+			var basis := Transform2D(pyaw,Vector2.ZERO).scaled(Vector2.ONE*PIXELS_PER_METER)
+			basis.origin = origin
+			_draw_world_rect(142,0,212,180,Color("#217986"),ppos,cos_y,sin_y,center)
+			EastPort.chart(self,basis,PIXELS_PER_METER)
 		for square in [DistrictAWorld.HOUSING_COURT, DistrictAWorld.CLOCK_PLAZA]:
 			var pos := _world_to_radar(square.x, square.z, ppos, cos_y, sin_y, center)
 			var ring := PIXELS_PER_METER * (5.12 if square == DistrictAWorld.CLOCK_PLAZA else 3.8)
@@ -5067,12 +5101,17 @@ class FullMapCanvas:
 	var hovered_landmark: Dictionary = {}
 
 	var harbor := false
+	var port := false
 
 	func _get_scale() -> float:
 		var extent := Vector2(93,55) if harbor else Vector2(88,100)
+		if port:
+			extent = Vector2(144,102)
 		return minf((size.x-38.)/extent.x,(size.y-44.)/extent.y)
 
 	func _center() -> Vector2:
+		if port:
+			return Vector2(96,0)
 		return Vector2(-4,43.5) if harbor else Vector2(-4,19)
 
 	func _world_to_map(wx: float, wz: float) -> Vector2:
@@ -5080,6 +5119,9 @@ class FullMapCanvas:
 
 	func _map_to_world(px: Vector2) -> Vector2:
 		var d := (px-size*.5)/_get_scale()+_center()
+		if port:
+			EastPort.prepare_chart()
+			return EastPort.graph.get_closest_position_in_segment(d)
 		if d.y > 30:
 			return Quay.snap(d)
 		return Vector2(clampf(d.x,-35.,35.),clampf(d.y,-28.,28.))
@@ -5116,6 +5158,8 @@ class FullMapCanvas:
 		var best_d: float = 13.0
 		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
 		for lm: Dictionary in landmarks:
+			if (lm.get("type") == "port") != port:
+				continue
 			var v_pos: Variant = lm.get("pos", Vector3.ZERO)
 			var lpos: Vector3 = v_pos if v_pos is Vector3 else Vector3.ZERO
 			var lp: Vector2 = _world_to_map(lpos.x, lpos.z)
@@ -5141,14 +5185,22 @@ class FullMapCanvas:
 		if hud == null:
 			return
 		var rect := Rect2(Vector2.ZERO, size)
-		_draw_margins()
-		_draw_waterfront()
-		_draw_district_names()
-		_draw_neighborhoods()
-		_draw_streets()
-		_draw_tree_walk()
-		for building: Dictionary in hud._get_world_buildings():
-			_draw_building(building)
+		if port:
+			draw_rect(rect,Color("#83c6c8"))
+			var basis := Transform2D.IDENTITY.scaled(Vector2.ONE*_get_scale())
+			basis.origin = _world_to_map(0,0)
+			EastPort.chart(self,basis,_get_scale())
+			_draw_exit_badge(_world_to_map(32,-8),"A · Cầu Sắt",MAP_ROUTE)
+			_draw_exit_badge(_world_to_map(40,35),"B · Chartwell",MAP_ROUTE)
+		else:
+			_draw_margins()
+			_draw_waterfront()
+			_draw_district_names()
+			_draw_neighborhoods()
+			_draw_streets()
+			_draw_tree_walk()
+			for building: Dictionary in hud._get_world_buildings():
+				_draw_building(building)
 
 		var ppos: Vector3 = hud._get_player_pos()
 		var wp_pos: Vector3 = hud._get_active_waypoint()
@@ -5187,6 +5239,8 @@ class FullMapCanvas:
 			var ltype: String = str(lm.get("type", ""))
 			var lid: String = str(lm.get("id", ""))
 			var lshort := tr(str(lm.get("short", lm.get("name", ""))))
+			if (ltype == "port") != port:
+				continue
 			var lp_px: Vector2 = _world_to_map(lpos.x, lpos.z)
 			var is_wp: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
 			var is_hov: bool = (not hovered_landmark.is_empty() and str(hovered_landmark.get("id", "")) == lid and str(hovered_landmark.get("name", "")) == str(lm.get("name", "")))
@@ -5218,9 +5272,9 @@ class FullMapCanvas:
 		if not wp_matched:
 			hud.draw_vector_blip(self, _world_to_map(wp_pos.x, wp_pos.z), 10.0, Color("#88bada"), "custom", "custom", pulse_time, true)
 		for route: Dictionary in hud._get_district_routes():
-			if route["active"] or harbor:
+			if harbor or port or (route["active"] and route["key"] != "C"):
 				continue
-			var route_pos: Vector3 = route["pos"]
+			var route_pos: Vector3 = DistrictAWorld.PORT_APPROACH if route["key"] == "C" else route["pos"]
 			var map_point := _world_to_map(route_pos.x, route_pos.z)
 			map_point.x = clampf(map_point.x, 62.0, size.x - 62.0)
 			map_point.y = clampf(map_point.y, 13.0, size.y - 13.0)
