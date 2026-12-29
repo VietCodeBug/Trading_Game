@@ -1,6 +1,6 @@
 # Night Market • District B
 
-Run the Godot 4.7 project from the repository root. Use the in-game map to pin Barry's Market, Second Chance or Chartwell Pier. Walk east from Rita's along the south crossing to Clock Plaza. Turn south under the teal market sign. Follow the striped stalls to the timber pier. Return north through the same gate.
+Run the Godot 4.7 project from the repository root. Use the in-game map to pin Barry's Market, Second Chance or Chartwell Pier. Walk east from Rita's along the south crossing to Clock Plaza. Turn south under the teal market sign. Follow the striped stalls to the timber pier. You can return through the same gate or turn west along the shore. Follow the market hall to the fountain garden. Take the second gate north to the tree walk or continue onto the timber jetty. [Route and Godot screenshots](Margin-Bay/Waterfront/README.md).
 
 ## Walkthrough
 

@@ -55,6 +55,7 @@ func _run() -> void:
 			"Pilot boat loaded without floating text")
 	print("HARBOR QA: %d passed, %d failed" % [passed, failed])
 	world._get_sound_manager().set_city_ambient(false)
+	world._get_sound_manager().set_weather_rain(false)
 	for sound in root.find_children("*", "AudioStreamPlayer", true, false):
 		sound.stop()
 	city.queue_free()

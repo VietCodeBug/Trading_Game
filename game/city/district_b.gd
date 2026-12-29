@@ -34,6 +34,7 @@ func build(world: DistrictAWorld) -> void:
 	_promenade()
 	_market()
 	_casino()
+	preload("res://game/city/south_quay.gd").new().build(self)
 	_update_hours(false)
 
 
@@ -103,8 +104,9 @@ func _promenade() -> void:
 	add_child(paper)
 	_point("wire", Vector3(27.35, 0.14, 20.5), "SHOP_BAY_WIRE_PROMPT")
 	for x in [18.1, 33.9]:
-		_block(self, "SideRail", Vector3(x, 0.7, 37), Vector3(0.2, 1.1, 14), INK, true)
-		_block(self, "RailCap", Vector3(x, 1.27, 37), Vector3(0.26, 0.08, 14), GOLD)
+		var length := 10 if x < 20 else 14
+		_block(self, "SideRail", Vector3(x, 0.7, 30 + length * .5), Vector3(0.2, 1.1, length), INK, true)
+		_block(self, "RailCap", Vector3(x, 1.27, 30 + length * .5), Vector3(0.26, 0.08, length), GOLD)
 	# Timber boardwalk and harbor. Cover the non-playable background pad.
 	for i in 12:
 		_block(self, "Planks", Vector3(26, 0.148, 40.15 + i * 0.33), Vector3(16, 0.012, 0.32),
@@ -112,7 +114,7 @@ func _promenade() -> void:
 	sea.shader = preload("res://game/assets/harbor/water.gdshader")
 	sea.set_shader_parameter("ripples", preload("res://game/assets/harbor/ripples.png"))
 	sea.set_shader_parameter("cumulus", preload("res://game/assets/harbor/cumulus.png"))
-	city._box(self, "Harbor", Vector3(24, 0.15, 194), Vector3(680, 0.012, 300), sea, false)
+	city._box(self, "Harbor", Vector3(24, 0.121, 189), Vector3(680, 0.012, 310), sea, false)
 	city._quay_model("Headlands", self, Vector3.ZERO)
 	city._cyl(self, "Lighthouse", Vector3(59, 13.85, 96), 1.07, 1.32, bulbs)
 	_build_launch()

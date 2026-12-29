@@ -28,3 +28,9 @@ The window vertex colours `#428199` and `#426299` mark rooms with lights on and 
 Run `blender -b -t 2 --python-exit-code 1 -P art_source/clock_square.py` from the repository root to regenerate `clock_square.glb` with Blender 4.3. All meshes are original. The script reuses the quay geometry helpers and the market's planting function. Importing those modules leaves the other GLBs untouched.
 
 The garden origin is the existing tower centre. Bed angles run from +X towards +Z. Keep the `bed` calls and the inner and outer extents of `DistrictAWorld.CLOCK_BEDS` together when editing. The north-west bed has no seat and its inner edge starts 0.44 m beyond its reference radius. The full map and the colliders both use these extents. The trees, fittings and lamp posts use shared meshes. The Bay Wire roof is local to the noticeboard. `clock_square.gdshader` draws the joints and twelve hour markers in metres on a single plane.
+
+## South quay
+
+Run `blender -b -t 2 --python-exit-code 1 -P art_source/south_quay.py` with Blender 4.3 to regenerate `south_quay.glb`. The hall, arcades, stalls, sailboat, pavilion, fountain and furniture are original meshes. The export reuses the local mesh utilities in `harbor_details.py` and plants from `market_walk.py`. Godot instances the existing clock garden lights and foliage, terraces, market gate and pilot boat alongside this kit.
+
+The shared XZ path in `game/city/quay_layout.gd` supplies the coast for the floor mesh, collision chords, railings, radar and notebook. South-facing traffic ends inside the market loading bay before it reaches the new promenade.

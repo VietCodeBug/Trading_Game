@@ -13,6 +13,7 @@ extends CanvasLayer
 #  6. Smooth Shop Interior Screen Fade Overlay (play_screen_fade)
 #  7. Full-Screen Interactive District Map & Pause Menu ([M] / [ESC]) + Optional [F2] Anim Studio Drawer
 
+const Quay := preload("res://game/city/quay_layout.gd")
 const LanguagePreference := preload("res://game/i18n/language.gd")
 
 var player: RigTestPlayer
@@ -189,6 +190,7 @@ var menu_tab_underlines: Array[ColorRect] = []
 var menu_tab_pages: Array[Control] = []
 var lbl_menu_clock_cash: Label
 var full_map_ctrl: FullMapCanvas
+var harbor_focus: Button
 var atlas_map_view: TextureRect
 var lbl_map_hover_info: Label
 var fast_pin_box: VBoxContainer
@@ -544,7 +546,7 @@ func _process(delta: float) -> void:
 	if menu_overlay != null and menu_overlay.visible != is_menu:
 		menu_overlay.visible = is_menu
 		if is_menu:
-			_rebuild_fast_pin_list()
+			_focus_harbor(_get_player_pos().z > 30.)
 			_refresh_survival_bars()
 			_refresh_settings_ui()
 		_update_toast_anchor(is_menu)
@@ -871,7 +873,7 @@ func _set_menu_open_safe(open: bool) -> void:
 	if menu_overlay != null:
 		menu_overlay.visible = open
 		if open:
-			_rebuild_fast_pin_list()
+			_focus_harbor(_get_player_pos().z > 30.)
 			_refresh_all()
 
 
@@ -898,6 +900,8 @@ func _set_waypoint_safe(pos: Vector3, label_txt: String) -> void:
 	if radar_ctrl != null:
 		radar_ctrl.queue_redraw()
 	if full_map_ctrl != null:
+		if full_map_ctrl.harbor and pos.z < 19.:
+			_focus_harbor(false)
 		full_map_ctrl.queue_redraw()
 
 
@@ -3591,7 +3595,7 @@ func _build_menu_tab_map() -> Control:
 
 	var map_hdr := HBoxContainer.new()
 	map_vb.add_child(map_hdr)
-	var lbl_mtitle := _make_label("TUYẾN ĐI BỘ · PHỐ TRỌ", 16, MAP_INK, font_black)
+	var lbl_mtitle := _make_label("PHỐ TRỌ  /  BẾN CẢNG", 16, MAP_INK, font_black)
 	lbl_mtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_hdr.add_child(lbl_mtitle)
 	lbl_map_hover_info = _make_label("Chọn vị trí để ghim GPS", 12, MAP_ROUTE, font_semibold)
@@ -3630,6 +3634,10 @@ func _build_menu_tab_map() -> Control:
 	legend_hb.add_child(_make_label("■ PHÒNG 101", 11, MAP_HOME, font_bold))
 	legend_hb.add_child(_make_label("● CƯ DÂN", 11, MAP_NEIGHBOR, font_bold))
 	legend_hb.add_child(_make_label("┅ GPS", 11, MAP_ROUTE, font_bold))
+	harbor_focus = _make_button("MAP_WATERFRONT",11,27)
+	_style_map_button(harbor_focus,MAP_ROUTE,false)
+	harbor_focus.pressed.connect(func() -> void: _focus_harbor(not full_map_ctrl.harbor))
+	legend_hb.add_child(harbor_focus)
 	if atlas_map_view != null:
 		var atlas_view_button := _make_button("Xem toàn vịnh", 11, 27)
 		_style_map_button(atlas_view_button, MAP_ROUTE, false)
@@ -3637,8 +3645,9 @@ func _build_menu_tab_map() -> Control:
 			var show_atlas := not atlas_map_view.visible
 			atlas_map_view.visible = show_atlas
 			full_map_ctrl.visible = not show_atlas
+			harbor_focus.visible = not show_atlas
 			lbl_map_hover_info.visible = not show_atlas
-			lbl_mtitle.text = "ATLAS MARGIN BAY" if show_atlas else "TUYẾN ĐI BỘ · PHỐ TRỌ"
+			lbl_mtitle.text = "ATLAS MARGIN BAY" if show_atlas else "PHỐ TRỌ  /  BẾN CẢNG"
 			atlas_view_button.text = "Về bản đồ phố" if show_atlas else "Xem toàn vịnh"
 		)
 		legend_hb.add_child(atlas_view_button)
@@ -3685,7 +3694,7 @@ func _build_menu_tab_map() -> Control:
 		district_buttons[did] = db
 
 	side_vb.add_child(HSeparator.new())
-	side_vb.add_child(_make_label("ĐIỂM DỪNG KHU A", 11, MAP_HOME, font_bold))
+	side_vb.add_child(_make_label("ĐIỂM DỪNG  ·  A + B", 11, MAP_HOME, font_bold))
 
 	fast_pin_box = VBoxContainer.new()
 	fast_pin_box.add_theme_constant_override("separation", 6)
@@ -3693,6 +3702,14 @@ func _build_menu_tab_map() -> Control:
 	side_vb.add_child(fast_pin_box)
 
 	return split
+
+
+func _focus_harbor(enable: bool) -> void:
+	full_map_ctrl.harbor = enable
+	harbor_focus.text = "MAP_BOTH" if enable else "MAP_WATERFRONT"
+	_rebuild_fast_pin_list()
+	full_map_ctrl.reset_hover()
+	full_map_ctrl.queue_redraw()
 
 
 func _style_map_button(button: Button, accent: Color, selected: bool) -> void:
@@ -4270,9 +4287,11 @@ func _update_header_live() -> void:
 	var wp_pos: Vector3 = _get_active_waypoint()
 	var wp_lbl: String = _get_active_waypoint_label()
 	var ppos: Vector3 = _get_player_pos()
-	var dist_m: int = int(roundf(Vector2(ppos.x - wp_pos.x, ppos.z - wp_pos.z).length()))
+	var dist_m := _pin_metres(ppos,wp_pos)
 	if lbl_radar_district != null:
-		if ppos.z > 30.0 and ppos.x >= 18.0 and ppos.x <= 34.0:
+		if ppos.z > 30.0 and ppos.x < 18.0:
+			lbl_radar_district.text = "B · BẾN TÂY" if ppos.x < -22 else "B · CHỢ VÒM"
+		elif ppos.z > 30.0:
 			lbl_radar_district.text = "B · SECOND CHANCE" if ppos.y < -20.0 else "B · NIGHT MARKET"
 		elif ppos.y < -20.0:
 			lbl_radar_district.text = "KHU A · TRONG TIỆM"
@@ -4280,6 +4299,8 @@ func _update_header_live() -> void:
 			lbl_radar_district.text = "KHU A · %dm" % dist_m
 
 	var dist_name: String = _p_str("district_name", "KHU VỰC A — MARGIN BAY")
+	if ppos.z > 30.:
+		dist_name = "KHU B — BẾN CẢNG"
 	if lbl_menu_clock_cash != null:
 		lbl_menu_clock_cash.text = "%s    VÍ $%d" % [clock_str, cash_val]
 
@@ -4473,7 +4494,16 @@ func _rebuild_fast_pin_list() -> void:
 	if fast_pin_box == null:
 		return
 	var landmarks: Array[Dictionary] = _get_world_landmarks()
-	var sig: String = ""
+	if full_map_ctrl.harbor:
+		var southern: Array[Dictionary] = []
+		var northern: Array[Dictionary] = []
+		for item in landmarks:
+			if item.pos.z > 30.:
+				southern.append(item)
+			else:
+				northern.append(item)
+		landmarks = southern + northern
+	var sig: String = TranslationServer.get_locale()
 	for lm: Dictionary in landmarks:
 		sig += str(lm.get("id", "")) + "|"
 	if sig == _last_pin_signature and not fast_pin_buttons.is_empty():
@@ -4488,14 +4518,14 @@ func _rebuild_fast_pin_list() -> void:
 	var ppos: Vector3 = _get_player_pos()
 	for lm: Dictionary in landmarks:
 		var lid: String = str(lm.get("id", ""))
-		var lname: String = str(lm.get("name", "Địa điểm"))
+		var lname := tr(str(lm.get("name", "Địa điểm")))
 		var ltype: String = str(lm.get("type", ""))
 		var v_pos: Variant = lm.get("pos", Vector3.ZERO)
 		var lpos: Vector3 = v_pos if v_pos is Vector3 else Vector3.ZERO
 		var v_col: Variant = lm.get("color", Color("#38bdf8"))
 		var lcol: Color = v_col if v_col is Color else Color("#38bdf8")
 
-		var dist_m: int = int(roundf(Vector2(ppos.x - lpos.x, ppos.z - lpos.z).length()))
+		var dist_m: int = _pin_metres(ppos,lpos)
 		var icon_txt: String = _landmark_emoji(ltype, lid)
 		var b := _make_button("%s %s  (%dm)" % [icon_txt, lname, dist_m], 11, 32)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -4524,7 +4554,7 @@ func _refresh_fast_pin_highlights() -> void:
 		var v_col: Variant = b.get_meta("wp_color", Color("#38bdf8"))
 		var lcol: Color = v_col if v_col is Color else Color("#38bdf8")
 		var is_pinned: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
-		var dist_m: int = int(roundf(Vector2(ppos.x - lpos.x, ppos.z - lpos.z).length()))
+		var dist_m: int = _pin_metres(ppos,lpos)
 		var base_txt: String = b.text
 		var paren_idx: int = base_txt.rfind(" (")
 		if paren_idx > 0:
@@ -4557,26 +4587,66 @@ func _landmark_emoji(ltype: String, lid: String) -> String:
 # ==============================================================================
 # Shared Street-Smart GPS Path & Crisp Vector Blip Helpers (for Radar & Full Map)
 # ==============================================================================
+func _gate_route(start: Vector2, end: Vector2, west: bool) -> PackedVector2Array:
+	var gate := Quay.WEST if west else Quay.EAST
+	var pts := PackedVector2Array([start])
+	var left := start.x < 0.
+	if start.y < 20.:
+		# Reach the tree walk via the two north/south pedestrian crossings.
+		var lane := -31.9 if start.x < -20. else (-5.8 if left else 5.8)
+		if start.y < -5.:
+			pts.append(Vector2(start.x,-6))
+			pts.append(Vector2(lane,-6))
+		elif start.y < 11.:
+			pts.append(Vector2(start.x,5.95))
+			pts.append(Vector2(lane,5.95))
+		elif absf(start.x) > 20. and not left:
+			lane = 23.
+		pts.append(Vector2(lane,21.75))
+	if west != left:
+		var curb := 4.72 if left else -4.72
+		pts.append(Vector2(-curb,22.5))
+		pts.append(Vector2(curb,22.5))
+	if west:
+		if start.y < 23. or absf(start.x+25.) > 3.:
+			pts.append(Vector2(-25,22.65))
+	elif start.y < 23. or absf(start.x-25.) > 3.:
+		pts.append(Vector2(21.9,21.1))
+		pts.append(Vector2(23.25,24.6))
+	pts.append(Vector2(gate.x,28))
+	pts.append_array(Quay.route(gate,end))
+	return pts
+
+
+func _pin_metres(from: Vector3, to: Vector3) -> int:
+	var start := Vector2(from.x,from.z)
+	var end := Vector2(to.x,to.z)
+	if start.y > 30 or end.y > 30:
+		return roundi(_distance(build_gps_route_world(start,end)))
+	return roundi(start.distance_to(end))
+
+
+func _distance(points: PackedVector2Array) -> float:
+	var metres := 0.
+	for i in range(1,points.size()):
+		metres += points[i-1].distance_to(points[i])
+	return metres
+
+
 func build_gps_route_world(start_xz: Vector2, end_xz: Vector2) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var start_b := start_xz.y > 30.0
 	var end_b := end_xz.y > 30.0
-	if start_b != end_b:
-		var gate := Vector2(25, 28)
-		if start_b:
-			pts = build_gps_route_world(end_xz, start_xz)
-			pts.reverse()
-			return pts
-		if start_xz.x < -4.72 and start_xz.y > 4.72:
-			pts = build_gps_route_world(start_xz, Vector2(-4.72, 22.5))
-			pts.append(Vector2(4.72, 22.5))
-			pts.append(Vector2(21.9, 21.1))
-			pts.append(gate)
-		else:
-			pts = build_gps_route_world(start_xz, gate)
-		pts.append(Vector2(25, 32))
-		pts.append(end_xz)
+	if start_b and end_b:
+		return Quay.route(start_xz,end_xz)
+	if start_b:
+		pts = build_gps_route_world(end_xz,start_xz)
+		pts.reverse()
 		return pts
+	if end_b:
+		var east := _gate_route(start_xz,end_xz,false)
+		var west := _gate_route(start_xz,end_xz,true)
+		return west if _distance(west) < _distance(east) else east
 	pts.append(start_xz)
 	var direct_dist: float = start_xz.distance_to(end_xz)
 	if direct_dist > 13.0:
@@ -4846,12 +4916,21 @@ class MinimapRadarControl:
 		# so the two plazas, crosswalks and harbor align with the pause atlas.
 		draw_circle(center, radius, Color("#285447"))
 		_draw_world_rect(0, 0, 72, 60, Color("#517964"), ppos, cos_y, sin_y, center)
-		if ppos.z > 0:
-			_draw_world_rect(0, 70, 160, 80, Color("#217986"), ppos, cos_y, sin_y, center)
-			_draw_world_rect(0, 32, 160, 4, Color("#389b9c"), ppos, cos_y, sin_y, center)
-			_draw_world_rect(26, 37, 16, 14, Color("#cfa477"), ppos, cos_y, sin_y, center, Color("#ffdfaa"))
-			for z in range(40, 44):
-				_draw_world_rect(26, z, 16, .22, Color("#926b53"), ppos, cos_y, sin_y, center)
+		if ppos.z > -9:
+			_draw_world_rect(0,100,240,140,Color("#217986"),ppos,cos_y,sin_y,center)
+			var shore := PackedVector2Array()
+			for p in Quay.outline():
+				shore.append(_world_to_radar(p.x,p.y,ppos,cos_y,sin_y,center))
+			draw_colored_polygon(shore,Color("#cfa477"))
+			shore.append(shore[0])
+			draw_polyline(shore,Color("#ffdfaa"),1.3,true)
+			for line in Quay.PATHS:
+				var trail_b := PackedVector2Array()
+				for p in line:
+					trail_b.append(_world_to_radar(p.x,p.y,ppos,cos_y,sin_y,center))
+				draw_polyline(trail_b,Color("#fbeac7"),2.5,true)
+			for p in [Quay.FONT,Quay.STAND]:
+				draw_circle(_world_to_radar(p.x,p.y,ppos,cos_y,sin_y,center),6.5,Color("#277d79"))
 
 		for square in [DistrictAWorld.HOUSING_COURT, DistrictAWorld.CLOCK_PLAZA]:
 			var pos := _world_to_radar(square.x, square.z, ppos, cos_y, sin_y, center)
@@ -4980,30 +5059,30 @@ class MinimapRadarControl:
 class FullMapCanvas:
 	extends Control
 
-	const LABELED_BUILDINGS := ["apt_a", "mina_mart", "coffee", "tech247"]
+	const LABELED_BUILDINGS := ["apt_a", "mina_mart", "coffee", "tech247", "warehouse", "diner"]
 
 	var hud: GtaDistrictHUD
 	var pulse_time: float = 0.0
 	var hover_px: Vector2 = Vector2(-1000.0, -1000.0)
 	var hovered_landmark: Dictionary = {}
 
+	var harbor := false
+
 	func _get_scale() -> float:
-		var sx: float = (size.x - 48.0) / 72.0
-		var sy: float = (size.y - 48.0) / 76.0
-		return maxf(2.0, minf(sx, sy))
+		var extent := Vector2(93,55) if harbor else Vector2(88,100)
+		return minf((size.x-38.)/extent.x,(size.y-44.)/extent.y)
+
+	func _center() -> Vector2:
+		return Vector2(-4,43.5) if harbor else Vector2(-4,19)
 
 	func _world_to_map(wx: float, wz: float) -> Vector2:
-		var sc: float = _get_scale()
-		return size * 0.5 + Vector2(wx * sc, (wz - 7.0) * sc)
+		return size*.5 + (Vector2(wx,wz)-_center())*_get_scale()
 
 	func _map_to_world(px: Vector2) -> Vector2:
-		var sc: float = _get_scale()
-		var d: Vector2 = (px - size * 0.5) / sc + Vector2(0, 7)
-		if d.y > 30 and d.y <= 44 and d.x >= 18 and d.x <= 34:
-			if d.x >= 31 and d.y <= 39:
-				return Vector2(30.5, 35)
-			return Vector2(clampf(d.x, 22.5, 30.5), clampf(d.y, 31.5, 42.5))
-		return Vector2(clampf(d.x, -35.0, 35.0), clampf(d.y, -28.0, 28.0))
+		var d := (px-size*.5)/_get_scale()+_center()
+		if d.y > 30:
+			return Quay.snap(d)
+		return Vector2(clampf(d.x,-35.,35.),clampf(d.y,-28.,28.))
 
 	func _gui_input(event: InputEvent) -> void:
 		if hud == null:
@@ -5021,7 +5100,7 @@ class FullMapCanvas:
 				if not hovered_landmark.is_empty():
 					var v_lpos: Variant = hovered_landmark.get("pos", Vector3.ZERO)
 					var lpos: Vector3 = v_lpos if v_lpos is Vector3 else Vector3.ZERO
-					var lname: String = str(hovered_landmark.get("name", "Địa điểm"))
+					var lname := tr(str(hovered_landmark.get("name", "Địa điểm")))
 					hud._set_waypoint_safe(lpos, lname)
 				else:
 					var w_xz: Vector2 = _map_to_world(mb.position)
@@ -5034,7 +5113,7 @@ class FullMapCanvas:
 		hovered_landmark = {}
 		if hud == null:
 			return
-		var best_d: float = 22.0
+		var best_d: float = 13.0
 		var landmarks: Array[Dictionary] = hud._get_world_landmarks()
 		for lm: Dictionary in landmarks:
 			var v_pos: Variant = lm.get("pos", Vector3.ZERO)
@@ -5046,7 +5125,7 @@ class FullMapCanvas:
 				hovered_landmark = lm
 		if hud.lbl_map_hover_info != null:
 			if not hovered_landmark.is_empty():
-				hud.lbl_map_hover_info.text = "Ghim GPS · %s" % str(hovered_landmark.get("name", ""))
+				hud.lbl_map_hover_info.text = "Ghim GPS · %s" % tr(str(hovered_landmark.get("name", "")))
 			elif Rect2(Vector2.ZERO, size).has_point(hover_px):
 				var w_xz: Vector2 = _map_to_world(hover_px)
 				hud.lbl_map_hover_info.text = "Ghim GPS · %.0f m, %.0f m" % [w_xz.x, w_xz.y]
@@ -5062,7 +5141,9 @@ class FullMapCanvas:
 		if hud == null:
 			return
 		var rect := Rect2(Vector2.ZERO, size)
-		draw_rect(rect, Color("#f3e9d3"))
+		_draw_margins()
+		_draw_waterfront()
+		_draw_district_names()
 		_draw_neighborhoods()
 		_draw_streets()
 		_draw_tree_walk()
@@ -5087,7 +5168,7 @@ class FullMapCanvas:
 			var np_px: Vector2 = _world_to_map(npos.x, npos.z)
 			draw_circle(np_px, 5.5, MAP_PAPER, true, -1.0, true)
 			draw_circle(np_px, 3.8, MAP_NEIGHBOR, true, -1.0, true)
-			if hud.font_semibold != null:
+			if hud.font_semibold != null and np_px.distance_to(hover_px) < 10.:
 				var nsz: Vector2 = hud.font_semibold.get_string_size(nname, HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
 				var tag_pos: Vector2 = np_px + Vector2(-nsz.x - 10.0, -7.0)
 				if npos.z > 0.0:
@@ -5105,18 +5186,31 @@ class FullMapCanvas:
 			var lcol: Color = v_lcol if v_lcol is Color else Color("#38bdf8")
 			var ltype: String = str(lm.get("type", ""))
 			var lid: String = str(lm.get("id", ""))
-			var lshort: String = str(lm.get("short", lm.get("name", "")))
+			var lshort := tr(str(lm.get("short", lm.get("name", ""))))
 			var lp_px: Vector2 = _world_to_map(lpos.x, lpos.z)
 			var is_wp: bool = Vector2(wp_pos.x - lpos.x, wp_pos.z - lpos.z).length() < 1.8
 			var is_hov: bool = (not hovered_landmark.is_empty() and str(hovered_landmark.get("id", "")) == lid and str(hovered_landmark.get("name", "")) == str(lm.get("name", "")))
 			if is_wp:
 				wp_matched = true
-			var rad: float = 10.5 if (is_wp or is_hov) else 8.0
+			var rad: float = 10. if (is_wp or is_hov) else (8. if harbor else 6.7)
 			hud.draw_vector_blip(self, lp_px, rad, lcol.lerp(MAP_PAPER, 0.29), ltype, lid, pulse_time, is_wp or is_hov)
-			if lshort != "" and (is_wp or is_hov or lid not in LABELED_BUILDINGS) and hud.font_semibold != null:
+			if lshort != "" and (is_hov or lid not in LABELED_BUILDINGS) and hud.font_semibold != null:
 				var ts: Vector2 = hud.font_semibold.get_string_size(lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
 				var label_y := -rad - 20.0 if lid == "rental_bike" else rad + 4.0
 				var pill := Rect2(lp_px + Vector2(-ts.x * 0.5 - 5.0, label_y), Vector2(ts.x + 10.0, 16.0))
+				if lid in ["barry","garden","trash","jetty"]:
+					pill.position = lp_px - Vector2(ts.x+23.,8.)
+				elif lid == "street_board":
+					pill.position = lp_px + Vector2(13.,-12.)
+				elif lid in ["casino","quay","clock_plaza"]:
+					pill.position = lp_px + Vector2(13.,-8.)
+				elif lid == "hall":
+					pill.position.y = lp_px.y-30.
+				elif lid == "courtyard":
+					pill.position = lp_px - Vector2(ts.x+23.,8.)
+				if not rect.has_point(lp_px):
+					continue
+				pill.position.x = clampf(pill.position.x,4.,size.x-pill.size.x-4.)
 				draw_rect(pill, MAP_ROUTE if is_wp else MAP_PAPER)
 				draw_rect(pill, MAP_ROUTE if is_hov else lcol.darkened(0.25), false, 1.0)
 				draw_string(hud.font_semibold, pill.position + Vector2(5.0, 12.0), lshort, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MAP_PAPER if is_wp else MAP_INK)
@@ -5124,7 +5218,7 @@ class FullMapCanvas:
 		if not wp_matched:
 			hud.draw_vector_blip(self, _world_to_map(wp_pos.x, wp_pos.z), 10.0, Color("#88bada"), "custom", "custom", pulse_time, true)
 		for route: Dictionary in hud._get_district_routes():
-			if route["active"]:
+			if route["active"] or harbor:
 				continue
 			var route_pos: Vector3 = route["pos"]
 			var map_point := _world_to_map(route_pos.x, route_pos.z)
@@ -5160,13 +5254,109 @@ class FullMapCanvas:
 
 		_draw_orientation()
 
+	func _draw_margins() -> void:
+		# Topographic wash on the inland side. No extra streets or pins here.
+		var sc := _get_scale()
+		var land := Rect2(0,0,size.x,_world_to_map(0,30).y)
+		draw_rect(land,Color("#e6e5ca"))
+		for side in [-1,1]:
+			var shore_x := _world_to_map(37*side,0).x
+			var limit := 0. if side < 0 else size.x
+			for i in 4:
+				var ridge := PackedVector2Array([Vector2(limit,0)])
+				for j in range(35):
+					var z := j/34.
+					var run := 4.+i*4.+2.*cos(z*9.+.41*i)+1.2*sin(z*17.+i)
+					ridge.append(Vector2(shore_x+side*run*sc,z*land.end.y))
+				ridge.append(Vector2(limit,land.end.y))
+				if (limit-shore_x)*side > sc*(9.+4.*i):
+					draw_colored_polygon(ridge,Color(.32,.56,.38,.077))
+					draw_polyline(ridge.slice(1,-1),Color(.37,.56,.38,.23),1.,true)
+
+	func _draw_district_names() -> void:
+		if harbor:
+			return
+		# Place the district names in the margin rather than over the shops.
+		var left := _world_to_map(-44,0).x
+		if left > 113.:
+			for zone in [["A","PHỐ TRỌ", -9.,Color("#865038")],["B","BẾN CẢNG", 42.,Color("#105466")]]:
+				var p := Vector2(left*.5,_world_to_map(0,zone[2]).y)
+				draw_circle(p+Vector2(0,-21),13.5,zone[3],true,-1,true)
+				draw_string(hud.font_black,p+Vector2(-12,-16),zone[0],HORIZONTAL_ALIGNMENT_CENTER,24,14,MAP_PAPER)
+				draw_string(hud.font_black,p+Vector2(-58,9),zone[1],HORIZONTAL_ALIGNMENT_CENTER,116,14,zone[3])
+				draw_line(p+Vector2(-27,16),p+Vector2(27,16),zone[3],1.,true)
+
+	func _chart_point(p: Vector2) -> Vector2:
+		return _world_to_map(p.x,p.y)
+
+	func _draw_waterfront() -> void:
+		var sc := _get_scale()
+		var horizon := _world_to_map(0,30).y
+		var water := Rect2(0,horizon,size.x,size.y-horizon)
+		draw_rect(water,Color("#67b9bb"))
+		# Depth bands, fine waves and two rows of shallows follow the same
+		# coastline as the rail colliders. Keep the navigable path on top.
+		var coast := PackedVector2Array()
+		for p in Quay.outline():
+			coast.append(_chart_point(p))
+		var edge := coast.slice(0,Quay.COAST.size())
+		edge.insert(0,coast[-1])
+		for band in [[5.8,Color("#80c7c6")],[3.4,Color("#98d6ce")],[1.1,Color("#bce2cf")]]:
+			var width: float = band[0]*sc
+			for i in range(1,edge.size()):
+				draw_line(edge[i-1],edge[i],band[1],2.*width,true)
+				draw_circle(edge[i-1],width,band[1],true,-1,true)
+		for j in range(1,ceili(water.size.y/19.)):
+			for i in range(ceili(size.x/44.)):
+				var start := Vector2(i*44+fmod(31*j,43),horizon+j*19+sin(17*i+j)*4)
+				draw_line(start,start+Vector2(7+4*sin(i+j),0),Color(1.,1.,.96,.36),1.2,true)
+		draw_colored_polygon(coast,Color("#ebce9f"))
+		draw_polyline(edge,Color("#96734c"),2.7,true)
+		draw_polyline(edge,Color("#fff0d1"),1.2,true)
+		# Boardwalk timbers on the western T-head and at the old landing.
+		for run in [Rect2(-37,53,4,11),Rect2(-39,64,10,4),Rect2(18,40,16,4)]:
+			var planks := Rect2(_chart_point(run.position),run.size*sc)
+			draw_rect(planks,Color("#c29366"))
+			for i in range(1,ceili(run.size.y*1.5)):
+				var a := planks.position+Vector2(0,i*sc/1.5)
+				draw_line(a,a+Vector2(planks.size.x,0),Color("#efc08c"),1.,true)
+		for pt in [Vector2(-29,57),Vector2(-14,56),Vector2(-41,60),Vector2(24,48),Vector2(-22,51)]:
+			var c := _chart_point(pt)
+			var mast: bool = pt in [Vector2(-29,57),Vector2(-14,56),Vector2(-41,60)]
+			draw_colored_polygon(PackedVector2Array([c+Vector2(-7,0),c+Vector2(8,0),c+Vector2(4,3),c+Vector2(-4,3)]),Color("#216176"))
+			if mast:
+				draw_colored_polygon(PackedVector2Array([c+Vector2(-5,-1),c+Vector2(1,-1),c+Vector2(1,-10)]),Color("#fff5dc"))
+				draw_colored_polygon(PackedVector2Array([c+Vector2(2,-8),c+Vector2(2,-1),c+Vector2(6,-1)]),Color("#c65640"))
+		for line in Quay.PATHS:
+			var path := PackedVector2Array()
+			for p in line:
+				path.append(_chart_point(p))
+			draw_polyline(path,Color("#bd9367"),1.5*sc,true)
+			draw_polyline(path,Color("#fff2d7"),1.23*sc,true)
+		for p in Quay.PALMS:
+			draw_circle(_chart_point(p),sc*.86,Color("#3f7250"),true,-1,true)
+			draw_circle(_chart_point(p)-Vector2.ONE,sc*.57,Color("#9bba61"),true,-1,true)
+		for p in [Quay.FONT,Quay.STAND]:
+			var c := _chart_point(p)
+			draw_circle(c,sc*3.42,Color("#fcf1cf"),true,-1,true)
+			draw_circle(c,sc*2.88,Color("#236965"),true,-1,true)
+			draw_circle(c,sc*2.32,Color("#72c6ce") if p==Quay.FONT else Color("#47a293"),true,-1,true)
+			for i in 8:
+				draw_line(c,c+Vector2.from_angle(i*PI/4)*2.35*sc,Color("#fff2cc"),1.,true)
+		if hud.font_bold:
+			var at := _chart_point(Vector2(3,64))
+			draw_string(hud.font_bold,at-Vector2(73,0),"M A R G I N   B A Y",HORIZONTAL_ALIGNMENT_CENTER,146,13,Color("#22596b"))
+			if harbor:
+				for gate in [Quay.WEST,Quay.EAST]:
+					var label := "ĐƯỜNG CÂY" if gate.x < 0 else "CHỢ ĐÊM"
+					draw_string(hud.font_bold,_chart_point(gate)-Vector2(115,20),label,HORIZONTAL_ALIGNMENT_RIGHT,99,11,MAP_INK)
+
 	func _draw_neighborhoods() -> void:
 		var blocks := [
-			[Rect2(18, 30, 16, 14), "B", Color("#84c8bb"), Color("#16575a"), true, false],
 			[Rect2(-35.0, -27.0, 31.0, 23.0), "PHỐ TRỌ", Color("#ecc1a0"), Color("#9f5942"), false, false],
 			[Rect2(4.0, -27.0, 31.0, 23.0), "DÃY CỬA HIỆU", Color("#b8d8c6"), Color("#35765c"), true, false],
-			[Rect2(-35.0, 4.0, 31.0, 23.0), "DÃY BẾP", Color("#e7bece"), Color("#8e4a66"), false, true],
-			[Rect2(4.0, 4.0, 31.0, 23.0), "SÂN VIỆC · ĐƯỜNG CÂY", Color("#e9d29a"), Color("#856232"), true, false],
+			[Rect2(-35.0, 4.0, 31.0, 23.0), "", Color("#e7bece"), Color("#8e4a66"), false, true],
+			[Rect2(4.0, 4.0, 31.0, 23.0), "SÂN VIỆC", Color("#e9d29a"), Color("#856232"), true, false],
 		]
 		var scale := _get_scale()
 		for block: Array in blocks:
@@ -5175,7 +5365,7 @@ class FullMapCanvas:
 			var ground: Color = block[2]
 			var ink: Color = block[3]
 			var bounds := Rect2(_world_to_map(lot.position.x, lot.position.y), lot.size * scale).grow(-3.0)
-			var corner := 9.0
+			var corner := minf(bounds.size.x*.16,19.)
 			var outline := PackedVector2Array([
 				bounds.position + Vector2(corner, 0.0), Vector2(bounds.end.x - corner, bounds.position.y),
 				Vector2(bounds.end.x, bounds.position.y + corner), bounds.end - Vector2(0.0, corner),
@@ -5185,11 +5375,11 @@ class FullMapCanvas:
 			draw_colored_polygon(outline, ground)
 			outline.append(outline[0])
 			draw_polyline(outline, ink.lerp(ground, 0.48), 1.2, true)
-			if hud.font_bold != null:
-				var label_width := hud.font_bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			if hud.font_bold != null and name != "" and not harbor:
+				var label_width := hud.font_bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 				var x := bounds.end.x - label_width - 11.0 if block[4] else bounds.position.x + 11.0
 				var y := bounds.end.y - 9.0 if block[5] else bounds.position.y + 18.0
-				draw_string(hud.font_bold, Vector2(x, y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+				draw_string(hud.font_bold, Vector2(x, y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ink)
 
 	func _draw_streets() -> void:
 		var scale := _get_scale()
@@ -5220,7 +5410,8 @@ class FullMapCanvas:
 			[Vector2(-26.2, -17.4), Vector2(-30.7, -12.9), Vector2(-32.0, -7.3), Vector2(-31.9, -4.72)],
 			[Vector2(-31.9, 4.72), Vector2(-32.1, 14.8), Vector2(-30.4, 21.5), Vector2(-24.4, 23.3), Vector2(-6.7, 22.5), Vector2(-4.72, 22.5)],
 			[Vector2(4.72, 22.5), Vector2(10.6, 22.5), Vector2(18.5, 21.9), Vector2(21.9, 21.55)],
-			[Vector2(25, 25.5), Vector2(25, 30)],
+			[Vector2(25, 25.5), Quay.EAST],
+			[Vector2(-25,22.9), Quay.WEST],
 		]
 		for part: Array in walk_parts:
 			var points := PackedVector2Array()
@@ -5251,9 +5442,21 @@ class FullMapCanvas:
 		draw_rect(bounds, accent.lerp(MAP_PAPER, 0.23 if is_home else 0.39))
 		draw_rect(Rect2(bounds.position, Vector2(bounds.size.x, 5.0)), accent.lightened(0.30))
 		draw_rect(bounds, accent.darkened(0.23), false, 1.6)
-		if label != "" and hud.font_bold != null:
+		if pos == Vector2(0,35):
+			for i in range(1,7):
+				var rib := bounds.position+Vector2(0, i*bounds.size.y/7.)
+				draw_line(rib,rib+Vector2(bounds.size.x,0),Color("#398780"),1.2,true)
+			draw_rect(Rect2(bounds.position+Vector2(.40*bounds.size.x,1.),Vector2(.20*bounds.size.x,bounds.size.y-2.)),Color("#246b68"))
+			for i in 3:
+				var w := bounds.size.x/3.
+				for j in 9:
+					var tint: Color = [Color("#cb5446"),Color("#328969"),Color("#4086bc")][i]
+					draw_rect(Rect2(bounds.position+Vector2(i*w+j*w/9.,bounds.size.y-4.),Vector2(w/9.,6.)),tint if j%2==0 else MAP_PAPER)
+		if label != "" and hud.font_bold != null and bounds.get_center().y>10.:
 			var width := hud.font_bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 			var plate := Rect2(bounds.get_center() - Vector2(width * 0.5 + 5.0, 8.0), Vector2(width + 10.0, 17.0))
+			if pos.x < 0 and pos.y > 0:
+				plate.position.x += -10 if pos.x < -20 else 10
 			draw_rect(plate, MAP_PAPER)
 			draw_string(hud.font_bold, plate.position + Vector2(5.0, 12.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MAP_INK)
 

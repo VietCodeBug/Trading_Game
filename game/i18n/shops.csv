@@ -431,3 +431,9 @@ SAVE_MANUAL,Lưu tay,Manual save
 SAVE_NEWEST,Mới nhất,Latest
 SAVE_INFO,Ngày %d     %s     /     Ví $%d,Day %d     %s     /     Wallet $%d
 SAVE_HINT,F5 lưu tay    /    F9 chọn bản lưu    /    Tự lưu riêng mỗi phút và khi đóng cửa sổ,F5 manual save    /    F9 choose save    /    Separate autosave every minute and on window close
+MAP_WATERFRONT,Xem khu B,District B
+MAP_BOTH,Xem A + B,View A + B
+MAP_ARCADE,Chợ Vòm,Market Hall
+MAP_STAGE,Chòi Gió,Bay Pavilion
+MAP_GARDEN,Vườn Cảng,Harbor Garden
+MAP_JETTY,Cầu tàu Tây,West Jetty

@@ -3,6 +3,9 @@ extends Node3D
 const LANE_DIRECTIONS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
 const LANE_OFFSET := 1.34
 const ROAD_END := 56.0
+# Southbound vehicles leave inside the market loading bay. Even the longest
+# van must disappear before reaching its rear wall at z=37.8.
+const LOADING_BAY := 32.0
 const STOP_LINE := -7.9
 const JUNCTION_EDGE := 5.0
 const GREEN_TIME := 8.0
@@ -75,7 +78,8 @@ func advance(delta: float, player: Node3D, bike: Node3D, hear_traffic := true) -
 		var travel := minf(vehicle.speed * delta, gap)
 		vehicle.progress += travel
 		roll_wheels(vehicle.axles, travel)
-		if vehicle.progress >= ROAD_END + vehicle.half_length:
+		var exit_at := LOADING_BAY if vehicle.lane == 2 else ROAD_END
+		if vehicle.progress >= exit_at + vehicle.half_length:
 			vehicle.active = false
 			vehicle.body.hide()
 			vehicle.collider.set_deferred("disabled", true)
@@ -123,13 +127,13 @@ func _lane_position(lane: int, progress: float) -> Vector3:
 
 func _is_spawn_clear(vehicle: Vehicle) -> bool:
 	for other in _vehicles:
-		if other.active and other.lane == vehicle.lane and other.progress + ROAD_END < vehicle.half_length + other.half_length + 3.0:
+		if other.active and other.lane == vehicle.lane and other.progress + (LOADING_BAY if vehicle.lane == 3 else ROAD_END) < vehicle.half_length + other.half_length + 3.0:
 			return false
 	return true
 
 
 func _begin_route(vehicle: Vehicle) -> void:
-	vehicle.progress = -ROAD_END
+	vehicle.progress = -LOADING_BAY if vehicle.lane == 3 else -ROAD_END
 	vehicle.speed = vehicle.cruise * 0.65
 	vehicle.body.position = _lane_position(vehicle.lane, vehicle.progress)
 	vehicle.body.reset_physics_interpolation()

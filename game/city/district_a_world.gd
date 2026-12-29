@@ -568,7 +568,7 @@ func get_traffic_positions() -> Array[Vector3]:
 func get_district_route_links() -> Array[Dictionary]:
 	return [
 		{"key": "A", "name": "Phố Trọ", "pos": HOUSING_COURT, "active": true, "access": "Sân tròn", "detail": "Nhà IAN, Bưu Cục, bếp Rita và sân việc Big Al."},
-		{"key": "B", "name": "Night Market", "pos": Vector3(25, SIDEWALK_Y, 32), "active": true, "access": "Clock Plaza", "detail": "Walk south from Clock Plaza to Barry’s, Second Chance and Chartwell Pier."},
+		{"key": "B", "name": "Chợ đêm · Bến cảng", "pos": Vector3(25, SIDEWALK_Y, 32), "active": true, "access": "Clock Plaza", "detail": "Từ tháp đồng hồ qua chợ đêm, men bờ vịnh về Vườn Cảng và Đường Cây."},
 		{"key": "C", "name": "Bán đảo Cảng", "pos": PORT_APPROACH, "active": false, "access": "Cầu Sắt", "detail": "Cầu từ A là đường ngắn tới cổng kho. Đường kè từ B là lối đi bộ ven vịnh."},
 		{"key": "D", "name": "Đồi Vịnh", "pos": HILL_APPROACH, "active": false, "access": "Bậc thang lên đồi", "detail": "Hai tuyến tương lai là bậc thang từ A và đường vòng lên studio."},
 	]
@@ -1889,7 +1889,7 @@ func _build_roads_and_sidewalks() -> void:
 		_build_curb_segments(x0, x1, cz, true, ew_cuts, curb_mat)
 
 	_box(self, "OuterPadN", Vector3(0.0, 0.07, -46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
-	_box(self, "OuterPadS", Vector3(0.0, 0.05, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
+	_box(self, "OuterPadS", Vector3(0.0, -0.02, 46.0), Vector3(110.0, 0.14, 24.0), sidewalk_mat, false)
 	_box(self, "OuterPadW", Vector3(-52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
 	_box(self, "OuterPadE", Vector3(52.0, 0.07, 0.0), Vector3(24.0, 0.14, 72.0), sidewalk_mat, false)
 
@@ -1909,9 +1909,10 @@ func _build_roads_and_sidewalks() -> void:
 			_box(self, "YellowNS", Vector3(offset, 0.008, sgn * 25.0), Vector3(0.11, 0.008, 32.0), yellow_paint, false)
 
 	_add_invisible_wall("BoundNorth", Vector3(0.0, 2.0, -30.5), Vector3(74.0, 4.0, 0.6))
-	_add_invisible_wall("BoundSouth", Vector3(-7.5, 2, 30.5), Vector3(59, 4, 0.6))
+	_add_invisible_wall("BoundSouth", Vector3(-32.5, 2, 30.5), Vector3(9, 4, 0.6))
+	_add_invisible_wall("SouthService", Vector3(0, 2, 30.5), Vector3(44, 4, .6))
 	_add_invisible_wall("SouthEast", Vector3(32.5, 2, 30.5), Vector3(9, 4, 0.6))
-	_add_invisible_wall("BayWest", Vector3(18, 2, 37), Vector3(0.3, 4, 14.4))
+	_add_invisible_wall("BayWest", Vector3(18, 2, 35), Vector3(0.3, 4, 10.1))
 	_add_invisible_wall("BayEast", Vector3(34, 2, 37), Vector3(0.3, 4, 14.4))
 	_add_invisible_wall("SeaWall", Vector3(26, 2, 43.85), Vector3(16.2, 4, 0.3))
 	_add_invisible_wall("BoundWest", Vector3(-36.2, 2.0, 0.0), Vector3(0.6, 4.0, 62.0))

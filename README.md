@@ -2,6 +2,10 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Khu B · Hai lối xuống vịnh**](Docs/Margin-Bay/Waterfront/README.md) · [Bản đồ A + B](Docs/Margin-Bay/Waterfront/map.jpg) · [GPS từ chợ tới cầu tàu Tây](Docs/Margin-Bay/Waterfront/detail.jpg)
+
+[![Tuyến đi bộ qua Chợ Vòm và Vườn Cảng](Docs/Margin-Bay/Waterfront/sweep.jpg)](Docs/Margin-Bay/Waterfront/README.md)
+
 [**Lưu và tải tiến trình · F5 / F9**](Docs/Margin-Bay/Save/README.md) · [Chọn bản lưu](Docs/Margin-Bay/Save/confirm.jpg) · [TradeX sau khi mở lại](Docs/Margin-Bay/Save/resume.jpg)
 
 [**Bưu cục · Phân loại hàng và giao dịch giữa ca**](Docs/Margin-Bay/Itch/README.md)
