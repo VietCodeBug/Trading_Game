@@ -17,13 +17,20 @@ func _follow_port(points: PackedVector2Array) -> void:
 
 
 func _walk_route() -> void:
+	var port := world.get_node("DistrictC")
+	for key in Port.FITTINGS.data.batches:
+		var group := port.get_node_or_null(NodePath(key)) as MultiMeshInstance3D
+		_check("C00", group != null and group.multimesh.instance_count == Port.FITTINGS.data.batches[key].size(),
+			"Loaded all instances of " + key)
 	var cash := player.cash
 	var bridge: PackedVector2Array = hud.build_gps_route_world(Vector2(-14,-9.4),Vector2(76,3.7))
 	var shore := Port.points(Port.PLAN.data.shore)
 	await _follow_port(bridge)
 	_check("C01",player.global_position.distance_to(Port.GATE)<.4,"Cross from A to C")
 	await _follow_port(Port.points(Port.PLAN.data.yard))
-	await _follow_port(PackedVector2Array([Vector2(104,3.7),Vector2(90,3.7),Vector2(76,3.7)]))
+	# Approach the counter between the queue rails, then return to the main aisle.
+	await _follow_port(PackedVector2Array([Vector2(101.34,3.7), Vector2(101.34,-5.13),
+		Vector2(101.34,3.7), Vector2(90,3.7), Vector2(76,3.7)]))
 	var loop := Port.points(Port.PLAN.data.loop)
 	await _follow_port(loop.slice(0,5))
 	var ferry := Port.points(Port.PLAN.data.ferry)
@@ -37,8 +44,13 @@ func _walk_route() -> void:
 	await _walk(Vector2(81.6,17.4))
 	await _walk(Vector2(76,17.4))
 	await _walk(Vector2(76,21))
-	await _follow_port(Port.points(Port.PLAN.data.promenade))
 	var reverse := Port.points(Port.PLAN.data.promenade)
+	var garden := reverse.find(Vector2(105,32))
+	await _follow_port(reverse.slice(0, garden+1))
+	# The sheltered seat is reached through the gap between the two eastern posts.
+	await _follow_port(PackedVector2Array([Vector2(106,29.33), Vector2(106,27.51),
+		Vector2(106,29.33), Vector2(105,32)]))
+	await _follow_port(reverse.slice(garden+1))
 	reverse.reverse()
 	await _follow_port(reverse)
 	shore.reverse()

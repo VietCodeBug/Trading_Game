@@ -42,3 +42,9 @@ The bridge, boardwalk, docks, cranes, freighter, container yard, café, kiosks, 
 Run `PORT_PYTHON=/absolute/path/to/site-packages blender -b -t 3 --python-exit-code 1 -P art_source/port.py` at the repository root. The directory should contain Shapely 2.1+ built for Blender's Python (tested with Blender 4.3, Python 3.13 and Shapely 2.2.0). Omit the environment variable if Blender can already import Shapely. The script reads `Docs/Margin-Bay/PortPlan/layout.json` and regenerates both `east_port.glb` and `game/city/east_port.json`. Reimport both together in Godot.
 
 At runtime `game/city/district_c.gd` instances the palm template, installs collision shapes and reuses the game clock for the lights. The same exported coordinates drive pedestrian routes, the street map and vehicle paths. Shapely and the planning files are only needed to rebuild the meshes.
+
+### Port details
+
+Use the same Blender environment and Shapely dependency as the east port. Run `PORT_PYTHON=/absolute/path/to/site-packages blender -b -t 3 --python-exit-code 1 -P art_source/port_detail.py` from the project root after rebuilding the base port. Import the resulting `port_detail.glb` and `game/city/port_detail.json` together. The script reuses the local port geometry and foliage helpers. All new geometry was authored for this project.
+
+The detail generator checks its new solid footprints against the coast, drivable surface, other solids and eight pedestrian paths in the base layout. Each new footprint must clear these path centerlines by 0.9 m. The JSON pairs solid bounds with placements for seven reusable mesh templates. Godot instances the templates in `district_c.gd` using MultiMesh and the existing materials and day cycle. The vertex colours, decorative fittings, ticket booth and mooring lines have no gameplay logic.

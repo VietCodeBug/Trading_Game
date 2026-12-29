@@ -1,5 +1,7 @@
 # Margin Bay · Bán đảo Cảng
 
+Ảnh dưới đây lưu lại bản dựng đầu tiên. [Xem bản nâng cấp và so sánh cùng góc máy](../PortDetail/README.md).
+
 [Video bay qua cảng · 8 giây](port.mp4?raw=true) · [Mặt bằng 3D](plan.jpg) · [Bản đồ GPS](map.jpg) · [Mô hình GLB](../../../game/assets/harbor/east_port.glb?raw=true) · [Bản phác ban đầu](../PortPlan/README.md)
 
 [![Tàu hàng, hai cần cẩu và đường vòng ở đầu bến](cargo.jpg)](cargo.jpg)

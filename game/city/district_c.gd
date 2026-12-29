@@ -2,6 +2,8 @@ extends Node3D
 ## East port. All mesh, collision and navigation coordinates use Godot world metres.
 const PLAN := preload("res://game/city/east_port.json")
 const MODEL := preload("res://game/assets/harbor/east_port.glb")
+const DETAIL := preload("res://game/assets/harbor/port_detail.glb")
+const FITTINGS := preload("res://game/city/port_detail.json")
 const GATE := Vector3(76, .18, 3.7)
 const STOPS := {
 	"port_gate": ["Cổng cảng", Vector2(76, 3.7)],
@@ -44,6 +46,7 @@ func build(world: DistrictAWorld) -> void:
 		if part.name == &"PortPalm":
 			_plant(part.mesh)
 			part.queue_free()
+	_install_details()
 	_install_collision()
 	for p in [Vector2(152,12.5),Vector2(72,-12.1),Vector2(77.9,-20.3),Vector2(117.8,-25.89),Vector2(103.3,21)]:
 		city._spawn_glb_object(city.GLB_TREES,"TreeUrbanOak",self,Vector3(p.x,.54,p.y),p.x*13.,Vector3.ONE*.78)
@@ -51,7 +54,8 @@ func build(world: DistrictAWorld) -> void:
 	# Water and lamps share the existing sky, weather and clock.
 	city._box(self,"EastBay",Vector3(0,-.14,-188),Vector3(980,.012,444),city.district_b.sea,false)
 	city._box(self,"SkylineWharf",Vector3(43,-.31,35),Vector3(14,.87,13.5),city._mat(Color("#826853"),.84,0.),false)
-	for p in PLAN.data.lights:
+	# One pool of light per shelter. The small bulbs share a single emissive batch.
+	for p in PLAN.data.lights + [[103.2, 2.85, 26.2], [103., 3.15, -40.1], [109., 3.96, .4]]:
 		if p[1] > 4.:
 			city._cyl(self,"Lantern",Vector3(p[0],5.12,p[2]),.29,.47,city.district_b.quay_caps)
 		var lamp := city._add_omni_light(self,"PierLamp",Vector3(p[0],p[1],p[2]),Color("#ffbe71"),0.,8.)
@@ -73,19 +77,43 @@ func build(world: DistrictAWorld) -> void:
 
 
 func _plant(mesh: Mesh) -> void:
+	var trees := []
+	for i in PLAN.data.trees.size():
+		var p: Array = PLAN.data.trees[i]
+		trees.append([p[0], .10, p[1], -i*2.4, p[2]])
+	_batch("ShorePalms", mesh, trees, city._quay_paint)
+
+
+func _install_details() -> void:
+	var kit := DETAIL.instantiate()
+	add_child(kit)
+	for part: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
+		var key := str(part.name)
+		if FITTINGS.data.batches.has(key):
+			var paint: Material = city.district_b.quay_caps if key == "Festoon" else city._quay_paint
+			_batch(key, part.mesh, FITTINGS.data.batches[key], paint)
+			part.queue_free()
+		else:
+			part.material_override = city._quay_paint
+
+
+# Shared meshes use [world x, height, world z, X-to-Z yaw, uniform scale].
+func _batch(key: String, mesh: Mesh, placements: Array, paint: Material) -> void:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = mesh
-	batch.instance_count = PLAN.data.trees.size()
+	batch.instance_count = placements.size()
 	for i in batch.instance_count:
-		var p: Array = PLAN.data.trees[i]
-		var axes := Basis(Vector3.UP,i*2.4).scaled(Vector3.ONE*p[2])
-		batch.set_instance_transform(i,Transform3D(axes,Vector3(p[0],.10,p[1])))
-	var palms := MultiMeshInstance3D.new()
-	palms.name = "ShorePalms"
-	palms.multimesh = batch
-	palms.material_override = city._quay_paint
-	add_child(palms)
+		var p: Array = placements[i]
+		var axes := Basis(Vector3.UP, -float(p[3])).scaled(Vector3.ONE * p[4])
+		batch.set_instance_transform(i, Transform3D(axes, Vector3(p[0], p[1], p[2])))
+	var group := MultiMeshInstance3D.new()
+	group.name = key
+	group.multimesh = batch
+	group.material_override = paint
+	if key == "Festoon":
+		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(group)
 
 
 func _install_collision() -> void:
@@ -109,7 +137,7 @@ func _install_collision() -> void:
 	bridge.rotation.z = atan2(.167,24.5)
 	for z in [-4.26,4.26]:
 		city._add_collider_box(self,"BridgeRail",Vector3(48.25,1.9,z),Vector3(24.65,4,.29))
-	for p in PLAN.data.obstacles:
+	for p in PLAN.data.obstacles + FITTINGS.data.obstacles:
 		var obstacle := city._add_collider_box(self,"PortSolid",Vector3(p[0],p[4]*.5,p[1]),Vector3(p[2],p[4],p[3]))
 		obstacle.rotation.y = -float(p[5])
 

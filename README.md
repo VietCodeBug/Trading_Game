@@ -2,7 +2,11 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
-[**Khu C · Khám phá Bán đảo Cảng trong Godot**](Docs/Margin-Bay/Port/README.md) · [Video 8 giây](Docs/Margin-Bay/Port/port.mp4?raw=true) · [Bản đồ GPS](Docs/Margin-Bay/Port/map.jpg) · [Mô hình GLB](game/assets/harbor/east_port.glb?raw=true)
+[**Khu C · Nhà đấu giá, trạm phà và vườn ven vịnh**](Docs/Margin-Bay/PortDetail/README.md) · [Clip trước và sau](Docs/Margin-Bay/PortDetail/compare.mp4?raw=true) · [Sân container](Docs/Margin-Bay/PortDetail/yard.jpg) · [LIQUIDITY](Docs/Margin-Bay/PortDetail/coffee.jpg)
+
+[![Giàn hoa và chỗ ngồi nhìn ra vịnh](Docs/Margin-Bay/PortDetail/south.jpg)](Docs/Margin-Bay/PortDetail/README.md)
+
+[**Khu C · Bản đầu của Bán đảo Cảng**](Docs/Margin-Bay/Port/README.md) · [Video 8 giây](Docs/Margin-Bay/Port/port.mp4?raw=true) · [Bản đồ GPS](Docs/Margin-Bay/Port/map.jpg) · [Mô hình GLB](game/assets/harbor/east_port.glb?raw=true)
 
 [![Hai cần cẩu và vòng xe ở ụ tàu phía đông](Docs/Margin-Bay/Port/cargo.jpg)](Docs/Margin-Bay/Port/README.md)
 
