@@ -2,6 +2,8 @@
 
 <img src="game/assets/branding/broke-trader-logo.png" width="256" alt="Logo Broke Trader">
 
+[**Khu C · Bản phác Bán đảo Cảng**](Docs/Margin-Bay/PortPlan/README.md) · [Xem vòng xe A, B, C](Docs/Margin-Bay/PortPlan/loop.gif) · [Clip theo xe](Docs/Margin-Bay/PortPlan/route.mp4?raw=true) · [Mặt bằng cảng](Docs/Margin-Bay/PortPlan/port.png)
+
 [**Khu B · Hai lối xuống vịnh**](Docs/Margin-Bay/Waterfront/README.md) · [Bản đồ A + B](Docs/Margin-Bay/Waterfront/map.jpg) · [GPS từ chợ tới cầu tàu Tây](Docs/Margin-Bay/Waterfront/detail.jpg)
 
 [![Tuyến đi bộ qua Chợ Vòm và Vườn Cảng](Docs/Margin-Bay/Waterfront/sweep.jpg)](Docs/Margin-Bay/Waterfront/README.md)
